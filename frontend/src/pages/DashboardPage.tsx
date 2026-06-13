@@ -1,0 +1,541 @@
+import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
+  eachDayOfInterval, isSameMonth, isSameDay, isToday, parseISO,
+} from 'date-fns';
+import { vi } from 'date-fns/locale';
+import { Card, Badge, Button, Tag } from '../components/ui';
+import {
+  dashboardStats, dailyTasks as initialTasks, topicProgressData,
+  calendarEvents, upcomingEvents, recentActivities,
+} from '../data/dashboardData';
+import type { DailyTask, TaskType } from '../data/dashboardData';
+import {
+  Flame, BookOpen, Timer, TrendingUp, ChevronRight,
+  CheckCircle2, Circle, ChevronDown, ChevronUp,
+  ArrowRight, Calendar, Clock, Sparkles,
+} from 'lucide-react';
+
+// ============================================================
+// Helpers
+// ============================================================
+function getGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Chào buổi sáng';
+  if (h < 18) return 'Chào buổi chiều';
+  return 'Chào buổi tối';
+}
+
+const taskTypeConfig: Record<TaskType, { icon: string; label: string }> = {
+  theory:    { icon: '📖', label: 'Ôn lý thuyết' },
+  flashcard: { icon: '🃏', label: 'Flashcard' },
+  quiz:      { icon: '📝', label: 'Mini Quiz' },
+};
+
+function getProgressColor(pct: number): string {
+  if (pct >= 70) return '#22C55E';   // success
+  if (pct >= 40) return '#F59E0B';   // warning
+  return '#DC2626';                  // danger
+}
+
+function getProgressTrack(pct: number): string {
+  if (pct >= 70) return 'rgba(34,197,94,0.12)';
+  if (pct >= 40) return 'rgba(245,158,11,0.12)';
+  return 'rgba(220,38,38,0.12)';
+}
+
+function timeAgo(isoStr: string): string {
+  const diff = Date.now() - new Date(isoStr).getTime();
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return 'Vừa xong';
+  if (minutes < 60) return `${minutes} phút trước`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} giờ trước`;
+  const days = Math.floor(hours / 24);
+  return `${days} ngày trước`;
+}
+
+// ============================================================
+// Donut Progress Component
+// ============================================================
+interface DonutProps {
+  value: number;
+  size?: number;
+  strokeWidth?: number;
+}
+
+function DonutProgress({ value, size = 64, strokeWidth = 5 }: DonutProps) {
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (value / 100) * circumference;
+  const color = getProgressColor(value);
+  const track = getProgressTrack(value);
+
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle
+          cx={size / 2} cy={size / 2} r={radius}
+          fill="none" stroke={track} strokeWidth={strokeWidth}
+        />
+        <circle
+          cx={size / 2} cy={size / 2} r={radius}
+          fill="none" stroke={color} strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className="transition-all duration-700 ease-out"
+        />
+      </svg>
+      <span
+        className="absolute inset-0 flex items-center justify-center text-xs font-bold"
+        style={{ color }}
+      >
+        {value}%
+      </span>
+    </div>
+  );
+}
+
+// ============================================================
+// Mini Calendar Component
+// ============================================================
+function MiniCalendar() {
+  const today = new Date();
+  const monthStart = startOfMonth(today);
+  const monthEnd = endOfMonth(today);
+  const calStart = startOfWeek(monthStart, { weekStartsOn: 1 });
+  const calEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
+  const days = eachDayOfInterval({ start: calStart, end: calEnd });
+
+  const weekDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+  // Build lookup: date string → event types
+  const eventMap = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    calendarEvents.forEach((evt) => {
+      const key = evt.date;
+      if (!map.has(key)) map.set(key, new Set());
+      map.get(key)!.add(evt.type);
+    });
+    return map;
+  }, []);
+
+  return (
+    <div>
+      {/* Month header */}
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-sm font-bold text-text-primary">
+          {format(today, 'MMMM yyyy', { locale: vi })}
+        </h3>
+        <Calendar className="h-4 w-4 text-text-secondary" />
+      </div>
+
+      {/* Weekday headers */}
+      <div className="grid grid-cols-7 gap-0.5 mb-1">
+        {weekDays.map((d) => (
+          <div key={d} className="text-center text-[10px] font-semibold text-text-secondary uppercase">
+            {d}
+          </div>
+        ))}
+      </div>
+
+      {/* Day grid */}
+      <div className="grid grid-cols-7 gap-0.5">
+        {days.map((day) => {
+          const dateStr = format(day, 'yyyy-MM-dd');
+          const inMonth = isSameMonth(day, today);
+          const isCurrentDay = isToday(day);
+          const events = eventMap.get(dateStr);
+          const hasStudied = events?.has('studied');
+          const hasQuiz = events?.has('quiz-deadline');
+
+          return (
+            <div
+              key={dateStr}
+              className={`relative flex flex-col items-center justify-center rounded-lg py-1.5 text-xs transition-colors ${
+                isCurrentDay
+                  ? 'bg-primary/10 font-bold text-primary ring-2 ring-primary/50'
+                  : inMonth
+                  ? 'text-text-primary hover:bg-gray-50'
+                  : 'text-gray-300'
+              }`}
+            >
+              <span className={isCurrentDay ? 'font-bold' : ''}>{format(day, 'd')}</span>
+              {/* Event dots */}
+              {inMonth && (hasStudied || hasQuiz) && (
+                <div className="flex gap-0.5 mt-0.5">
+                  {hasStudied && (
+                    <span className="h-1 w-1 rounded-full bg-success" />
+                  )}
+                  {hasQuiz && (
+                    <span className="h-1 w-1 rounded-full bg-danger" />
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Legend */}
+      <div className="mt-2 flex items-center gap-3 text-[10px] text-text-secondary">
+        <span className="flex items-center gap-1">
+          <span className="h-1.5 w-1.5 rounded-full bg-success" /> Đã học
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="h-1.5 w-1.5 rounded-full bg-danger" /> Deadline quiz
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// Task Item Component
+// ============================================================
+interface TaskItemProps {
+  task: DailyTask;
+  onToggle: (id: string) => void;
+}
+
+function TaskItem({ task, onToggle }: TaskItemProps) {
+  const typeInfo = taskTypeConfig[task.type];
+  const isCompleted = task.status === 'completed';
+
+  return (
+    <div
+      className={`group flex items-center gap-3 rounded-xl border p-3.5 transition-all duration-200 ${
+        isCompleted
+          ? 'border-border/50 bg-gray-50/50'
+          : 'border-border bg-white hover:shadow-sm hover:border-primary/20'
+      }`}
+    >
+      {/* Checkbox */}
+      <button
+        onClick={() => onToggle(task.id)}
+        className="flex-shrink-0 transition-transform duration-150 hover:scale-110"
+        aria-label={isCompleted ? 'Đánh dấu chưa hoàn thành' : 'Đánh dấu hoàn thành'}
+      >
+        {isCompleted ? (
+          <CheckCircle2 className="h-5 w-5 text-success" />
+        ) : (
+          <Circle className="h-5 w-5 text-gray-300 group-hover:text-primary/50" />
+        )}
+      </button>
+
+      {/* Task icon */}
+      <span className="text-lg flex-shrink-0">{typeInfo.icon}</span>
+
+      {/* Content */}
+      <div className="min-w-0 flex-1">
+        <p className={`text-sm font-medium leading-tight ${
+          isCompleted ? 'line-through text-text-secondary' : 'text-text-primary'
+        }`}>
+          {task.title}
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          <Tag label={task.subject} color={task.subjectColor} />
+          <span className="flex items-center gap-0.5 text-[11px] text-text-secondary">
+            <Clock className="h-3 w-3" />
+            ~{task.estimatedMinutes} phút
+          </span>
+        </div>
+      </div>
+
+      {/* Action */}
+      {!isCompleted && (
+        <Button variant="ghost" size="sm" className="!px-2 !py-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          Làm ngay <ArrowRight className="h-3.5 w-3.5" />
+        </Button>
+      )}
+      {isCompleted && task.completedAt && (
+        <span className="text-[11px] text-text-secondary flex-shrink-0">
+          {timeAgo(task.completedAt)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+// Main Dashboard Page
+// ============================================================
+export default function DashboardPage() {
+  const navigate = useNavigate();
+  const [tasks, setTasks] = useState<DailyTask[]>(initialTasks);
+  const [showCompleted, setShowCompleted] = useState(true);
+
+  const pendingTasks = useMemo(() => tasks.filter((t) => t.status === 'pending'), [tasks]);
+  const completedTasks = useMemo(() => tasks.filter((t) => t.status === 'completed'), [tasks]);
+
+  function toggleTask(id: string) {
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              status: t.status === 'completed' ? 'pending' : 'completed',
+              completedAt: t.status === 'pending' ? new Date().toISOString() : undefined,
+            }
+          : t
+      )
+    );
+  }
+
+  return (
+    <div className="space-y-6 pb-8">
+      {/* ═══════════════════════════════════════════════════
+          ROW 1 — Welcome + Stats
+         ═══════════════════════════════════════════════════ */}
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+          {getGreeting()}, Đạt 👋
+        </h1>
+        <p className="mt-1 text-sm text-text-secondary leading-relaxed">
+          Hãy tiếp tục lộ trình học tập. Bạn đang có chuỗi {dashboardStats.streak} ngày liên tiếp!
+        </p>
+      </div>
+
+      {/* Stat Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Streak */}
+        <Card hover className="relative overflow-hidden">
+          <div className="absolute -right-4 -top-4 h-20 w-20 rounded-full bg-orange-500/5 blur-xl" />
+          <div className="relative flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-orange-500/10">
+              <Flame className="h-6 w-6 text-orange-500" />
+            </div>
+            <div>
+              <p className="text-2xl font-extrabold text-text-primary">{dashboardStats.streak}</p>
+              <p className="text-xs text-text-secondary font-medium">🔥 Streak hiện tại (ngày)</p>
+            </div>
+          </div>
+        </Card>
+
+        {/* Studied today */}
+        <Card hover className="relative overflow-hidden">
+          <div className="absolute -right-4 -top-4 h-20 w-20 rounded-full bg-secondary/5 blur-xl" />
+          <div className="relative flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-secondary/10">
+              <BookOpen className="h-6 w-6 text-secondary" />
+            </div>
+            <div>
+              <p className="text-2xl font-extrabold text-text-primary">
+                {dashboardStats.studiedToday}/{dashboardStats.totalTodayTopics}
+              </p>
+              <p className="text-xs text-text-secondary font-medium">📚 Đã học hôm nay</p>
+            </div>
+          </div>
+        </Card>
+
+        {/* Time */}
+        <Card hover className="relative overflow-hidden">
+          <div className="absolute -right-4 -top-4 h-20 w-20 rounded-full bg-primary/5 blur-xl" />
+          <div className="relative flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+              <Timer className="h-6 w-6 text-primary" />
+            </div>
+            <div>
+              <p className="text-2xl font-extrabold text-text-primary">{dashboardStats.studyMinutesToday}</p>
+              <p className="text-xs text-text-secondary font-medium">⏱️ Phút học hôm nay</p>
+            </div>
+          </div>
+        </Card>
+
+        {/* Overall Progress */}
+        <Card hover className="relative overflow-hidden">
+          <div className="absolute -right-4 -top-4 h-20 w-20 rounded-full bg-success/5 blur-xl" />
+          <div className="relative flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-success/10">
+              <TrendingUp className="h-6 w-6 text-success" />
+            </div>
+            <div>
+              <p className="text-2xl font-extrabold text-text-primary">{dashboardStats.overallProgress}%</p>
+              <p className="text-xs text-text-secondary font-medium">📈 Tiến độ tổng</p>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* ═══════════════════════════════════════════════════
+          ROW 2 — Today's Tasks
+         ═══════════════════════════════════════════════════ */}
+      <Card padding="lg">
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-bold tracking-tight text-text-primary">
+              📋 Hôm nay cần làm
+            </h2>
+            <Badge variant="danger">{pendingTasks.length} còn lại</Badge>
+          </div>
+          <span className="text-xs text-text-secondary">
+            {completedTasks.length}/{tasks.length} hoàn thành
+          </span>
+        </div>
+
+        {/* Pending tasks */}
+        <div className="space-y-2">
+          {pendingTasks.map((task) => (
+            <TaskItem key={task.id} task={task} onToggle={toggleTask} />
+          ))}
+        </div>
+
+        {/* Completed section (collapsible) */}
+        {completedTasks.length > 0 && (
+          <div className="mt-4">
+            <button
+              onClick={() => setShowCompleted(!showCompleted)}
+              className="flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors mb-2"
+            >
+              {showCompleted ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+              Đã hoàn thành ({completedTasks.length})
+            </button>
+
+            {showCompleted && (
+              <div className="space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                {completedTasks.map((task) => (
+                  <TaskItem key={task.id} task={task} onToggle={toggleTask} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+
+      {/* ═══════════════════════════════════════════════════
+          ROW 3 — Topic Progress (60%) + Calendar (40%)
+         ═══════════════════════════════════════════════════ */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        {/* ── Left: Topic progress cards (2×3 grid) ── */}
+        <div className="lg:col-span-3">
+          <Card padding="lg">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold tracking-tight text-text-primary">
+                📊 Tiến độ các chủ đề
+              </h2>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate('/study-plan')}
+              >
+                Xem lộ trình <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {topicProgressData.map((topic) => (
+                <button
+                  key={topic.id}
+                  onClick={() => navigate(`/study-plan/${topic.id}`)}
+                  className="group flex items-center gap-3 rounded-xl border border-border p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/20 bg-white"
+                >
+                  <DonutProgress value={topic.progress} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 mb-0.5">
+                      <span className="text-base">{topic.icon}</span>
+                      <p className="text-sm font-semibold text-text-primary truncate group-hover:text-primary transition-colors">
+                        {topic.name}
+                      </p>
+                    </div>
+                    <p className="text-[11px] text-text-secondary">
+                      {topic.completedLessons}/{topic.totalLessons} bài học
+                    </p>
+                    {/* Mini progress bar */}
+                    <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-gray-100">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{
+                          width: `${topic.progress}%`,
+                          backgroundColor: getProgressColor(topic.progress),
+                        }}
+                      />
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </Card>
+        </div>
+
+        {/* ── Right: Calendar + Upcoming ── */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Mini Calendar */}
+          <Card padding="lg">
+            <MiniCalendar />
+          </Card>
+
+          {/* Upcoming events */}
+          <Card padding="md">
+            <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-1.5">
+              <Sparkles className="h-4 w-4 text-warning" />
+              Sắp tới
+            </h3>
+            <div className="space-y-2.5">
+              {upcomingEvents.map((evt) => (
+                <div
+                  key={evt.id}
+                  className="flex items-center gap-3 rounded-lg border border-border p-2.5 transition-colors hover:bg-gray-50/50"
+                >
+                  <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+                    evt.type === 'quiz'
+                      ? 'bg-danger/10 text-danger'
+                      : 'bg-secondary/10 text-secondary'
+                  }`}>
+                    {evt.type === 'quiz' ? (
+                      <span className="text-sm">📝</span>
+                    ) : (
+                      <span className="text-sm">📖</span>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-text-primary truncate">{evt.title}</p>
+                    <p className="text-[11px] text-text-secondary">
+                      {format(parseISO(evt.date), "dd/MM • HH:mm")}
+                    </p>
+                  </div>
+                  <Tag label={evt.subject} color={evt.subjectColor} />
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* ═══════════════════════════════════════════════════
+          ROW 4 — Recent Activity (horizontal scroll)
+         ═══════════════════════════════════════════════════ */}
+      <Card padding="lg">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-bold tracking-tight text-text-primary">
+            ⏰ Hoạt động gần đây
+          </h2>
+          <span className="text-xs text-text-secondary">5 hoạt động gần nhất</span>
+        </div>
+
+        <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-thin">
+          {recentActivities.map((act) => (
+            <div
+              key={act.id}
+              className="flex-shrink-0 w-56 rounded-xl border border-border bg-white p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm"
+            >
+              <span className="text-2xl block mb-2">{act.icon}</span>
+              <p className="text-sm font-medium text-text-primary leading-snug line-clamp-2 mb-1.5">
+                {act.text}
+              </p>
+              <p className="text-[11px] text-text-secondary flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                {timeAgo(act.timestamp)}
+              </p>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}

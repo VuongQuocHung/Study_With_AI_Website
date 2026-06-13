@@ -1,0 +1,42 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import Layout from './components/layout/Layout';
+import HomePage from './pages/HomePage';
+import SubjectListPage from './pages/SubjectListPage';
+import QuizPage from './pages/QuizPage';
+import ResultPage from './pages/ResultPage';
+import StudyPlanPage from './pages/StudyPlanPage';
+import DashboardPage from './pages/DashboardPage';
+import LessonPage from './pages/lesson/LessonPage';
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/quiz" element={<SubjectListPage />} />
+          <Route path="/quiz/:subjectId" element={<QuizPage />} />
+          <Route path="/result/:subjectId" element={<ResultPage />} />
+          <Route path="/competency-map" element={<SubjectListPage />} />
+          <Route path="/study-plan" element={<StudyPlanPage />} />
+          <Route path="/study-plan/:subjectId" element={<PlaceholderPage title="Lộ trình ôn tập" />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/lesson/:subjectId" element={<LessonPage />} />
+          <Route path="/exam-history" element={<PlaceholderPage title="Lịch sử bài thi" />} />
+          <Route path="/settings" element={<PlaceholderPage title="Cài đặt" />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+function PlaceholderPage({ title }: { title: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-20">
+      <h1 className="text-3xl font-bold tracking-tight text-text-primary">{title}</h1>
+      <p className="mt-2 text-text-secondary">Trang này đang được phát triển.</p>
+    </div>
+  );
+}
+
+export default App;

@@ -1,0 +1,184 @@
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { useLocation, Link } from 'react-router-dom';
+import {
+  Home, Map, ClipboardList, LayoutDashboard,
+  FileText, Settings, GraduationCap, ChevronRight, X,
+} from 'lucide-react';
+
+// ============================================================
+// Sidebar Context — shared between Layout, Header, Sidebar
+// ============================================================
+interface SidebarContextValue {
+  mobileOpen: boolean;
+  setMobileOpen: (v: boolean) => void;
+  toggleMobile: () => void;
+}
+
+const SidebarContext = createContext<SidebarContextValue>({
+  mobileOpen: false,
+  setMobileOpen: () => {},
+  toggleMobile: () => {},
+});
+
+export const useSidebar = () => useContext(SidebarContext);
+
+export const SidebarProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const toggleMobile = useCallback(() => setMobileOpen((v) => !v), []);
+
+  // Close on route change
+  const location = useLocation();
+  useEffect(() => { setMobileOpen(false); }, [location.pathname]);
+
+  // Close on Escape
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileOpen(false); };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+
+  return (
+    <SidebarContext.Provider value={{ mobileOpen, setMobileOpen, toggleMobile }}>
+      {children}
+    </SidebarContext.Provider>
+  );
+};
+
+// ============================================================
+// Nav Items
+// ============================================================
+interface NavItem {
+  label: string;
+  path: string;
+  icon: React.ReactNode;
+}
+
+const navItems: NavItem[] = [
+  { label: 'Trang chủ', path: '/', icon: <Home className="h-5 w-5" /> },
+  { label: 'Bản đồ năng lực', path: '/competency-map', icon: <Map className="h-5 w-5" /> },
+  { label: 'Lộ trình ôn tập', path: '/study-plan', icon: <ClipboardList className="h-5 w-5" /> },
+  { label: 'Dashboard học tập', path: '/dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
+  { label: 'Lịch sử bài thi', path: '/exam-history', icon: <FileText className="h-5 w-5" /> },
+  { label: 'Cài đặt', path: '/settings', icon: <Settings className="h-5 w-5" /> },
+];
+
+// ============================================================
+// Sidebar Content (shared between mobile drawer & desktop)
+// ============================================================
+function SidebarContent({ collapsed = false, showClose = false }: { collapsed?: boolean; showClose?: boolean }) {
+  const location = useLocation();
+  const { setMobileOpen } = useSidebar();
+
+  return (
+    <>
+      {/* Logo */}
+      <div className={`flex items-center border-b border-border ${collapsed ? 'justify-center px-2 py-4' : 'gap-3 px-5 py-5'}`}>
+        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary shadow-sm">
+          <GraduationCap className="h-5 w-5 text-white" />
+        </div>
+        {!collapsed && (
+          <div className="min-w-0 flex-1">
+            <h1 className="text-sm font-bold tracking-tight text-text-primary">Hệ thống</h1>
+            <p className="text-xs font-medium text-primary">Học tập PTIT</p>
+          </div>
+        )}
+        {showClose && (
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-text-secondary hover:bg-gray-100"
+            aria-label="Đóng menu"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 overflow-y-auto px-2 py-4 sm:px-3">
+        <div className="space-y-1">
+          {navItems.map((item) => {
+            const isActive = location.pathname === item.path;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                title={collapsed ? item.label : undefined}
+                className={`group flex items-center rounded-lg text-sm font-medium transition-all duration-150 active:scale-[0.97] ${
+                  collapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'
+                } ${
+                  isActive
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-text-secondary hover:bg-gray-50 hover:text-text-primary'
+                }`}
+                aria-label={item.label}
+              >
+                <span className={`flex-shrink-0 transition-colors ${isActive ? 'text-primary' : 'text-text-secondary group-hover:text-text-primary'}`}>
+                  {item.icon}
+                </span>
+                {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                {!collapsed && isActive && <ChevronRight className="h-4 w-4 text-primary/50" />}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* User Info */}
+      <div className={`border-t border-border ${collapsed ? 'px-2 py-3' : 'px-4 py-4'}`}>
+        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3'}`}>
+          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-dark text-sm font-bold text-white shadow-sm">
+            NT
+          </div>
+          {!collapsed && (
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-text-primary">Nguyễn Văn A</p>
+              <p className="truncate text-xs text-text-secondary">B21DCCN001</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ============================================================
+// Sidebar Component
+// ============================================================
+const Sidebar: React.FC = () => {
+  const { mobileOpen, setMobileOpen } = useSidebar();
+
+  return (
+    <>
+      {/* ── Desktop: full sidebar (lg+) ── */}
+      <aside className="fixed left-0 top-0 z-40 hidden h-screen w-60 flex-col border-r border-border bg-surface lg:flex" aria-label="Sidebar">
+        <SidebarContent />
+      </aside>
+
+      {/* ── Tablet: collapsed icon-only sidebar (sm–lg) ── */}
+      <aside className="fixed left-0 top-0 z-40 hidden h-screen w-16 flex-col border-r border-border bg-surface sm:flex lg:hidden" aria-label="Sidebar">
+        <SidebarContent collapsed />
+      </aside>
+
+      {/* ── Mobile: drawer overlay (< sm) ── */}
+      {/* Backdrop */}
+      <div
+        className={`fixed inset-0 z-50 bg-black/50 backdrop-blur-sm transition-opacity duration-200 sm:hidden ${
+          mobileOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        onClick={() => setMobileOpen(false)}
+        aria-hidden="true"
+      />
+      {/* Drawer */}
+      <aside
+        className={`fixed left-0 top-0 z-50 flex h-screen w-72 flex-col bg-surface shadow-2xl transition-transform duration-200 ease-out sm:hidden ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+        aria-label="Mobile menu"
+      >
+        <SidebarContent showClose />
+      </aside>
+    </>
+  );
+};
+
+export default Sidebar;
