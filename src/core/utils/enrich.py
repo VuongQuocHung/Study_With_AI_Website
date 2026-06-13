@@ -88,18 +88,16 @@ def _clean_list(xs, n):
 
 # --------------------------------------------------------------- validation ==
 def validate_enrichment(d: dict) -> dict:
-    """Coerce a raw model dict into safe, normalized enrichment fields."""
+    """Coerce a raw model dict into safe, normalized enrichment fields.
+    NOTE: difficulty is intentionally NOT handled here — it is preserved from
+    Stage A (gold) or left null for a dedicated downstream classifier."""
     qt = str(d.get("question_type", "")).strip().lower().replace(" ", "_")
     if qt not in QUESTION_TYPES:
         qt = "conceptual"
-    diff = str(d.get("difficulty", "")).strip().lower()
-    if diff not in DIFFICULTIES:
-        diff = "medium"
     return {
         "domain":   _norm_domain(d.get("domain")) or "Machine Learning",
         "topic":    (str(d.get("topic")).strip() if d.get("topic") else None),
         "subtopic": (str(d.get("subtopic")).strip() if d.get("subtopic") else None),
-        "difficulty": diff,
         "question_type": qt,
         "tags":     _clean_list(d.get("tags"), 8),
         "keywords": _clean_list(d.get("keywords"), 12),
@@ -112,14 +110,14 @@ _SYS = (
     "You are a dataset labeler for exam/interview Q&A in technical subjects. "
     "Given a QUESTION and its ANSWER, output ONLY a JSON object classifying the "
     "pair. Do NOT rewrite, summarize, or repeat the question or answer text.\n"
+    "Do NOT assign difficulty — that is handled separately and must not be guessed here.\n"
     f"- question_type: exactly one of {sorted(QUESTION_TYPES)}\n"
-    f"- difficulty: exactly one of {sorted(DIFFICULTIES)}\n"
     f"- domain: prefer one of {DOMAIN_SEED} (else the best concise label)\n"
     "- topic: a broad area within the domain (e.g. 'Neural Networks')\n"
     "- subtopic: the specific concept (e.g. 'Autoencoders'), or null\n"
     "- tags: 3-6 short kebab-case concept tags\n"
     "- keywords: salient terms appearing in the Q/A, kebab-case\n"
-    "Return JSON with exactly these keys: domain, topic, subtopic, difficulty, "
+    "Return JSON with exactly these keys: domain, topic, subtopic, "
     "question_type, tags, keywords."
 )
 
@@ -135,12 +133,11 @@ ENRICH_JSON_SCHEMA = {
         "domain": {"type": "string"},
         "topic": {"type": ["string", "null"]},
         "subtopic": {"type": ["string", "null"]},
-        "difficulty": {"type": "string", "enum": sorted(DIFFICULTIES)},
         "question_type": {"type": "string", "enum": sorted(QUESTION_TYPES)},
         "tags": {"type": "array", "items": {"type": "string"}},
         "keywords": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["domain", "topic", "subtopic", "difficulty",
+    "required": ["domain", "topic", "subtopic",
                  "question_type", "tags", "keywords"],
 }
 
@@ -197,8 +194,14 @@ def _flatten_source(rec: dict) -> dict:
     title = so.get("title") or so.get("display") or so.get("course")
     return {"title": title, "repo": so.get("repo"), "url": so.get("url")}
 
+_GOLD_DIFFICULTIES = {"Easy", "Medium", "Hard"}
+
 def enrich_pair(rec: dict, backend="mock", retries=2) -> dict:
-    """Take one Stage-A record -> final-schema record."""
+    """Take one Stage-A record -> final-schema record.
+
+    Difficulty is NOT generated here. It is preserved from Stage A when the
+    source provided one (gold), otherwise left null so a dedicated downstream
+    classifier can fill it (and stamp its own provenance)."""
     q, a = rec.get("question", ""), rec.get("answer", "")
     raw = ""
     for _ in range(retries + 1):
@@ -211,13 +214,19 @@ def enrich_pair(rec: dict, backend="mock", retries=2) -> dict:
     if enr is None:                                  # never drop a pair on LLM failure
         enr = validate_enrichment({})                # safe defaults; flag for review
         enr["_enrich_failed"] = True
+
+    # --- difficulty: gold-or-null, never model-guessed at this stage ---------
+    gold = rec.get("difficulty")
+    gold = gold if gold in _GOLD_DIFFICULTIES else None
+
     return {
         "id": rec.get("uid") or rec.get("id"),
         "source": _flatten_source(rec),
         "domain": enr["domain"],
         "topic": enr["topic"],
         "subtopic": enr["subtopic"],
-        "difficulty": enr["difficulty"],
+        "difficulty": gold,                          # preserved from source, or None
+        "label_source": "gold" if gold else None,    # downstream classifier sets "llm"
         "tags": enr["tags"],
         "question_type": enr["question_type"],
         "question": q,                               # verbatim, never model-touched
