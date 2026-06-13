@@ -1,67 +1,27 @@
-"""Post-process converted Markdown files to fix known marker-pdf artifacts.
+"""Stage 2 — Post-process converted Markdown to fix marker-pdf's artifacts.
 
-Two fixes are applied to every .md file under data/processed/:
+NOTE: the old "garbled $$\\begin{array}$$ → placeholder" fix was removed.
+Diagrams are now handled in 01_pdf_to_md.py, which crops the real figure from
+the PDF (PyMuPDF) and injects it as an image instead of throwing it away. So
+this file is now only responsible for the code-block + inline-math fixes.
 
-1. Garbled LaTeX array blocks
-   marker-pdf sometimes renders visual diagrams (arrows, network graphs) as
-   $$\\begin{array}...\\end{array}$$ blocks filled almost entirely with arrow
-   symbols (\\downarrow, \\rightarrow, etc.).  These are detected heuristically
-   and replaced with a plain-text placeholder.
+marker-pdf sometimes collapses a multi-line Python solution onto a single
+heading line, e.g.:
+    # Solution: import numpy as np def foo(): x = 1 y = 2 return y
+These are detected, unescaped (\\_ → _, \\* → *), split back into individual
+statements using bracket-depth tracking, and wrapped in a fenced ```python block.
 
-2. One-liner solution code dumps
-   marker-pdf sometimes collapses multi-line Python solutions onto a single
-   Markdown heading line, e.g.:
-       # Solution: import numpy as np def foo(): x = 1 y = 2 return y
-   These are detected, unescaped (\\_ → _, \\* → *), split back into
-   individual statements using bracket-depth tracking, and wrapped in a
-   fenced ```python block.
-
-Usage:
-    python scripts/postprocess_md.py
+Usage (normally invoked by run.py, but runnable standalone):
+    python scripts/02_postprocess_md.py                    # all folders
+    python scripts/02_postprocess_md.py --folder deep_learning
 """
 
+import argparse
 import re
 from pathlib import Path
 
 PROCESSED_DIR = Path(__file__).parent.parent / "data" / "processed"
 
-
-# ── Fix 1: garbled $$\\begin{array}…\\end{array}$$ blocks ────────────────────
-
-_ARRAY_BLOCK_RE = re.compile(
-    r'\$\$\s*\\begin\{array\}.*?(?:\\end\{array\}\s*)?\$\$',
-    re.DOTALL,
-)
-
-_ARROW_TOKENS = frozenset(
-    'downarrow uparrow leftarrow rightarrow to nearrow searrow '
-    'nwarrow swarrow mapsto cdots vdots ldots dots'.split()
-)
-
-
-def _is_garbled_array(block: str) -> bool:
-    inner = re.sub(r'\$\$\s*\\begin\{array\}\{[^}]*\}', '', block)
-    inner = re.sub(r'\\end\{array\}\s*\$\$', '', inner)
-    tokens = [t.lstrip('\\') for t in re.split(r'[\s&]+', inner) if t.strip('\\')]
-    if not tokens:
-        return True
-    return sum(1 for t in tokens if t in _ARROW_TOKENS) / len(tokens) > 0.5
-
-
-def fix_garbled_arrays(text: str) -> tuple[str, int]:
-    count = 0
-
-    def _sub(m: re.Match) -> str:
-        nonlocal count
-        if _is_garbled_array(m.group()):
-            count += 1
-            return '*[Diagram — see original PDF]*'
-        return m.group()
-
-    return _ARRAY_BLOCK_RE.sub(_sub, text), count
-
-
-# ── Fix 2: one-liner solution code dumps ─────────────────────────────────────
 
 _STMT_KWORDS = (
     'import ', 'from ', 'def ', 'class ', 'return ', 'if ', 'elif ',
@@ -74,17 +34,15 @@ _STMT_KWORDS = (
 _ASSIGN_RE = re.compile(
     r'^[a-zA-Z_]\w*(?:\[[^\]]*\])?(?:\s*,\s*[a-zA-Z_]\w*(?:\[[^\]]*\])?)*\s*=\s*(?![=<>!])'
 )
-
-# Matches bare method/attribute calls used as statements: foo.bar(), obj.sort()
 _METHOD_CALL_RE = re.compile(r'^[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)+\s*\(')
+_BINARY_OPS = re.compile(r'^(?:[-+*/%|&^@]|//|\*\*|>>|<<|and|or|not|in)$')
 
 
 def _is_stmt_start(s: str) -> bool:
     if not s:
         return False
-    for kw in _STMT_KWORDS:
-        if s.startswith(kw):
-            return True
+    if any(s.startswith(kw) for kw in _STMT_KWORDS):
+        return True
     if _METHOD_CALL_RE.match(s):
         return True
     return bool(_ASSIGN_RE.match(s))
@@ -94,16 +52,13 @@ def _unescape(s: str) -> str:
     return s.replace(r'\_', '_').replace(r'\*', '*').replace(r'\[', '[').replace(r'\]', ']')
 
 
-_BINARY_OPS = re.compile(r'^(?:[-+*/%|&^@]|//|\*\*|>>|<<|and|or|not|in)$')
-
-
 def _split_by_depth(code: str) -> list[str]:
     """Split a flattened Python code string into statements using bracket tracking."""
     words = code.split(' ')
     stmts: list[str] = []
     buf: list[str] = []
     depth = 0
-    in_comment = False  # True after '#' seen at depth 0
+    in_comment = False
 
     for i, word in enumerate(words):
         depth += word.count('(') + word.count('[') + word.count('{')
@@ -116,30 +71,21 @@ def _split_by_depth(code: str) -> list[str]:
             in_comment = True
 
         if depth == 0 and buf:
-            # Never split inside a docstring (odd number of """ in buf → open docstring)
             if (sum(w.count('"""') for w in buf) % 2) != 0:
                 continue
-
             last = buf[-1]
-            # Trailing comma → inside a tuple/list, not at a statement boundary
             if last.endswith(','):
                 continue
-            # Bare assignment operator → RHS not yet consumed
             if last.endswith('=') and not last.endswith('=='):
                 continue
-            # Binary operator → mid-expression, RHS not yet consumed
             if _BINARY_OPS.match(last):
                 continue
-            # '#' just added — wait for the comment text before deciding to split
             if last == '#':
                 continue
 
             tail = ' '.join(words[i + 1:]).lstrip()
             if in_comment:
-                # Inside a comment: only split on a new '#' comment or a keyword stmt
-                should_split = tail.startswith('# ') or any(
-                    tail.startswith(kw) for kw in _STMT_KWORDS
-                )
+                should_split = tail.startswith('# ') or any(tail.startswith(kw) for kw in _STMT_KWORDS)
             else:
                 should_split = _is_stmt_start(tail) or tail.startswith('# ')
 
@@ -150,19 +96,13 @@ def _split_by_depth(code: str) -> list[str]:
 
     if buf:
         stmts.append(' '.join(buf).strip())
-
     return [s for s in stmts if s]
 
 
 def _split_code(raw: str) -> str:
-    """Split a flattened Python one-liner into readable lines."""
-    # fall20-style: '## ' was used as explicit line-break markers in the PDF.
-    # The text before the first Python keyword in each ##-part is the comment.
     if ' ## ' in raw:
         lines: list[str] = []
-        _kw_re = re.compile(
-            r'(?<!\w)(?=(?:import |from |def |class |return |if |for |while ))'
-        )
+        _kw_re = re.compile(r'(?<!\w)(?=(?:import |from |def |class |return |if |for |while ))')
         for idx, chunk in enumerate(re.split(r' ## ', raw)):
             chunk = chunk.strip()
             if idx > 0:
@@ -178,8 +118,36 @@ def _split_code(raw: str) -> str:
             else:
                 lines.extend(_split_by_depth(chunk))
         return '\n'.join(l for l in lines if l)
-
     return '\n'.join(_split_by_depth(raw))
+
+
+def fix_latex_artifacts(text: str) -> tuple[str, int]:
+    """Repair the mechanical marker artifacts in inline math.
+
+    These are the *unambiguous* fixes only:
+      1. backtick-wrapped HTML tags: `<sup>`c`</sup>`  →  <sup>c</sup>
+      2. OCR of ≠ as "6=" (scoped between word chars): i 6= k  →  i ≠ k
+      3. bold R used for the reals: **R**  →  ℝ
+
+    This does NOT reconstruct proper LaTeX (e.g. R<sup>K</sup>×D<sup>a</sup> is
+    left as renderable HTML, not rewritten to $\\mathbb{R}^{K\\times D_a}$).
+    That semantic repair is what marker's use_llm mode does at conversion time;
+    run this only to salvage files already converted without it.
+    """
+    n = 0
+    new = re.sub(r'`(</?(?:sup|sub|br|span)\b[^>`]*>)`', r'\1', text)
+    n += len(re.findall(r'`(?:</?(?:sup|sub|br|span)\b[^>`]*>)`', text))
+    text = new
+
+    new = re.sub(r'(?<=\w) 6= (?=\w)', ' \u2260 ', text)
+    n += text.count(' 6= ') - new.count(' 6= ')
+    text = new
+
+    new = re.sub(r'\*\*R\*\*', '\u211d', text)
+    n += text.count('**R**') - new.count('**R**')
+    text = new
+
+    return text, n
 
 
 def fix_oneliner_solutions(text: str) -> tuple[str, int]:
@@ -190,19 +158,12 @@ def fix_oneliner_solutions(text: str) -> tuple[str, int]:
 
     while i < len(lines):
         line = lines[i]
-        # Detect: optional heading hashes + "Solution:" + code content (≥80 chars)
         m = re.match(
             r'^(?:#+\s*)?Solution:\s+((?:import |from |def |class |return )\S.{80,})',
             line,
         )
         if m:
             raw = _unescape(m.group(1))
-
-            # Absorb bare continuation lines that follow (e.g. lone `return T`).
-            # Allow skipping one blank line so we still catch lines like
-            #   # Solution: def foo(): ...
-            #   (blank)
-            #   return result
             j = i + 1
             blank_seen = False
             while j < len(lines):
@@ -215,7 +176,6 @@ def fix_oneliner_solutions(text: str) -> tuple[str, int]:
                     continue
                 if lines[j].startswith('#') or re.match(r'^\s*```', lines[j]):
                     break
-                # Stop at section headings like "7.3 Conv3D using fast NumPy..."
                 if re.match(r'^\d+\.\d*\s+[A-Za-z]', stripped):
                     break
                 raw += ' ' + _unescape(stripped)
@@ -235,38 +195,40 @@ def fix_oneliner_solutions(text: str) -> tuple[str, int]:
     return '\n'.join(out), count
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
-
 def postprocess_file(path: Path) -> None:
     original = path.read_text(encoding='utf-8')
-    text = original
-
-    text, n_arr = fix_garbled_arrays(text)
+    text, n_tex = fix_latex_artifacts(original)
     text, n_code = fix_oneliner_solutions(text)
-
     if text == original:
         print(f'  unchanged  {path.name}')
         return
-
     path.write_text(text, encoding='utf-8')
     parts = []
-    if n_arr:
-        parts.append(f'{n_arr} garbled array(s)')
+    if n_tex:
+        parts.append(f'{n_tex} latex artifact(s)')
     if n_code:
         parts.append(f'{n_code} code block(s)')
     print(f'  fixed  {path.name}: {", ".join(parts)}')
 
 
 def main() -> None:
-    md_files = sorted(PROCESSED_DIR.rglob('*.md'))
-    if not md_files:
-        print('No Markdown files found under data/processed/')
-        return
+    parser = argparse.ArgumentParser(description="Stage 2: post-process converted Markdown.")
+    parser.add_argument("--folder", default=None,
+                        help="Only process this subfolder of data/processed (e.g. deep_learning). Default: all.")
+    args = parser.parse_args()
 
+    scope = PROCESSED_DIR / args.folder if args.folder else PROCESSED_DIR
+    if not scope.exists():
+        raise SystemExit(f"Folder not found: {scope}")
+
+    md_files = sorted(scope.rglob('*.md'))
+    if not md_files:
+        print(f'No Markdown files found under {scope}')
+        return
     print(f'Post-processing {len(md_files)} file(s)...\n')
     for f in md_files:
         postprocess_file(f)
-    print('\nDone.')
+    print('\nStage 2 done.')
 
 
 if __name__ == '__main__':
