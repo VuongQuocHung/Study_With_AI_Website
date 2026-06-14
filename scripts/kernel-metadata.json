@@ -1,0 +1,15 @@
+{
+  "id": "giang792/build-qa-dataset-gpu",
+  "title": "Build QA Dataset GPU",
+  "code_file": "build_qa_dataset.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "accelerator": "gpu",
+  "enable_internet": "true",
+  "dataset_sources": [
+    "giang792/mini-exam-dataset",
+    "giang792/qa-ingest-code"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}
