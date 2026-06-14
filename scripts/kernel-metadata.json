@@ -1,7 +1,7 @@
 {
   "id": "giang792/build-qa-dataset-gpu",
   "title": "Build QA Dataset GPU",
-  "code_file": "build_qa_dataset.ipynb",
+  "code_file": "04_build_qa_dataset.ipynb",
   "language": "python",
   "kernel_type": "notebook",
   "accelerator": "gpu",

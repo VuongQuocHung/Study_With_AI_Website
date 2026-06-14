@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash scripts/_pyrun.sh scripts/log_hook.py --tool=claude",
+            "command": "bash scripts/hooks/_pyrun.sh scripts/hooks/log_hook.py --tool=claude",
             "shell": "bash"
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash scripts/_pyrun.sh scripts/log_hook.py --tool=claude",
+            "command": "bash scripts/hooks/_pyrun.sh scripts/hooks/log_hook.py --tool=claude",
             "shell": "bash"
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash scripts/_pyrun.sh scripts/log_hook.py --tool=claude",
+            "command": "bash scripts/hooks/_pyrun.sh scripts/hooks/log_hook.py --tool=claude",
             "shell": "bash"
           }
         ]
