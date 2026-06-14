@@ -25,7 +25,7 @@ try:
 except ImportError:
     raise SystemExit("Missing dependency: pip install requests")
 
-PROCESSED_DIR = Path(__file__).parent.parent / "data" / "processed"
+PROCESSED_DIR = Path(__file__).parent.parent / "data" / "02_standardized"
 
 # ![alt](http...) and <img src="http...">
 _MD_IMG_RE = re.compile(r'!\[.*?\]\((https?://.*?)\)')

@@ -33,8 +33,8 @@ from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).parent
 ROOT = SCRIPTS_DIR.parent
-RAW_DIR = ROOT / "data" / "raw"
-PROCESSED_DIR = ROOT / "data" / "processed"
+RAW_DIR = ROOT / "data" / "01_raw"
+PROCESSED_DIR = ROOT / "data" / "02_standardized"
 
 STAGE1 = SCRIPTS_DIR / "01_pdf_to_md.py"
 STAGE2 = SCRIPTS_DIR / "02_postprocess_md.py"

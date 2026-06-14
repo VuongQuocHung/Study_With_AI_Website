@@ -49,8 +49,8 @@ import shutil
 import zipfile
 from pathlib import Path
 
-RAW_DIR = Path(__file__).parent.parent / "data" / "raw"
-PROCESSED_DIR = Path(__file__).parent.parent / "data" / "processed"
+RAW_DIR = Path(__file__).parent.parent / "data" / "01_raw"
+PROCESSED_DIR = Path(__file__).parent.parent / "data" / "02_standardized"
 
 # marker's --paginate_output emits "\n\n{PAGE_NUMBER}" + "-"*48 + "\n\n".
 _PAGE_DELIM = re.compile(r"\n\n\d+" + "-" * 48 + r"\n\n")
@@ -63,6 +63,28 @@ _ARROW_TOKENS = frozenset(
 )
 
 
+# ── filename normalisation ───────────────────────────────────────────────────
+
+def normalize_filename(name: str) -> str:
+    """Return a Kaggle-safe filename (alphanumeric, hyphens, underscores, dots only).
+
+    Replaces '&' with 'and', collapses whitespace to '_', and strips every other
+    character that Kaggle rejects (e.g. parentheses, commas, percent signs).
+    """
+    stem, _, ext = name.rpartition(".")
+    if not stem:          # name had no dot — treat the whole thing as the stem
+        stem, ext = name, ""
+    else:
+        ext = "." + ext
+
+    stem = stem.replace("&", "and")
+    stem = re.sub(r"\s+", "_", stem)               # spaces → underscore
+    stem = re.sub(r"[^a-zA-Z0-9_\-]", "", stem)   # drop everything else unsafe
+    stem = re.sub(r"[_\-]{2,}", "_", stem)         # collapse repeated separators
+    stem = stem.strip("_-")
+    return stem + ext
+
+
 # ── stray-markdown move ──────────────────────────────────────────────────────
 
 def move_markdown(raw_scope: Path, force: bool) -> int:
@@ -70,7 +92,7 @@ def move_markdown(raw_scope: Path, force: bool) -> int:
     moved = 0
     for md in sorted(raw_scope.rglob("*.md")):
         rel = md.relative_to(RAW_DIR)
-        dest = PROCESSED_DIR / rel
+        dest = PROCESSED_DIR / rel.parent / normalize_filename(rel.name)
         if dest.exists() and not force:
             print(f"  skip move   {rel} (already in processed, use --force to overwrite)")
             continue
@@ -236,7 +258,8 @@ def _replace_arrays_in_order(page_md: str, imgs: list[str]) -> str:
 
 def convert(pdf_path: Path, convert_fn, force: bool, do_diagrams: bool) -> Path:
     relative = pdf_path.relative_to(RAW_DIR)
-    out_path = PROCESSED_DIR / relative.with_suffix(".md")
+    safe_stem = normalize_filename(relative.stem)
+    out_path = PROCESSED_DIR / relative.parent / (safe_stem + ".md")
 
     if out_path.exists() and not force:
         print(f"  skip  {relative} (already converted, use --force to redo)")

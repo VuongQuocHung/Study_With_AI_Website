@@ -20,7 +20,7 @@ import argparse
 import re
 from pathlib import Path
 
-PROCESSED_DIR = Path(__file__).parent.parent / "data" / "processed"
+PROCESSED_DIR = Path(__file__).parent.parent / "data" / "02_standardized"
 
 
 _STMT_KWORDS = (
