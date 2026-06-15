@@ -1,70 +1,24 @@
-"""Contextual compressor — wraps LangChain's
-``ContextualCompressionRetriever`` to reduce retrieved context.
-
-Supports two strategies:
-    - ``llm_extract``: ``LLMChainExtractor`` — LLM extracts relevant parts
-    - ``embeddings_filter``: ``EmbeddingsFilter`` — filters by similarity
-"""
-
 from __future__ import annotations
 
-from typing import List, Optional
-
-from langchain_core.documents import Document
-from langchain.retrievers import ContextualCompressionRetriever
-from langchain.retrievers.document_compressors import (
-    EmbeddingsFilter,
-    LLMChainExtractor,
-)
-
-from content.core.config import Config
+from models.schemas import SearchResult
 
 
-class ContextualCompressor:
-    """Compresses retrieved chunks using LangChain compressors.
+def compress_context(query: str, chunks: list[SearchResult]) -> list[SearchResult]:
+    """Loại bỏ các câu không liên quan trong mỗi chunk trước khi đưa vào LLM.
 
-    Wraps ``ContextualCompressionRetriever`` with either
-    ``LLMChainExtractor`` (LLM-based) or ``EmbeddingsFilter``
-    (similarity-based), controlled by ``config.compressor.strategy``.
+    Tại sao: Một chunk có thể dài 500 token nhưng chỉ 2-3 câu thực sự liên quan
+    đến câu hỏi. Nén lại giúp tiết kiệm context window và giảm nhiễu cho LLM.
+
+    Chiến lược: Yêu cầu Gemini trích xuất chỉ những câu trực tiếp trả lời query.
+    Chunk hoàn toàn không liên quan sẽ bị loại khỏi danh sách.
 
     Args:
-        config: The application configuration singleton.
+        query: Câu hỏi của sinh viên.
+        chunks: Danh sách chunk đã qua rerank.
+
+    Returns:
+        Danh sách chunk với nội dung đã được rút gọn.
+        Chunk không liên quan bị loại bỏ hoàn toàn.
+        Thứ tự và score được giữ nguyên.
     """
-
-    def __init__(self, config: Config) -> None:
-        """Initialise the compressor with the configured strategy.
-
-        Args:
-            config: The application configuration singleton.
-        """
-        ...
-
-    def compress(
-        self,
-        query: str,
-        documents: List[Document],
-    ) -> List[Document]:
-        """Compress retrieved documents to the most relevant content.
-
-        Args:
-            query: The original student query.
-            documents: Retrieved documents to compress.
-
-        Returns:
-            A list of documents with compressed content.
-
-        Raises:
-            RetrievalError: If compression fails.
-        """
-        ...
-
-    def as_compression_retriever(self, base_retriever) -> ContextualCompressionRetriever:
-        """Wrap a base retriever with contextual compression.
-
-        Args:
-            base_retriever: A LangChain retriever to wrap.
-
-        Returns:
-            A ``ContextualCompressionRetriever`` instance.
-        """
-        ...
+    pass

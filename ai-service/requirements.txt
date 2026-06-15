@@ -11,6 +11,7 @@ pydantic-settings>=2.9.0,<3
 
 # ── LLM Clients ──────────────────────────────────────────────────────
 anthropic>=0.52.0,<1                  # Claude API (core/llm_client.py)
+google-genai>=1.0.0,<2                # Gemini SDK (embedding/gemini_embedder.py)
 
 # ── LangChain Core ───────────────────────────────────────────────────
 langchain>=0.3.25,<0.4
@@ -36,10 +37,8 @@ weaviate-client>=4.14.0,<5           # Weaviate client
 # ── BM25 Sparse Retrieval ───────────────────────────────────────────
 rank-bm25>=0.2.2,<0.3                # BM25 scoring (indexing/bm25_index.py)
 
-# ── Document Loaders (langchain-community dependencies) ─────────────
-pypdf>=5.0.0,<6                      # PDF loading (PyPDFLoader)
-docx2txt>=0.8,<1                     # DOCX loading (Docx2txtLoader)
-unstructured>=0.16.0,<1              # Markdown loader (UnstructuredMarkdownLoader)
+# ── Document Loader (ingestion/loader.py) ────────────────────────────
+docling>=2.0.0,<3                     # Convert PDF/DOCX/HTML → Markdown (IBM Research)
 
 # ── Config ───────────────────────────────────────────────────────────
 pyyaml>=6.0.2,<7                     # YAML config parsing (content/core/config.py)

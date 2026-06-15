@@ -1,95 +1,119 @@
-"""Hallucination checker — verifies LLM outputs for faithfulness.
-
-Uses a self-consistency approach: generate multiple candidate answers
-and flag the response if agreement drops below a threshold.
-"""
-
 from __future__ import annotations
 
-from typing import List
+from core.logger import get_logger
+from generation.gemini_client import GeminiClient
+from models.schemas import SearchResult
 
-from content.core.config import Config
-from content.vectordb.models import SearchResult
+logger = get_logger(__name__)
+
+# ---------------------------------------------------------------------------
+# System prompt cho hallucination check
+# ---------------------------------------------------------------------------
+
+_VERIFICATION_PROMPT_TEMPLATE = """\
+Bạn là chuyên gia kiểm chứng thông tin (fact-checker) cho hệ thống giáo dục.
+
+## Nhiệm vụ:
+Đánh giá xem CÂU TRẢ LỜI bên dưới có được HỖ TRỢ bởi các NGUỒN TÀI LIỆU \
+hay không.
+
+## Nguồn tài liệu:
+{sources}
+
+## Câu trả lời cần kiểm tra:
+{answer}
+
+## Quy tắc đánh giá:
+1. Chỉ đánh giá các TUYÊN BỐ VỀ SỰ KIỆN (factual claims) trong câu trả lời.
+2. Bỏ qua các phần mang tính giải thích chung, ví dụ minh họa do AI tự viết, \
+hoặc câu chuyển tiếp — những phần này KHÔNG tính là hallucination.
+3. Nếu câu trả lời nói "Tài liệu không đề cập" hoặc từ chối trả lời vì \
+thiếu ngữ cảnh → đó là hành vi đúng, trả về YES.
+4. Chỉ trả về NO khi câu trả lời chứa thông tin SAI LỆCH RÕ RÀNG so với \
+nguồn tài liệu (VD: nói ngược ý, bịa số liệu, gán nhầm khái niệm).
+
+## Trả lời:
+Chỉ trả về DUY NHẤT một từ: YES hoặc NO.
+- YES: Câu trả lời được hỗ trợ bởi nguồn (hoặc không có tuyên bố sai).
+- NO: Câu trả lời chứa hallucination rõ ràng.
+"""
 
 
-class HallucinationChecker:
-    """Detects potential hallucinations in LLM-generated answers.
-
-    Strategy ``self_consistency``:
-        1. Generate *n* candidate answers for the same prompt.
-        2. Measure pairwise agreement (e.g. ROUGE / semantic similarity).
-        3. Flag if average agreement < ``config.hallucination.consistency_threshold``.
-
-    Strategy ``nli``:
-        1. For each claim in the answer, check NLI entailment against
-           the source chunks.
-        2. Flag if any claim is contradicted.
+def _format_sources(source_chunks: list[SearchResult]) -> str:
+    """Chuyển danh sách chunk thành chuỗi nguồn đánh số.
 
     Args:
-        config: The application configuration singleton.
+        source_chunks: Các chunk đã dùng làm context.
+
+    Returns:
+        Chuỗi sources đã format.
     """
+    if not source_chunks:
+        return "(Không có nguồn tài liệu.)"
 
-    def __init__(self, config: Config) -> None:
-        """Initialise the checker with strategy and threshold from config.
+    parts: list[str] = []
+    for i, chunk in enumerate(source_chunks, start=1):
+        header = f"[{i}]"
+        if chunk.section_title:
+            header += f" (section: {chunk.section_title})"
+        parts.append(f"{header}\n{chunk.content}")
 
-        Args:
-            config: The application configuration singleton.
-        """
-        ...
+    return "\n\n".join(parts)
 
-    def check(
-        self,
-        answer: str,
-        prompt: str,
-        source_chunks: List[SearchResult],
-    ) -> bool:
-        """Check whether the answer is likely a hallucination.
 
-        Args:
-            answer: The LLM-generated answer to verify.
-            prompt: The prompt that produced the answer.
-            source_chunks: The retrieved source chunks used as context.
+def check_hallucination(answer: str, source_chunks: list[SearchResult]) -> bool:
+    """Kiểm tra xem câu trả lời có được hỗ trợ bởi các chunk nguồn không.
 
-        Returns:
-            ``True`` if the answer passes the check (no hallucination
-            detected), ``False`` if it fails.
+    Chiến lược: Yêu cầu Gemini đánh giá: "Dựa chỉ vào các nguồn sau,
+    câu trả lời này có chính xác không? Trả lời YES hoặc NO."
 
-        Raises:
-            HallucinationDetectedError: Optionally raised when
-                hallucination is detected and strict mode is on.
-        """
-        ...
+    Đây là kiểm tra nhẹ, không phải fact-verification toàn diện.
+    Mục tiêu là lọc bỏ các hallucination rõ ràng mà không thêm nhiều độ trễ.
 
-    def _self_consistency_check(
-        self,
-        answer: str,
-        prompt: str,
-        n_samples: int,
-    ) -> float:
-        """Run self-consistency check and return the agreement score.
+    Args:
+        answer: Câu trả lời được sinh ra bởi Gemini.
+        source_chunks: Các chunk đã dùng làm context khi sinh answer.
 
-        Args:
-            answer: The primary answer.
-            prompt: The prompt to regenerate answers from.
-            n_samples: Number of additional samples to generate.
+    Returns:
+        True nếu câu trả lời có vẻ được hỗ trợ bởi nguồn,
+        False nếu có khả năng hallucination.
+    """
+    # Nếu không có source chunks → không thể kiểm chứng → mặc định tin tưởng
+    if not source_chunks:
+        logger.warning("check_hallucination skipped | no source chunks")
+        return True
 
-        Returns:
-            Average pairwise agreement score (0.0–1.0).
-        """
-        ...
+    # Build verification prompt
+    sources_text = _format_sources(source_chunks)
+    prompt = _VERIFICATION_PROMPT_TEMPLATE.format(
+        sources=sources_text,
+        answer=answer,
+    )
 
-    def _nli_check(
-        self,
-        answer: str,
-        source_chunks: List[SearchResult],
-    ) -> float:
-        """Run NLI-based check and return the entailment score.
+    # Gọi Gemini với temperature thấp để response nhất quán
+    client = GeminiClient()
 
-        Args:
-            answer: The answer to verify.
-            source_chunks: Source chunks to check entailment against.
+    try:
+        verdict = client.generate(prompt, temperature=0.1)
+    except RuntimeError as exc:
+        # Nếu API lỗi → mặc định tin tưởng để không block pipeline
+        logger.warning(
+            "check_hallucination API failed, defaulting to True | error=%s",
+            exc,
+        )
+        return True
 
-        Returns:
-            Fraction of claims entailed by the sources (0.0–1.0).
-        """
-        ...
+    # Parse verdict: tìm YES hoặc NO trong response
+    verdict_upper = verdict.strip().upper()
+
+    # Gemini có thể trả về "YES." hoặc "YES\n..." → chỉ lấy từ đầu tiên
+    first_word = verdict_upper.split()[0].rstrip(".,!") if verdict_upper else ""
+
+    is_supported = first_word == "YES"
+
+    logger.info(
+        "check_hallucination | verdict=%s | is_supported=%s | answer_len=%d | n_chunks=%d",
+        first_word, is_supported, len(answer), len(source_chunks),
+    )
+
+    return is_supported

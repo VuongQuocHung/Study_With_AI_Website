@@ -1,175 +1,98 @@
-"""RAG Engine — top-level facade wiring all LangChain-based subsystems.
-
-Provides a single entry point for document ingestion, question answering,
-study content generation, and student assessment.  Internally composes
-LangChain components (loaders, splitters, embeddings, vector stores,
-retrievers, LLM chains).
-"""
-
 from __future__ import annotations
 
-from typing import List, Optional
-
-from content.core.config import Config
-from content.generation.models import RAGResponse
-from content.output.models import StudyPackage
-from content.student.models import AssessmentResult
+from models.schemas import AssessmentResult, Quiz, StudyPackage
 
 
 class RAGEngine:
-    """Top-level facade for the adaptive learning RAG system.
+    """Facade trung tam. Diem vao duy nhat cho tang UI/API.
 
-    Wires together LangChain-based components:
-        - :class:`IngestionPipeline` (LangChain loaders + splitters + vector store)
-        - :class:`RetrievalPipeline` (``EnsembleRetriever`` + reranker + compressor)
-        - :class:`GenerationPipeline` (LCEL chains: ``prompt | llm | parser``)
-        - :class:`StudentProfile` (learning state)
-        - :class:`StudyContentGenerator`, :class:`FlashcardGenerator`,
-          :class:`QuizGenerator` (output generation)
+    Ket noi tat ca pipelines lai va cung cap interface don gian.
 
-    Usage::
-
-        engine = RAGEngine(config)
-        engine.ingest_document("curriculum/calculus.pdf")
-        response = engine.answer_question("stu_001", "What is a derivative?")
-        package = engine.generate_study_content("stu_001", "derivatives")
-
-    Args:
-        config: The application configuration singleton.
+    Cach dung:
+        engine = RAGEngine()
+        engine.ingest("bai_giang.pdf")
+        answer = engine.answer("sv_01", "Cay nhi phan la gi?")
+        package = engine.create_study_package("sv_01", "cay nhi phan")
     """
 
-    def __init__(self, config: Config) -> None:
-        """Initialise all LangChain sub-pipelines and services.
+    def __init__(self) -> None:
+        """Khoi tao RAGEngine.
 
-        Args:
-            config: The application configuration singleton.
+        Tao IngestionPipeline, RetrievalPipeline, GenerationPipeline
+        va cac component output.
         """
-        ...
+        pass
 
-    def ingest_document(self, file_path: str) -> None:
-        """Ingest a document into the LangChain vector store.
+    def ingest(self, file_path: str) -> None:
+        """Nap mot tai lieu vao knowledge base.
 
-        Uses LangChain loaders → splitters → vector store pipeline.
+        Goi IngestionPipeline.run() de load, chunk, embed va luu vao Qdrant.
 
         Args:
-            file_path: Path to the document file.
+            file_path: Duong dan den file can ingest (.pdf hoac .md).
 
         Raises:
-            DocumentLoadError: If the file cannot be loaded.
-            ChunkingError: If chunking fails.
-            EmbeddingError: If embedding fails.
-            VectorDBUpsertError: If the store upsert fails.
+            FileNotFoundError: Neu file khong ton tai.
+            ValueError: Neu dinh dang file khong duoc ho tro.
         """
-        ...
+        pass
 
-    def ingest_directory(self, dir_path: str, recursive: bool = True) -> int:
-        """Ingest all supported documents from a directory.
+    def answer(self, student_id: str, question: str) -> str:
+        """Tra loi cau hoi cua sinh vien bang RAG.
+
+        Tu dong load StudentProfile theo student_id de ca nhan hoa cau tra loi.
+
+        Luong xu ly:
+            1. Load hoac tao StudentProfile
+            2. RetrievalPipeline.retrieve() de tim chunks lien quan
+            3. GenerationPipeline.generate_answer() de sinh cau tra loi
+            4. Tra ve cau tra loi dang Markdown
 
         Args:
-            dir_path: Path to the directory.
-            recursive: If ``True``, scan subdirectories.
+            student_id: Dinh danh cua sinh vien.
+            question: Cau hoi can tra loi.
 
         Returns:
-            The total number of chunks ingested.
-
-        Raises:
-            FileNotFoundError: If the directory does not exist.
+            Chuoi Markdown chua cau tra loi kem trich dan nguon.
         """
-        ...
+        pass
 
-    def answer_question(
-        self,
-        student_id: str,
-        question: str,
-        image: Optional[bytes] = None,
-    ) -> RAGResponse:
-        """Answer a student's question using the LangChain RAG pipeline.
+    def create_study_package(self, student_id: str, topic: str) -> StudyPackage:
+        """Sinh toan bo goi hoc tap cho mot chu de.
 
-        Internally runs:
-            1. Load student profile.
-            2. Retrieve via ``EnsembleRetriever`` + reranker + compressor.
-            3. Generate via LCEL chain (``prompt | llm | parser``).
-            4. Verify with hallucination checker.
-            5. Extract citations.
+        Luong xu ly:
+            1. Retrieve chunks lien quan den topic
+            2. Sinh study_notes tu chunks
+            3. Sinh flashcards tu study_notes
+            4. Sinh quiz theo level cua sinh vien
+            5. Lap lich spaced repetition
 
         Args:
-            student_id: The student's unique identifier.
-            question: The student's question.
-            image: Optional image bytes for multimodal queries.
+            student_id: Dinh danh cua sinh vien.
+            topic: Chu de can tao goi hoc tap.
 
         Returns:
-            A :class:`RAGResponse` with answer, citations, and confidence.
-
-        Raises:
-            StudentNotFoundError: If the student profile does not exist.
-            RetrievalError: If retrieval fails.
-            LLMGenerationError: If generation fails.
+            StudyPackage gom: study_notes, flashcards, quiz,
+            spaced_repetition_plan.
         """
-        ...
+        pass
 
-    def generate_study_content(
-        self,
-        student_id: str,
-        topic: str,
-    ) -> StudyPackage:
-        """Generate a complete study package for a student on a topic.
-
-        Returns adaptive study notes, flashcards, a quiz, and a
-        spaced-repetition schedule — all tailored to the student's level.
-
-        Args:
-            student_id: The student's unique identifier.
-            topic: The topic to study.
-
-        Returns:
-            A :class:`StudyPackage` containing study notes, flashcards,
-            quiz, and review sessions.
-
-        Raises:
-            StudentNotFoundError: If the student profile does not exist.
-            ContentGenerationError: If content generation fails.
-        """
-        ...
-
-    def evaluate_student(
-        self,
-        student_id: str,
-        exam_answers: List[str],
+    def run_assessment(
+        self, student_id: str, quiz: Quiz, answers: list[int]
     ) -> AssessmentResult:
-        """Evaluate a student's assessment and update their profile.
+        """Cham bai danh gia va cap nhat StudentProfile.
+
+        Luong xu ly:
+            1. Cham diem quiz
+            2. Cap nhat ability_level va weak_topics trong profile
+            3. Luu profile
 
         Args:
-            student_id: The student's unique identifier.
-            exam_answers: The student's submitted answers.
+            student_id: Dinh danh cua sinh vien.
+            quiz: Quiz object chua de bai va dap an dung.
+            answers: Danh sach index dap an sinh vien chon.
 
         Returns:
-            An :class:`AssessmentResult` with scores and recommendations.
-
-        Raises:
-            StudentNotFoundError: If the student profile does not exist.
-            AssessmentError: If evaluation fails.
+            AssessmentResult voi score, weak_topics, ability_level moi.
         """
-        ...
-
-    def get_student_weak_topics(self, student_id: str) -> List[str]:
-        """Retrieve a student's current weak topics.
-
-        Args:
-            student_id: The student's unique identifier.
-
-        Returns:
-            A list of weak topic names.
-
-        Raises:
-            StudentNotFoundError: If the student profile does not exist.
-        """
-        ...
-
-    def health_check(self) -> dict[str, bool]:
-        """Check the health of all external services.
-
-        Returns:
-            A dictionary mapping service names to their health status:
-            ``{"vectordb": True, "gemini": True, "database": True}``.
-        """
-        ...
+        pass

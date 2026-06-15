@@ -1,249 +1,165 @@
-"""Gemini Embedding provider — wraps Google's ``text-embedding-004``
-(also known as ``gemini-embedding-002``) via LangChain.
-
-Runs **in parallel** with the existing :class:`EmbeddingProvider`
-(CLIP / HuggingFace / OpenAI) to enable dual-embedding strategies
-such as:
-    - Ensemble retrieval with heterogeneous embeddings.
-    - A/B comparison between CLIP-based and Gemini-based vectors.
-    - Late-fusion of multiple embedding spaces.
-
-Uses ``langchain-google-genai``'s ``GoogleGenerativeAIEmbeddings``
-under the hood with model ``models/text-embedding-004``.
-
-Configuration keys (via ``config.yaml``)::
-
-    gemini_embedding:
-        model_name: "models/text-embedding-004"
-        task_type: "RETRIEVAL_DOCUMENT"  # or RETRIEVAL_QUERY, etc.
-        api_key: "${GOOGLE_API_KEY}"
-        dimensions: 768  # optional output dimensionality
-"""
-
 from __future__ import annotations
 
-from enum import Enum
-from typing import Dict, List, Optional
+from google import genai
+from google.genai import types
 
-from langchain_core.embeddings import Embeddings
+from core.config import get_settings
+from core.logger import get_logger
 
-from content.core.config import Config
+logger = get_logger(__name__)
 
 
-class TaskType(str, Enum):
-    """Gemini embedding task types that optimise the embedding for
-    specific downstream use cases.
+class GeminiEmbedder:
+    """Singleton. Gọi Gemini text-embedding-004 để chuyển text thành vector.
 
-    See: https://ai.google.dev/gemini-api/docs/embeddings#task-types
+    Lưu ý quan trọng về task_type:
+        - "retrieval_document": dùng khi embed chunk lúc ingestion
+        - "retrieval_query": dùng khi embed câu hỏi của sinh viên lúc query
+        Truyền đúng task_type giúp chất lượng embedding tốt hơn đáng kể.
+
+    Cách dùng:
+        embedder = GeminiEmbedder()  # Luôn trả về cùng một instance
+        vector = embedder.embed_query("Cây nhị phân là gì?")
     """
 
-    RETRIEVAL_DOCUMENT = "RETRIEVAL_DOCUMENT"
-    RETRIEVAL_QUERY = "RETRIEVAL_QUERY"
-    SEMANTIC_SIMILARITY = "SEMANTIC_SIMILARITY"
-    CLASSIFICATION = "CLASSIFICATION"
-    CLUSTERING = "CLUSTERING"
-    QUESTION_ANSWERING = "QUESTION_ANSWERING"
-    FACT_VERIFICATION = "FACT_VERIFICATION"
+    _instance: GeminiEmbedder | None = None
 
+    def __new__(cls) -> GeminiEmbedder:
+        """Tạo hoặc trả về instance duy nhất (Singleton pattern).
 
-class GeminiEmbeddingProvider:
-    """Dedicated embedding provider for Google's Gemini Embedding model.
-
-    Wraps ``GoogleGenerativeAIEmbeddings`` with model
-    ``models/text-embedding-004`` and exposes a unified interface
-    that mirrors :class:`EmbeddingProvider` for easy interchangeability.
-
-    Supports Gemini-specific features:
-        - **Task-type aware embeddings**: different task types yield
-          embeddings optimised for document retrieval, query retrieval,
-          semantic similarity, classification, etc.
-        - **Output dimensionality control**: truncate vectors to a
-          smaller size (e.g. 256) for storage efficiency.
-        - **Title-enhanced embeddings**: optionally include document
-          titles for improved retrieval quality.
-
-    Args:
-        config: The application configuration singleton.
-    """
-
-    def __init__(self, config: Config) -> None:
-        """Initialise the Gemini embedding provider from config.
-
-        Reads ``config.gemini_embedding.*`` to set model name, API key,
-        default task type, and optional output dimensionality.
-
-        Args:
-            config: The application configuration singleton.
-
-        Raises:
-            EmbeddingError: If the Gemini embedding model cannot be
-                initialised (e.g. invalid API key, network error).
+        Returns:
+            Instance duy nhất của GeminiEmbedder.
         """
-        ...
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            settings = get_settings()
 
-    def get_embeddings(
-        self,
-        task_type: Optional[TaskType] = None,
-    ) -> Embeddings:
-        """Return the underlying LangChain ``Embeddings`` instance.
+            # Khởi tạo Gemini client với API key
+            cls._instance._client = genai.Client(api_key=settings.gemini_api_key)
+            cls._instance._model = settings.embedding_model
+            cls._instance._dimension = settings.embedding_dimension
+            cls._instance._batch_size = settings.embedding_batch_size
 
-        Optionally override the task type for this specific usage.
-        This object can be passed directly to LangChain vector stores::
-
-            vectorstore = Chroma.from_documents(
-                docs,
-                embedding=gemini_provider.get_embeddings(
-                    task_type=TaskType.RETRIEVAL_DOCUMENT,
-                ),
+            logger.info(
+                "GeminiEmbedder initialized | model=%s | dim=%d | batch_size=%d",
+                cls._instance._model,
+                cls._instance._dimension,
+                cls._instance._batch_size,
             )
 
-        Args:
-            task_type: Override the default task type for this instance.
-                If ``None``, uses the default from config.
+        return cls._instance
 
-        Returns:
-            A LangChain ``Embeddings`` instance configured for Gemini.
-        """
-        ...
+    # ── Internal helper ──────────────────────────────────────────────────
 
-    def embed_documents(
-        self,
-        texts: List[str],
-        *,
-        task_type: TaskType = TaskType.RETRIEVAL_DOCUMENT,
-        titles: Optional[List[str]] = None,
-    ) -> List[List[float]]:
-        """Embed a batch of documents with Gemini-specific options.
-
-        Uses ``RETRIEVAL_DOCUMENT`` task type by default, which
-        optimises embeddings for being *searched against* by queries.
+    def _embed(self, texts: list[str], task_type: str) -> list[list[float]]:
+        """Gọi Gemini API để embed một batch text.
 
         Args:
-            texts: List of document text strings to embed.
-            task_type: The Gemini task type hint. Defaults to
-                ``RETRIEVAL_DOCUMENT``.
-            titles: Optional list of document titles (one per text).
-                Gemini can use titles to improve embedding quality.
+            texts: Danh sách text cần embed.
+            task_type: "RETRIEVAL_DOCUMENT" hoặc "RETRIEVAL_QUERY".
 
         Returns:
-            A list of dense float vectors, one per input text.
+            Danh sách vector embedding.
 
         Raises:
-            EmbeddingError: If the Gemini API call fails.
-            ValueError: If ``titles`` is provided but its length does
-                not match ``texts``.
+            RuntimeError: Nếu API call thất bại.
         """
-        ...
+        try:
+            response = self._client.models.embed_content(
+                model=self._model,
+                contents=texts,
+                config=types.EmbedContentConfig(
+                    task_type=task_type,
+                    output_dimensionality=self._dimension,
+                ),
+            )
+            # response.embeddings là list[ContentEmbedding],
+            # mỗi phần tử có thuộc tính .values chứa list[float]
+            return [emb.values for emb in response.embeddings]
 
-    def embed_query(
-        self,
-        query: str,
-        *,
-        task_type: TaskType = TaskType.RETRIEVAL_QUERY,
-    ) -> List[float]:
-        """Embed a single query string optimised for retrieval.
+        except Exception as exc:
+            logger.error("Gemini embed failed | task=%s | error=%s", task_type, exc)
+            raise RuntimeError(f"Gemini embedding API call failed: {exc}") from exc
 
-        Uses ``RETRIEVAL_QUERY`` task type by default, which
-        optimises the embedding for *finding relevant documents*.
+    # ── Public API ───────────────────────────────────────────────────────
+
+    def embed_document(self, text: str) -> list[float]:
+        """Embed một chunk văn bản để lưu vào vector DB.
+
+        Sử dụng task_type="retrieval_document" để tối ưu embedding
+        cho việc lưu trữ tài liệu.
 
         Args:
-            query: The query text to embed.
-            task_type: The Gemini task type hint. Defaults to
-                ``RETRIEVAL_QUERY``.
+            text: Nội dung chunk cần embed.
 
         Returns:
-            A dense float vector.
+            Vector embedding dạng list float, kích thước = embedding_dimension.
 
         Raises:
-            EmbeddingError: If the Gemini API call fails.
+            RuntimeError: Nếu API call thất bại.
         """
-        ...
+        return self._embed([text], task_type="RETRIEVAL_DOCUMENT")[0]
 
-    def embed_text(
-        self,
-        text: str,
-        *,
-        task_type: Optional[TaskType] = None,
-    ) -> List[float]:
-        """Embed a single text string with an optional task type.
 
-        A convenience method for embedding a single piece of text.
-        If no ``task_type`` is specified, uses the provider's default.
+
+    def embed_query(self, text: str) -> list[float]:
+        """Embed câu hỏi của sinh viên để dùng cho retrieval.
+
+        Sử dụng task_type="retrieval_query" để tối ưu embedding
+        cho việc tìm kiếm.
 
         Args:
-            text: The input text to embed.
-            task_type: Optional Gemini task type hint. If ``None``,
-                uses the default from config.
+            text: Câu hỏi hoặc truy vấn của sinh viên.
 
         Returns:
-            A dense float vector.
+            Vector embedding dạng list float, kích thước = embedding_dimension.
 
         Raises:
-            EmbeddingError: If the Gemini API call fails.
+            RuntimeError: Nếu API call thất bại.
         """
-        ...
+        return self._embed([text], task_type="RETRIEVAL_QUERY")[0]
 
-    def embed_with_dimension(
-        self,
-        texts: List[str],
-        *,
-        output_dimensionality: int,
-        task_type: TaskType = TaskType.RETRIEVAL_DOCUMENT,
-    ) -> List[List[float]]:
-        """Embed texts with a specific output dimensionality.
 
-        Gemini supports Matryoshka Representation Learning (MRL),
-        allowing truncation of the output vector to a smaller size
-        while retaining most of the semantic information. Useful for
-        reducing storage costs or improving search speed.
+
+    def embed_batch(
+        self, texts: list[str], task_type: str = "RETRIEVAL_DOCUMENT"
+    ) -> list[list[float]]:
+        """Embed nhiều văn bản trong một lần gọi API (hiệu quả hơn gọi từng cái).
+
+        Tự động chia thành các batch nhỏ theo embedding_batch_size từ Settings
+        để tránh vượt giới hạn API.
 
         Args:
-            texts: List of text strings to embed.
-            output_dimensionality: The desired vector dimension
-                (e.g. 256, 512). Must be ≤ the model's native
-                dimension (768 for ``text-embedding-004``).
-            task_type: The Gemini task type hint.
+            texts: Danh sách các văn bản cần embed.
+            task_type: Loại task embedding, mặc định "RETRIEVAL_DOCUMENT".
+                       Dùng "RETRIEVAL_QUERY" nếu embed nhiều câu hỏi cùng lúc.
 
         Returns:
-            A list of truncated dense vectors.
+            Danh sách vector embedding, mỗi vector tương ứng với một text đầu vào.
 
         Raises:
-            EmbeddingError: If the Gemini API call fails.
-            ValueError: If ``output_dimensionality`` exceeds the
-                model's native dimension.
+            RuntimeError: Nếu API call thất bại.
         """
-        ...
+        if not texts:
+            return []
 
-    def similarity(
-        self,
-        text_a: str,
-        text_b: str,
-    ) -> float:
-        """Compute cosine similarity between two texts.
+        all_embeddings: list[list[float]] = []
 
-        Embeds both texts with ``SEMANTIC_SIMILARITY`` task type
-        and returns the cosine similarity score.
+        # Chia texts thành các batch nhỏ để tránh vượt limit API
+        for i in range(0, len(texts), self._batch_size):
+            batch = texts[i : i + self._batch_size]
+            logger.debug(
+                "Embedding batch %d/%d | size=%d",
+                (i // self._batch_size) + 1,
+                (len(texts) + self._batch_size - 1) // self._batch_size,
+                len(batch),
+            )
+            batch_embeddings = self._embed(batch, task_type=task_type)
+            all_embeddings.extend(batch_embeddings)
 
-        Args:
-            text_a: First text to compare.
-            text_b: Second text to compare.
-
-        Returns:
-            A float in ``[-1.0, 1.0]`` representing cosine similarity.
-
-        Raises:
-            EmbeddingError: If embedding fails.
-        """
-        ...
-
-    def get_model_info(self) -> Dict[str, object]:
-        """Return metadata about the configured Gemini embedding model.
-
-        Returns:
-            A dictionary containing:
-                - ``model_name``: The model identifier.
-                - ``dimensions``: The configured output dimensionality.
-                - ``default_task_type``: The default task type.
-                - ``provider``: Always ``"google"``.
-        """
-        ...
+        logger.info(
+            "Batch embedding complete | total=%d | task=%s",
+            len(all_embeddings),
+            task_type,
+        )
+        return all_embeddings

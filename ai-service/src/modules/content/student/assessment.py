@@ -1,92 +1,63 @@
-"""Assessment evaluator — scores entry tests and updates student profiles.
-
-Evaluates student answers against a rubric, computes per-topic scores,
-identifies weak areas, and recommends an ability level.
-"""
-
 from __future__ import annotations
 
-from typing import List
-
-from content.core.config import Config
-from content.student.models import AssessmentResult
+from models.schemas import AssessmentResult, Quiz
 
 
-class AssessmentEvaluator:
-    """Evaluates student assessments and produces :class:`AssessmentResult`.
+def evaluate_quiz(quiz: Quiz, answers: list[int]) -> AssessmentResult:
+    """Chấm bài quiz và trả về kết quả có cấu trúc.
 
-    Uses a combination of exact matching (for MCQ) and LLM-based
-    evaluation (for short-answer questions).
+    So sánh đáp án sinh viên với đáp án đúng trong quiz.questions,
+    tính điểm tổng và điểm theo từng topic.
 
     Args:
-        config: The application configuration singleton.
+        quiz: Quiz object chứa đáp án đúng và tag topic cho từng câu.
+        answers: Danh sách index đáp án sinh viên chọn (0-based),
+                 cùng thứ tự với quiz.questions.
+
+    Returns:
+        AssessmentResult với: total_score, topic_scores (điểm từng topic),
+        ability_level (suy ra từ điểm tổng), weak_topics (topic có điểm thấp).
+
+    Raises:
+        ValueError: Nếu số lượng answers không khớp với số câu hỏi trong quiz.
     """
+    pass
 
-    def __init__(self, config: Config) -> None:
-        """Initialise the evaluator with scoring thresholds.
 
-        Args:
-            config: The application configuration singleton.
-        """
-        ...
+def determine_ability_level(total_score: float) -> str:
+    """Xác định level năng lực dựa trên điểm tổng.
 
-    def evaluate(
-        self,
-        student_id: str,
-        questions: List[dict],
-        answers: List[str],
-    ) -> AssessmentResult:
-        """Score a student's assessment and determine weak topics.
+    Ngưỡng phân loại:
+    - < 0.5  → "beginner"
+    - 0.5-0.8 → "intermediate"
+    - > 0.8  → "advanced"
 
-        Args:
-            student_id: The student's unique identifier.
-            questions: List of question dictionaries, each containing
-                ``"topic"``, ``"correct_answer"``, ``"type"``
-                (``"mcq"`` or ``"short_answer"``).
-            answers: The student's submitted answers in the same order.
+    Args:
+        total_score: Điểm tổng từ 0.0 đến 1.0.
 
-        Returns:
-            An :class:`AssessmentResult` with scores and recommendations.
+    Returns:
+        Một trong: "beginner", "intermediate", "advanced".
 
-        Raises:
-            AssessmentError: If evaluation fails.
-        """
-        ...
+    Raises:
+        ValueError: Nếu total_score nằm ngoài khoảng [0.0, 1.0].
+    """
+    pass
 
-    def _score_mcq(self, correct: str, answer: str) -> float:
-        """Score a multiple-choice question.
 
-        Args:
-            correct: The correct answer.
-            answer: The student's answer.
+def identify_weak_topics(
+    topic_scores: dict[str, float], threshold: float = 0.6
+) -> list[str]:
+    """Xác định các topic sinh viên còn yếu dựa trên ngưỡng điểm.
 
-        Returns:
-            ``1.0`` if correct, ``0.0`` otherwise.
-        """
-        ...
+    Duyệt qua tất cả topic và điểm tương ứng,
+    trả về danh sách topic có điểm dưới ngưỡng.
 
-    def _score_short_answer(self, correct: str, answer: str) -> float:
-        """Score a short-answer question using LLM-based evaluation.
+    Args:
+        topic_scores: Dict mapping tên topic → điểm (0.0 đến 1.0).
+        threshold: Topic có điểm dưới ngưỡng này được coi là yếu.
+                   Mặc định 0.6 (60%).
 
-        Args:
-            correct: The reference answer.
-            answer: The student's answer.
-
-        Returns:
-            A score between 0.0 and 1.0.
-
-        Raises:
-            AssessmentError: If the LLM evaluation fails.
-        """
-        ...
-
-    def _classify_level(self, total_score: float) -> str:
-        """Map total score to an ability level.
-
-        Args:
-            total_score: Overall score (0.0–1.0).
-
-        Returns:
-            One of ``"beginner"``, ``"intermediate"``, ``"advanced"``.
-        """
-        ...
+    Returns:
+        Danh sách tên topic cần ôn tập thêm, sắp xếp theo điểm tăng dần.
+    """
+    pass

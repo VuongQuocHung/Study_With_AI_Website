@@ -1,95 +1,124 @@
-"""Document loader — wraps LangChain document loaders to read files from
-disk and convert them to LangChain :class:`Document` objects.
+"""Document loader — chuyển mọi định dạng file về Markdown rồi tạo LangChain Document.
 
-Supports PDF, Markdown, DOCX, and plain-text formats via:
-    - ``langchain_community.document_loaders.PyPDFLoader``
-    - ``langchain_community.document_loaders.UnstructuredMarkdownLoader``
-    - ``langchain_community.document_loaders.Docx2txtLoader``
-    - ``langchain_community.document_loaders.TextLoader``
+Chiến lược:
+    1. Nhận file đầu vào (PDF, DOCX, DOC, HTML, TXT, MD)
+    2. Sử dụng Docling (IBM) để convert về Markdown — giữ nguyên headings,
+       tables, lists, và chuyển công thức toán học thành LaTeX
+    3. Gói Markdown text vào langchain_core.documents.Document
+
+Thư viện chính:
+    - docling: Convert PDF, DOCX, HTML → Markdown (preserve structure + LaTeX math)
+    - File .txt/.md: đọc trực tiếp (đã sẵn định dạng plaintext/Markdown)
 """
 
 from __future__ import annotations
 
-from typing import List
+from pathlib import Path
 
-from langchain_community.document_loaders import (
-    Docx2txtLoader,
-    DirectoryLoader,
-    PyPDFLoader,
-    TextLoader,
-    UnstructuredMarkdownLoader,
-)
 from langchain_core.documents import Document
 
-from content.core.config import Config
+# Các đuôi file được hỗ trợ
+SUPPORTED_EXTENSIONS: set[str] = {".pdf", ".doc", ".docx", ".html", ".txt", ".md"}
+
+# Các định dạng cần Docling để convert sang Markdown
+_DOCLING_EXTENSIONS: set[str] = {".pdf", ".doc", ".docx", ".html"}
 
 
-class DocumentLoader:
-    """Loads raw documents from the filesystem using LangChain loaders.
+def load_document(file_path: str) -> Document:
+    """Chuyển file về Markdown rồi trả về LangChain Document.
 
-    Delegates parsing to LangChain's format-specific document loaders
-    and returns standard LangChain ``Document`` objects.
+    Luồng xử lý:
+        1. Validate file tồn tại và định dạng được hỗ trợ
+        2. Nếu file là .txt/.md → đọc trực tiếp
+        3. Nếu file là .pdf/.docx/.doc/.html → dùng Docling convert sang Markdown
+           (giữ nguyên #/##/### headings, tables, và chuyển math → LaTeX)
+        4. Gói nội dung Markdown vào LangChain Document với metadata
+
+    Metadata của Document chứa:
+        - filename: Tên file gốc (VD: "lecture_notes.pdf")
+        - filepath: Đường dẫn tuyệt đối đến file gốc
+        - file_type: Loại file gốc không có dấu chấm (VD: "pdf", "docx")
 
     Args:
-        config: The application configuration singleton.
+        file_path: Đường dẫn tuyệt đối hoặc tương đối đến file cần load.
+
+    Returns:
+        LangChain Document với page_content là nội dung Markdown
+        và metadata chứa filename, filepath, file_type.
+
+    Raises:
+        FileNotFoundError: Nếu file không tồn tại.
+        ValueError: Nếu định dạng file không được hỗ trợ hoặc file rỗng.
+
+    Examples:
+        >>> doc = load_document("lecture_notes.pdf")
+        >>> print(doc.metadata["filename"])
+        'lecture_notes.pdf'
+        >>> # page_content là Markdown, headings được giữ nguyên
+        >>> print(doc.page_content[:50])
+        '# Chapter 1: Introduction\\n\\nData structures are...'
     """
+    path = Path(file_path)
 
-    def __init__(self, config: Config) -> None:
-        """Initialise the loader with config-driven settings.
+    # --- Validate file tồn tại ---
+    if not path.is_file():
+        raise FileNotFoundError(f"File không tồn tại: {file_path}")
 
-        Args:
-            config: The application configuration singleton.
-        """
-        ...
+    # --- Lấy đuôi file (lowercase) ---
+    ext = path.suffix.lower()
 
-    def load(self, file_path: str) -> List[Document]:
-        """Load a single file and return LangChain Documents.
+    if ext not in SUPPORTED_EXTENSIONS:
+        raise ValueError(
+            f"Định dạng '{ext}' không được hỗ trợ. "
+            f"Chỉ hỗ trợ: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
+        )
 
-        Detects the format from the file extension and delegates to the
-        appropriate LangChain loader.  PDF files produce one ``Document``
-        per page; other formats produce a single ``Document``.
+    # --- Chuyển về Markdown ---
+    if ext in _DOCLING_EXTENSIONS:
+        markdown_content = _convert_to_markdown(path)
+    else:
+        # .txt và .md → đọc trực tiếp
+        markdown_content = path.read_text(encoding="utf-8")
 
-        Args:
-            file_path: Absolute or relative path to the source file.
+    if not markdown_content or not markdown_content.strip():
+        raise ValueError(f"File không chứa nội dung text: {file_path}")
 
-        Returns:
-            A list of LangChain ``Document`` instances (one per page for PDF).
+    # --- Tạo LangChain Document ---
+    return Document(
+        page_content=markdown_content,
+        metadata={
+            "filename": path.name,
+            "filepath": str(path.resolve()),
+            "file_type": ext.lstrip("."),
+        },
+    )
 
-        Raises:
-            FileNotFoundError: If *file_path* does not exist.
-            UnsupportedFormatError: If the file extension is not supported.
-            DocumentLoadError: If parsing fails.
-        """
-        ...
 
-    def load_directory(self, dir_path: str, recursive: bool = True) -> List[Document]:
-        """Load all supported documents from a directory.
+def _convert_to_markdown(path: Path) -> str:
+    """Convert file (PDF, DOCX, DOC, HTML) sang Markdown bằng Docling.
 
-        Uses ``langchain_community.document_loaders.DirectoryLoader`` to
-        scan the directory for supported file types.
+    Docling sử dụng deep learning models để:
+        - Phân tích layout document (DocLayNet)
+        - Giữ nguyên cấu trúc headings (#, ##, ###, ...)
+        - Chuyển đổi bảng sang Markdown table
+        - Chuyển đổi công thức toán học sang LaTeX ($...$, $$...$$)
 
-        Args:
-            dir_path: Path to the directory to scan.
-            recursive: If ``True``, scan subdirectories as well.
+    Args:
+        path: Đường dẫn đến file cần convert.
 
-        Returns:
-            A list of LangChain ``Document`` instances.
+    Returns:
+        Nội dung file đã được convert sang Markdown string.
 
-        Raises:
-            FileNotFoundError: If *dir_path* does not exist.
-        """
-        ...
+    Raises:
+        RuntimeError: Nếu Docling không thể convert file.
+    """
+    from docling.document_converter import DocumentConverter
 
-    def _get_loader(self, file_path: str):
-        """Return the appropriate LangChain loader for the given file.
-
-        Args:
-            file_path: Path to the file.
-
-        Returns:
-            A LangChain ``BaseLoader`` instance.
-
-        Raises:
-            UnsupportedFormatError: If the file type is not supported.
-        """
-        ...
+    try:
+        converter = DocumentConverter()
+        result = converter.convert(str(path))
+        return result.document.export_to_markdown()
+    except Exception as exc:
+        raise RuntimeError(
+            f"Docling không thể convert file '{path.name}': {exc}"
+        ) from exc

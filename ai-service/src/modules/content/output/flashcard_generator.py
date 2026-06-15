@@ -1,90 +1,32 @@
-"""Flashcard generator — produces Anki-compatible flashcards from
-study notes or retrieved context.
-"""
-
 from __future__ import annotations
 
-from typing import List
-
-from content.core.config import Config
-from content.output.models import Flashcard, StudyNote
+from models.schemas import Flashcard
 
 
-class FlashcardGenerator:
-    """Generates flashcards from study notes or raw chunks.
+def generate_flashcards(
+    study_notes: str, topic: str, n_cards: int = 10
+) -> list[Flashcard]:
+    """Sinh flashcard từ nội dung ôn tập để hỗ trợ active recall.
 
-    Each flashcard has a front (question/term), back (answer/definition),
-    tags (topic, skill, difficulty), and an optional hint field.
+    Yêu cầu Gemini trả về JSON, sau đó parse thành list Flashcard.
+    Mỗi Flashcard có:
+    - front: câu hỏi hoặc thuật ngữ
+    - back: câu trả lời hoặc định nghĩa
+    - tag: topic liên quan
+
+    Flashcard được thiết kế theo nguyên tắc "minimum information principle":
+    mỗi card chỉ kiểm tra một khái niệm duy nhất.
 
     Args:
-        config: The application configuration singleton.
+        study_notes: Chuỗi Markdown từ generate_study_notes(),
+                     dùng làm nguồn nội dung để sinh flashcard.
+        topic: Chủ đề chính để gắn tag cho tất cả flashcard.
+        n_cards: Số lượng flashcard cần sinh. Mặc định 10.
+
+    Returns:
+        Danh sách Flashcard đã được parse từ JSON response của Gemini.
+
+    Raises:
+        ValueError: Nếu Gemini trả về JSON không đúng format.
     """
-
-    def __init__(self, config: Config) -> None:
-        """Initialise the flashcard generator.
-
-        Args:
-            config: The application configuration singleton.
-        """
-        ...
-
-    def generate(
-        self,
-        study_note: StudyNote,
-        n_cards: int = 10,
-    ) -> List[Flashcard]:
-        """Generate flashcards from a study note.
-
-        Uses the LLM to extract key terms, definitions, and relationships
-        from the study note and formats them as flashcards.
-
-        Args:
-            study_note: The source study note.
-            n_cards: Number of flashcards to generate.
-
-        Returns:
-            A list of :class:`Flashcard` instances.
-
-        Raises:
-            ContentGenerationError: If flashcard generation fails.
-        """
-        ...
-
-    def export_anki(self, flashcards: List[Flashcard], output_path: str) -> None:
-        """Export flashcards to an Anki-compatible format.
-
-        Writes the flashcards as a tab-separated file that can be
-        imported into Anki.
-
-        Args:
-            flashcards: Flashcards to export.
-            output_path: Path to the output file.
-
-        Raises:
-            FlashcardExportError: If the file cannot be written.
-        """
-        ...
-
-    def export_csv(self, flashcards: List[Flashcard], output_path: str) -> None:
-        """Export flashcards to CSV format.
-
-        Args:
-            flashcards: Flashcards to export.
-            output_path: Path to the output CSV file.
-
-        Raises:
-            FlashcardExportError: If the file cannot be written.
-        """
-        ...
-
-    def export_json(self, flashcards: List[Flashcard], output_path: str) -> None:
-        """Export flashcards to JSON format.
-
-        Args:
-            flashcards: Flashcards to export.
-            output_path: Path to the output JSON file.
-
-        Raises:
-            FlashcardExportError: If the file cannot be written.
-        """
-        ...
+    pass

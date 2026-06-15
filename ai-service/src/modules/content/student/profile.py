@@ -1,126 +1,98 @@
-"""Student profile — stores and updates a student's learning state.
-
-Backed by a relational database (PostgreSQL or SQLite via SQLAlchemy).
-"""
-
 from __future__ import annotations
 
-from typing import Dict, List
-
-from content.core.config import Config
-from content.student.models import AssessmentResult, StudySession
+from models.schemas import AssessmentResult
 
 
 class StudentProfile:
-    """Manages a student's learning state, ability score, and weak topics.
+    """Lưu trạng thái học tập hiện tại của một sinh viên.
 
-    Persists data to a relational database configured via
-    ``config.student.database_url``.
+    Có thể serialize/deserialize ra file JSON để lưu giữa các phiên.
 
-    Args:
-        config: The application configuration singleton.
-        student_id: Unique student identifier.
+    Attributes:
+        student_id: Định danh duy nhất.
+        ability_level: "beginner" | "intermediate" | "advanced"
+        weak_topics: Danh sách topic sinh viên còn yếu.
+        study_history: Lịch sử các phiên học với topic, điểm, ngày.
     """
 
-    def __init__(self, config: Config, student_id: str) -> None:
-        """Load or create the student profile from the database.
+    def __init__(self, student_id: str) -> None:
+        """Khởi tạo StudentProfile với thông tin mặc định.
+
+        Mặc định: ability_level = "beginner", weak_topics rỗng,
+        study_history rỗng.
 
         Args:
-            config: The application configuration singleton.
-            student_id: Unique student identifier.
-
-        Raises:
-            StudentNotFoundError: If the student cannot be found and
-                auto-creation is disabled.
+            student_id: Định danh duy nhất của sinh viên.
         """
-        ...
+        pass
 
-    @property
-    def student_id(self) -> str:
-        """Return the student's unique identifier.
+    def update_from_assessment(self, result: AssessmentResult) -> None:
+        """Cập nhật ability_level và weak_topics dựa trên kết quả bài đánh giá.
 
-        Returns:
-            The student ID string.
-        """
-        ...
-
-    @property
-    def ability_score(self) -> float:
-        """Return the student's current overall ability score (0.0–1.0).
-
-        Returns:
-            The ability score.
-        """
-        ...
-
-    def update_from_assessment(self, assessment_result: AssessmentResult) -> None:
-        """Recalculate ability score and update weak topics after a test.
-
-        Updates the internal state and persists changes to the database.
+        Sử dụng total_score từ AssessmentResult để xác định ability_level mới.
+        Cập nhật weak_topics từ danh sách trong result.
 
         Args:
-            assessment_result: The result of the latest assessment.
-
-        Raises:
-            AssessmentError: If the update fails.
+            result: Kết quả đánh giá từ bài quiz.
         """
-        ...
-
-    def get_weak_topics(self) -> List[str]:
-        """Return the student's current weak topics.
-
-        Returns:
-            A list of topic names where the student scores below the
-            mastery threshold.
-        """
-        ...
-
-    def get_strong_topics(self) -> List[str]:
-        """Return the student's strong topics.
-
-        Returns:
-            A list of topic names where the student has demonstrated mastery.
-        """
-        ...
+        pass
 
     def get_ability_level(self) -> str:
-        """Classify the student's ability into a discrete level.
+        """Trả về level hiện tại: "beginner", "intermediate", hoặc "advanced".
 
         Returns:
-            One of ``"beginner"``, ``"intermediate"``, ``"advanced"``.
+            Chuỗi đại diện cho mức năng lực hiện tại.
         """
-        ...
+        pass
 
-    def record_study_session(
-        self, topic: str, score: float, duration_sec: int
-    ) -> None:
-        """Record a completed study session and update topic mastery.
+    def get_weak_topics(self) -> list[str]:
+        """Trả về danh sách topic cần ôn tập thêm.
+
+        Returns:
+            Danh sách tên các topic mà sinh viên còn yếu.
+        """
+        pass
+
+    def record_study_session(self, topic: str, score: float) -> None:
+        """Ghi lại một phiên học vào lịch sử.
+
+        Mỗi entry bao gồm: topic, score, và ngày ghi nhận.
 
         Args:
-            topic: The topic studied.
-            score: Session score (0.0–1.0).
-            duration_sec: Duration of the session in seconds.
+            topic: Chủ đề đã học trong phiên này.
+            score: Điểm đạt được từ 0.0 đến 1.0.
 
         Raises:
-            AssessmentError: If the record cannot be saved.
+            ValueError: Nếu score nằm ngoài khoảng [0.0, 1.0].
         """
-        ...
+        pass
 
-    def get_study_history(self, topic: str | None = None) -> List[StudySession]:
-        """Retrieve the student's study history.
+    def save(self, path: str) -> None:
+        """Lưu profile ra file JSON.
+
+        Serialize toàn bộ attributes (student_id, ability_level,
+        weak_topics, study_history) thành JSON rồi ghi ra file.
 
         Args:
-            topic: If provided, filter sessions for this topic only.
+            path: Đường dẫn file JSON để lưu.
+        """
+        pass
+
+    @classmethod
+    def load(cls, path: str) -> StudentProfile:
+        """Load profile từ file JSON và trả về instance StudentProfile.
+
+        Đọc file JSON, parse các trường, và tạo StudentProfile mới
+        với state đã được khôi phục.
+
+        Args:
+            path: Đường dẫn đến file JSON chứa profile đã lưu.
 
         Returns:
-            A list of :class:`StudySession` records, most recent first.
-        """
-        ...
+            Instance StudentProfile đã được khôi phục từ file.
 
-    def get_topic_scores(self) -> Dict[str, float]:
-        """Return the student's current per-topic mastery scores.
-
-        Returns:
-            A dictionary mapping topic names to scores (0.0–1.0).
+        Raises:
+            FileNotFoundError: Nếu file không tồn tại.
+            ValueError: Nếu JSON không hợp lệ hoặc thiếu trường bắt buộc.
         """
-        ...
+        pass

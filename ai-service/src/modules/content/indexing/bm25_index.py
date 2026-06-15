@@ -1,83 +1,240 @@
-"""BM25 sparse keyword retriever — wraps LangChain's ``BM25Retriever``.
+"""BM25 keyword index — tìm kiếm chunk bằng exact keyword matching.
 
-Uses ``langchain_community.retrievers.BM25Retriever`` which internally
-uses the ``rank-bm25`` library for in-memory BM25 scoring.
+Dùng thư viện ``rank-bm25``. Index được build trong RAM từ danh sách
+Chunk đã ingest, hỗ trợ save/load để persist ra đĩa.
+
+Tại sao cần BM25:
+    Vector search giỏi semantic nhưng bỏ sót exact keyword
+    (tên hàm, thuật ngữ kỹ thuật, tên thuật toán).
+    BM25 bắt được những trường hợp đó.
+    Kết hợp cả hai = Hybrid Search.
 """
 
 from __future__ import annotations
 
-from typing import List
+import logging
+import pickle
+import re
+from pathlib import Path
 
-from langchain_community.retrievers import BM25Retriever
-from langchain_core.documents import Document
+import numpy as np
+from rank_bm25 import BM25Okapi
 
-from content.core.config import Config
+from core.logger import get_logger
+from models.schemas import Chunk, SearchResult
+
+logger = get_logger(__name__)
 
 
 class BM25Index:
-    """Sparse keyword retriever using LangChain's ``BM25Retriever``.
+    """Xây dựng và truy vấn BM25 keyword index trên toàn bộ chunks đã ingest.
 
-    Wraps ``BM25Retriever.from_documents()`` for simple in-memory BM25.
+    Dùng thư viện ``rank-bm25``. Index được build trong RAM khi khởi động
+    bằng cách load tất cả chunks từ Qdrant rồi tokenize nội dung.
 
-    Args:
-        config: The application configuration singleton.
+    Tại sao cần BM25: Vector search giỏi semantic nhưng bỏ sót exact keyword
+    (tên hàm, thuật ngữ kỹ thuật). BM25 bắt được những trường hợp đó.
+    Kết hợp cả hai = Hybrid Search.
+
+    Attributes:
+        _bm25: BM25Okapi instance (None nếu chưa build).
+        _chunks: Danh sách chunk gốc (để map ngược từ index → Chunk).
+        _is_built: Cờ kiểm tra index đã được build chưa.
     """
 
-    def __init__(self, config: Config) -> None:
-        """Initialise the BM25 retriever (initially empty).
+    def __init__(self) -> None:
+        """Khởi tạo BM25Index rỗng.
 
-        Args:
-            config: The application configuration singleton.
+        Cần gọi build() hoặc load() trước khi query().
         """
-        ...
+        self._bm25: BM25Okapi | None = None
+        self._chunks: list[Chunk] = []
+        self._is_built: bool = False
 
-    def add(self, documents: List[Document]) -> None:
-        """Index a batch of LangChain Documents for BM25 retrieval.
+    def build(self, chunks: list[Chunk]) -> None:
+        """Xây dựng BM25 index từ danh sách chunk.
 
-        Rebuilds the internal ``BM25Retriever`` from all indexed documents.
+        Tokenize nội dung mỗi chunk và tạo BM25 index trong bộ nhớ.
+        Phải gọi hàm này trước khi dùng query().
 
         Args:
-            documents: Documents to index.
+            chunks: Danh sách chunk cần index.
 
         Raises:
-            RetrievalError: If indexing fails.
+            ValueError: Nếu danh sách chunks rỗng.
         """
-        ...
+        if not chunks:
+            raise ValueError("Danh sách chunks rỗng, không thể build BM25 index.")
 
-    def search(self, query: str, top_k: int = 10) -> List[Document]:
-        """Retrieve documents matching the BM25-scored keyword query.
+        self._chunks = list(chunks)
 
-        Delegates to ``BM25Retriever.invoke()``.
+        # Tokenize nội dung mỗi chunk
+        tokenized_corpus = [self._tokenize(chunk.content) for chunk in self._chunks]
+
+        # Xây dựng BM25 index
+        self._bm25 = BM25Okapi(tokenized_corpus)
+        self._is_built = True
+
+        logger.info(
+            "BM25 index built | total_chunks=%d | avg_tokens=%.0f",
+            len(self._chunks),
+            np.mean([len(tokens) for tokens in tokenized_corpus]),
+        )
+
+    def query(self, query_text: str, top_k: int) -> list[SearchResult]:
+        """Tìm top_k chunk liên quan nhất theo BM25 score.
 
         Args:
-            query: The raw search query string.
-            top_k: Maximum number of results to return.
+            query_text: Câu truy vấn dạng text thô (không cần embed).
+            top_k: Số lượng kết quả tối đa cần trả về.
 
         Returns:
-            A list of LangChain ``Document`` ranked by BM25 score.
+            Danh sách SearchResult đã sắp xếp theo BM25 score giảm dần.
 
         Raises:
-            RetrievalError: If the search fails.
+            RuntimeError: Nếu chưa gọi build() trước đó.
         """
-        ...
+        if not self._is_built or self._bm25 is None:
+            raise RuntimeError(
+                "BM25 index chưa được build. Gọi build() hoặc load() trước."
+            )
 
-    def get_retriever(self) -> BM25Retriever:
-        """Return the underlying LangChain ``BM25Retriever``.
+        # Tokenize query
+        tokenized_query = self._tokenize(query_text)
 
-        Can be used directly in ``EnsembleRetriever`` for hybrid search.
+        # Tính BM25 score cho tất cả chunks
+        scores = self._bm25.get_scores(tokenized_query)
 
-        Returns:
-            The ``BM25Retriever`` instance.
-        """
-        ...
+        # Lấy top_k indices có score cao nhất
+        top_k = min(top_k, len(self._chunks))
+        top_indices = np.argsort(scores)[::-1][:top_k]
 
-    def rebuild(self, documents: List[Document]) -> None:
-        """Clear the index and rebuild from scratch.
+        results: list[SearchResult] = []
+        for idx in top_indices:
+            score = float(scores[idx])
+
+            # Bỏ qua chunk có score = 0 (không match keyword nào)
+            if score <= 0:
+                continue
+
+            chunk = self._chunks[idx]
+            results.append(
+                SearchResult(
+                    id=chunk.id,
+                    content=chunk.content,
+                    section_title=chunk.section_title,
+                    score=score,
+                    metadata=chunk.metadata,
+                )
+            )
+
+        logger.debug(
+            "BM25 query | query='%s' | results=%d | top_score=%.3f",
+            query_text[:50],
+            len(results),
+            results[0].score if results else 0.0,
+        )
+
+        return results
+
+    def save(self, path: str) -> None:
+        """Lưu index ra file để tái sử dụng, không cần build lại mỗi lần khởi động.
+
+        Sử dụng pickle để serialize BM25 object và danh sách chunks.
 
         Args:
-            documents: All documents to re-index.
+            path: Đường dẫn file để lưu index.
 
         Raises:
-            RetrievalError: If rebuilding fails.
+            RuntimeError: Nếu chưa gọi build() trước đó.
         """
-        ...
+        if not self._is_built or self._bm25 is None:
+            raise RuntimeError(
+                "BM25 index chưa được build. Gọi build() trước khi save()."
+            )
+
+        save_path = Path(path)
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+
+        data = {
+            "bm25": self._bm25,
+            "chunks": self._chunks,
+        }
+
+        with open(save_path, "wb") as f:
+            pickle.dump(data, f, protocol=pickle.HIGHEST_PROTOCOL)
+
+        logger.info(
+            "BM25 index saved | path=%s | chunks=%d",
+            save_path, len(self._chunks),
+        )
+
+    def load(self, path: str) -> None:
+        """Load index từ file đã lưu trước đó.
+
+        Args:
+            path: Đường dẫn file chứa index đã lưu.
+
+        Raises:
+            FileNotFoundError: Nếu file không tồn tại.
+            ValueError: Nếu file không phải BM25 index hợp lệ.
+        """
+        load_path = Path(path)
+
+        if not load_path.is_file():
+            raise FileNotFoundError(f"BM25 index file không tồn tại: {path}")
+
+        try:
+            with open(load_path, "rb") as f:
+                data = pickle.load(f)  # noqa: S301
+
+            if "bm25" not in data or "chunks" not in data:
+                raise ValueError("File không chứa BM25 index hợp lệ.")
+
+            self._bm25 = data["bm25"]
+            self._chunks = data["chunks"]
+            self._is_built = True
+
+            logger.info(
+                "BM25 index loaded | path=%s | chunks=%d",
+                load_path, len(self._chunks),
+            )
+
+        except (pickle.UnpicklingError, KeyError, EOFError) as exc:
+            raise ValueError(
+                f"File không phải BM25 index hợp lệ: {exc}"
+            ) from exc
+
+    @staticmethod
+    def _tokenize(text: str) -> list[str]:
+        """Tokenize text đơn giản cho BM25.
+
+        Chuyển lowercase, loại bỏ ký tự đặc biệt, tách theo khoảng trắng.
+        Giữ lại các token có ý nghĩa (>= 1 ký tự).
+
+        Args:
+            text: Chuỗi text cần tokenize.
+
+        Returns:
+            Danh sách token đã chuẩn hóa.
+        """
+        # Lowercase
+        text = text.lower()
+
+        # Giữ chữ cái (Unicode — hỗ trợ tiếng Việt), số, và khoảng trắng
+        text = re.sub(r"[^\w\s]", " ", text)
+
+        # Tách theo khoảng trắng, loại bỏ token rỗng
+        tokens = text.split()
+
+        return tokens
+
+    @property
+    def is_built(self) -> bool:
+        """Kiểm tra index đã được build chưa."""
+        return self._is_built
+
+    @property
+    def size(self) -> int:
+        """Số lượng chunk trong index."""
+        return len(self._chunks)
