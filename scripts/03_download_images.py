@@ -25,7 +25,8 @@ try:
 except ImportError:
     raise SystemExit("Missing dependency: pip install requests")
 
-PROCESSED_DIR = Path(__file__).parent.parent / "data" / "02_standardized"
+_DEFAULT_PROCESSED = Path(__file__).parent.parent / "data" / "02_standardized"
+PROCESSED_DIR = _DEFAULT_PROCESSED
 
 # ![alt](http...) and <img src="http...">
 _MD_IMG_RE = re.compile(r'!\[.*?\]\((https?://.*?)\)')
@@ -116,7 +117,13 @@ def main() -> None:
     parser.add_argument("--folder", default=None,
                         help="Only process this subfolder of data/processed (e.g. deep_learning). Default: all.")
     parser.add_argument("--force", action="store_true", help="Re-download images that already exist locally.")
+    parser.add_argument("--processed-dir", default=None,
+                        help="Override the processed directory (default: data/02_standardized).")
     args = parser.parse_args()
+
+    global PROCESSED_DIR
+    if args.processed_dir:
+        PROCESSED_DIR = Path(args.processed_dir)
 
     scope = PROCESSED_DIR / args.folder if args.folder else PROCESSED_DIR
     if not scope.exists():

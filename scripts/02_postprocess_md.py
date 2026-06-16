@@ -20,7 +20,8 @@ import argparse
 import re
 from pathlib import Path
 
-PROCESSED_DIR = Path(__file__).parent.parent / "data" / "02_standardized"
+_DEFAULT_PROCESSED = Path(__file__).parent.parent / "data" / "02_standardized"
+PROCESSED_DIR = _DEFAULT_PROCESSED
 
 
 _STMT_KWORDS = (
@@ -215,7 +216,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Stage 2: post-process converted Markdown.")
     parser.add_argument("--folder", default=None,
                         help="Only process this subfolder of data/processed (e.g. deep_learning). Default: all.")
+    parser.add_argument("--processed-dir", default=None,
+                        help="Override the processed directory (default: data/02_standardized).")
     args = parser.parse_args()
+
+    global PROCESSED_DIR
+    if args.processed_dir:
+        PROCESSED_DIR = Path(args.processed_dir)
 
     scope = PROCESSED_DIR / args.folder if args.folder else PROCESSED_DIR
     if not scope.exists():

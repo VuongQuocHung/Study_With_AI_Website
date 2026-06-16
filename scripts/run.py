@@ -1,23 +1,28 @@
 """Pipeline runner — one command for the whole PDF/MD → curated dataset flow.
 
-Three pipeline stages, each processing one data directory into the next:
+Two dataset modes are supported:
 
-    Stage 1  01_pdf_to_md.py + 02_postprocess_md.py + 03_download_images.py
-             01_raw → 02_standardized
-    Stage 2  04_build_qa_dataset.ipynb
-             02_standardized → 03_aggregated
-    Stage 3  05_clean_split.py
-             03_aggregated → 04_curated
+    documents   Runs scripts 01–03 only (pdf → md → postprocess → images).
+                Source:  data/documents/01_raw
+                Output:  data/documents/02_standardized
+
+    exams       Full three-stage pipeline.
+                Stage 1  01_pdf_to_md.py + 02_postprocess_md.py + 03_download_images.py
+                         01_raw → 02_standardized
+                Stage 2  04_build_qa_dataset.ipynb
+                         02_standardized → 03_aggregated
+                Stage 3  05_clean_split.py
+                         03_aggregated → 04_curated
 
 Usage:
-    python scripts/run.py                          # interactive stage + folder picker
-    python scripts/run.py --stages 1               # stage 1 only
-    python scripts/run.py --stages 1 3             # stages 1 and 3
-    python scripts/run.py --stages all             # all stages
-    python scripts/run.py --stages 1 --folder deep_learning --llm ollama --force
+    python scripts/run.py                          # interactive dataset + folder/stage picker
+    python scripts/run.py --dataset documents      # documents mode, skips dataset menu
+    python scripts/run.py --dataset exams          # exams mode, skips dataset menu
+    python scripts/run.py --dataset exams --stages 1 --folder deep_learning --llm ollama --force
 
 Common flags:
-    --stages N [N ...]      which stages to run (1, 2, 3, or "all"); skips the menu
+    --dataset {documents,exams}   which dataset to process (skips the dataset menu)
+    --stages N [N ...]      exams only: stages to run (1, 2, 3, or "all")
     --folder NAME           stage 1: process this subfolder only (skips folder menu)
     --all                   stage 1: process all subfolders
     --force                 re-do existing outputs / re-download images
@@ -26,7 +31,7 @@ Common flags:
     --no-diagrams           stage 1: skip the PyMuPDF figure crop
     --no-images             stage 1: skip the remote-image download
     --no-zip                stage 1: don't build the intermediate zip
-    --keep-rejected         stage 3: also write rejected.json
+    --keep-rejected         stage 3 (exams): also write rejected.json
 """
 
 import argparse
@@ -38,21 +43,38 @@ from pathlib import Path
 SCRIPTS_DIR = Path(__file__).parent
 ROOT = SCRIPTS_DIR.parent
 
-RAW_DIR        = ROOT / "data" / "01_raw"
-PROCESSED_DIR  = ROOT / "data" / "02_standardized"
-AGGREGATED_DIR = ROOT / "data" / "03_aggregated"
-CURATED_DIR    = ROOT / "data" / "04_curated"
+# ---------------------------------------------------------------------------
+# Per-dataset directory roots  (resolved after the user picks a dataset)
+# ---------------------------------------------------------------------------
+
+# Exams dataset — lives under data/exams/
+_EXAMS_ROOT      = ROOT / "data" / "exams"
+_EXAMS_RAW       = _EXAMS_ROOT / "01_raw"
+_EXAMS_PROCESSED = _EXAMS_ROOT / "02_standardized"
+_EXAMS_AGGR      = _EXAMS_ROOT / "03_aggregated"
+_EXAMS_CURATED   = _EXAMS_ROOT / "04_curated"
+
+# Documents dataset — lives under data/documents/
+_DOCS_ROOT       = ROOT / "data" / "documents"
+_DOCS_RAW        = _DOCS_ROOT / "01_raw"
+_DOCS_PROCESSED  = _DOCS_ROOT / "02_standardized"
+
+# These are set dynamically in main() once the user picks a dataset.
+RAW_DIR        = _EXAMS_RAW
+PROCESSED_DIR  = _EXAMS_PROCESSED
+AGGREGATED_DIR = _EXAMS_AGGR
+CURATED_DIR    = _EXAMS_CURATED
 
 # Stage 1 sub-scripts (run in order)
 _S1_PDF    = SCRIPTS_DIR / "01_pdf_to_md.py"
 _S1_POST   = SCRIPTS_DIR / "02_postprocess_md.py"
 _S1_IMAGES = SCRIPTS_DIR / "03_download_images.py"
 
-# Stage 2 & 3
+# Stage 2 & 3 (exams only)
 STAGE2_NOTEBOOK = SCRIPTS_DIR / "04_build_qa_dataset.ipynb"
 STAGE3_SCRIPT   = SCRIPTS_DIR / "05_clean_split.py"
 
-QA_JSON = AGGREGATED_DIR / "dataset_qa_all.json"
+QA_JSON = _EXAMS_AGGR / "dataset_qa_all.json"
 
 STAGE_LABELS = {
     1: ("Standardize",      "01_raw → 02_standardized"),
@@ -64,6 +86,21 @@ STAGE_LABELS = {
 # ---------------------------------------------------------------------------
 # Interactive menus
 # ---------------------------------------------------------------------------
+
+def choose_dataset() -> str:
+    """Ask the user which dataset they want to process. Returns 'documents' or 'exams'."""
+    print("\nWhich dataset do you want to process?\n")
+    print("  1. Documents  (data/documents/)  — runs scripts 01 → 03 only")
+    print("  2. Exams      (data/exams/)       — full pipeline (stages 1 – 3)")
+    prompt = "\nEnter number: "
+    while True:
+        choice = input(prompt).strip()
+        prompt = "Invalid — enter 1 or 2: "
+        if choice == "1":
+            return "documents"
+        if choice == "2":
+            return "exams"
+
 
 def choose_stages() -> list[int]:
     print("\nWhich stage(s) do you want to run?\n")
@@ -96,19 +133,19 @@ def choose_stages() -> list[int]:
             return sorted(selected)
 
 
-def list_folders() -> list[str]:
+def list_folders(raw_dir: Path, processed_dir: Path) -> list[str]:
     folders: set[str] = set()
-    for base in (RAW_DIR, PROCESSED_DIR):
+    for base in (raw_dir, processed_dir):
         if base.exists():
             folders.update(p.name for p in base.iterdir() if p.is_dir())
     return sorted(folders)
 
 
-def choose_folder() -> str | None:
+def choose_folder(raw_dir: Path, processed_dir: Path) -> str | None:
     """Interactive menu. Returns folder name, or None for ALL."""
-    folders = list_folders()
+    folders = list_folders(raw_dir, processed_dir)
     if not folders:
-        sys.exit(f"No subfolders found under {RAW_DIR} or {PROCESSED_DIR}.")
+        sys.exit(f"No subfolders found under {raw_dir} or {processed_dir}.")
 
     print("\nWhich folder do you want to process?\n")
     for i, f in enumerate(folders, 1):
@@ -143,13 +180,16 @@ def _header(label: str) -> None:
     print(f"\n{'=' * 64}\n▶  {label}\n{'=' * 64}")
 
 
-def run_stage1(folder: str | None, args: argparse.Namespace) -> None:
+def run_stage1(folder: str | None, args: argparse.Namespace,
+               processed_dir: Path = _EXAMS_PROCESSED,
+               raw_dir: Path = _EXAMS_RAW) -> None:
     _header(f"Stage 1 — Standardize  ({folder or 'ALL folders'})")
 
     base_folder_flag = ["--folder", folder] if folder else []
+    dir_flags = ["--raw-dir", str(raw_dir), "--processed-dir", str(processed_dir)]
 
     # 01 pdf → md
-    cmd1 = [sys.executable, str(_S1_PDF)] + base_folder_flag + ["--no-zip"]
+    cmd1 = [sys.executable, str(_S1_PDF)] + base_folder_flag + dir_flags + ["--no-zip"]
     if args.force:
         cmd1.append("--force")
     if args.no_diagrams:
@@ -162,20 +202,20 @@ def run_stage1(folder: str | None, args: argparse.Namespace) -> None:
     _run(cmd1)
 
     # 02 postprocess
-    cmd2 = [sys.executable, str(_S1_POST)] + base_folder_flag
+    cmd2 = [sys.executable, str(_S1_POST)] + base_folder_flag + ["--processed-dir", str(processed_dir)]
     print(f"\n  ▷  {_S1_POST.name}  {' '.join(cmd2[3:])}")
     _run(cmd2)
 
     # 03 images
     if not args.no_images:
-        cmd3 = [sys.executable, str(_S1_IMAGES)] + base_folder_flag
+        cmd3 = [sys.executable, str(_S1_IMAGES)] + base_folder_flag + ["--processed-dir", str(processed_dir)]
         if args.force:
             cmd3.append("--force")
         print(f"\n  ▷  {_S1_IMAGES.name}  {' '.join(cmd3[3:])}")
         _run(cmd3)
 
     if not args.no_zip:
-        _create_zip(folder)
+        _create_zip(folder, processed_dir)
 
 
 def run_stage2() -> None:
@@ -206,16 +246,67 @@ def run_stage3(args: argparse.Namespace) -> None:
     _run(cmd)
 
 
-def _create_zip(folder: str | None) -> None:
-    scope = PROCESSED_DIR / folder if folder else PROCESSED_DIR
+def _create_zip(folder: str | None, processed_dir: Path = _EXAMS_PROCESSED) -> None:
+    scope = processed_dir / folder if folder else processed_dir
     zip_name = f"processed_md_{folder}.zip" if folder else "processed_md.zip"
-    zip_path = PROCESSED_DIR.parent / zip_name
+    zip_path = processed_dir.parent / zip_name
     if zip_path.exists():
         zip_path.unlink()
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for md in scope.rglob("*.md"):
-            zf.write(md, md.relative_to(PROCESSED_DIR))
+            zf.write(md, md.relative_to(processed_dir))
     print(f"\n  Created zip: {zip_path}")
+
+
+# ---------------------------------------------------------------------------
+# Documents-dataset pipeline  (scripts 01 – 03 only)
+# ---------------------------------------------------------------------------
+
+def run_documents_pipeline(args: argparse.Namespace) -> None:
+    """Process the documents dataset: runs scripts 01 → 03 then optionally zips."""
+    _header("Documents pipeline  (data/documents/  —  scripts 01 → 03)")
+
+    # Resolve folder interactively if not provided via CLI
+    if getattr(args, "all", False):
+        folder: str | None = None
+    elif args.folder:
+        folder = args.folder
+    else:
+        folder = choose_folder(_DOCS_RAW, _DOCS_PROCESSED)
+
+    print(f"\n→ Folder: {folder or 'ALL'}")
+
+    base_folder_flag = ["--folder", folder] if folder else []
+    dir_flags = ["--raw-dir", str(_DOCS_RAW), "--processed-dir", str(_DOCS_PROCESSED)]
+
+    # 01 pdf → md
+    cmd1 = [sys.executable, str(_S1_PDF)] + base_folder_flag + dir_flags + ["--no-zip"]
+    if args.force:
+        cmd1.append("--force")
+    if args.no_diagrams:
+        cmd1.append("--no-diagrams")
+    if args.llm:
+        cmd1 += ["--llm", args.llm]
+    if args.ollama_model:
+        cmd1 += ["--ollama-model", args.ollama_model]
+    print(f"\n  ▷  {_S1_PDF.name}  {' '.join(cmd1[3:])}")
+    _run(cmd1)
+
+    # 02 postprocess
+    cmd2 = [sys.executable, str(_S1_POST)] + base_folder_flag + ["--processed-dir", str(_DOCS_PROCESSED)]
+    print(f"\n  ▷  {_S1_POST.name}  {' '.join(cmd2[3:])}")
+    _run(cmd2)
+
+    # 03 images
+    if not args.no_images:
+        cmd3 = [sys.executable, str(_S1_IMAGES)] + base_folder_flag + ["--processed-dir", str(_DOCS_PROCESSED)]
+        if args.force:
+            cmd3.append("--force")
+        print(f"\n  ▷  {_S1_IMAGES.name}  {' '.join(cmd3[3:])}")
+        _run(cmd3)
+
+    if not args.no_zip:
+        _create_zip(folder, _DOCS_PROCESSED)
 
 
 # ---------------------------------------------------------------------------
@@ -223,10 +314,12 @@ def _create_zip(folder: str | None) -> None:
 # ---------------------------------------------------------------------------
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Run the full PDF/MD → curated dataset pipeline.")
+    ap = argparse.ArgumentParser(description="Run the PDF/MD → curated dataset pipeline.")
+    ap.add_argument("--dataset", choices=["documents", "exams"], default=None,
+                    help="Which dataset to process (skips the dataset menu).")
     ap.add_argument("--stages", nargs="+", metavar="N",
-                    help='Stages to run: 1, 2, 3, or "all". Skips the interactive menu.')
-    # Stage 1 options
+                    help='Exams only — stages to run: 1, 2, 3, or "all". Skips the interactive menu.')
+    # Stage 1 options (apply to both datasets)
     ap.add_argument("--folder", default=None, help="Stage 1: process this subfolder (skips folder prompt).")
     ap.add_argument("--all", action="store_true", help="Stage 1: process all subfolders.")
     ap.add_argument("--force", action="store_true", help="Re-do existing outputs / re-download images.")
@@ -236,46 +329,60 @@ def main() -> None:
     ap.add_argument("--no-diagrams", action="store_true", help="Stage 1: skip PyMuPDF figure crop.")
     ap.add_argument("--no-images", action="store_true", help="Stage 1: skip remote-image download.")
     ap.add_argument("--no-zip", action="store_true", help="Stage 1: skip the intermediate zip.")
-    # Stage 3 options
-    ap.add_argument("--keep-rejected", action="store_true", help="Stage 3: also write rejected.json.")
+    # Stage 3 options (exams only)
+    ap.add_argument("--keep-rejected", action="store_true", help="Stage 3 (exams): also write rejected.json.")
     args = ap.parse_args()
 
-    # Resolve which stages to run
-    if args.stages:
-        raw = args.stages
-        if len(raw) == 1 and raw[0].lower() == "all":
-            stages = list(STAGE_LABELS)
-        else:
-            stages = []
-            for s in raw:
-                if s.isdigit() and int(s) in STAGE_LABELS:
-                    stages.append(int(s))
-                else:
-                    ap.error(f"Unknown stage '{s}'. Valid values: 1, 2, 3, all.")
-            stages = sorted(set(stages))
+    # ------------------------------------------------------------------ #
+    # Step 1 — choose dataset                                             #
+    # ------------------------------------------------------------------ #
+    dataset = args.dataset or choose_dataset()
+    print(f"\n→ Dataset: {dataset}")
+
+    # ------------------------------------------------------------------ #
+    # Step 2 — branch on dataset                                          #
+    # ------------------------------------------------------------------ #
+    if dataset == "documents":
+        # Documents mode: always runs scripts 01 → 03 only; no stage menu.
+        run_documents_pipeline(args)
+
     else:
-        stages = choose_stages()
-
-    print(f"\n→ Running stage(s): {', '.join(str(s) for s in stages)}")
-
-    # Stage 1 folder resolution (only needed if stage 1 is selected)
-    folder: str | None = None
-    if 1 in stages:
-        if args.all:
-            folder = None
-        elif args.folder:
-            folder = args.folder
+        # Exams mode: full three-stage pipeline — original flow unchanged.
+        if args.stages:
+            raw = args.stages
+            if len(raw) == 1 and raw[0].lower() == "all":
+                stages = list(STAGE_LABELS)
+            else:
+                stages = []
+                for s in raw:
+                    if s.isdigit() and int(s) in STAGE_LABELS:
+                        stages.append(int(s))
+                    else:
+                        ap.error(f"Unknown stage '{s}'. Valid values: 1, 2, 3, all.")
+                stages = sorted(set(stages))
         else:
-            folder = choose_folder()
+            stages = choose_stages()
 
-    # Run selected stages
-    for stage in stages:
-        if stage == 1:
-            run_stage1(folder, args)
-        elif stage == 2:
-            run_stage2()
-        elif stage == 3:
-            run_stage3(args)
+        print(f"\n→ Running stage(s): {', '.join(str(s) for s in stages)}")
+
+        # Stage 1 folder resolution (only needed if stage 1 is selected)
+        folder: str | None = None
+        if 1 in stages:
+            if args.all:
+                folder = None
+            elif args.folder:
+                folder = args.folder
+            else:
+                folder = choose_folder(_EXAMS_RAW, _EXAMS_PROCESSED)
+
+        # Run selected stages
+        for stage in stages:
+            if stage == 1:
+                run_stage1(folder, args, _EXAMS_PROCESSED, _EXAMS_RAW)
+            elif stage == 2:
+                run_stage2()
+            elif stage == 3:
+                run_stage3(args)
 
     print("\n✅ Pipeline complete.")
 

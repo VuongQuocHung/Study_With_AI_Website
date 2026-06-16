@@ -49,8 +49,10 @@ import shutil
 import zipfile
 from pathlib import Path
 
-RAW_DIR = Path(__file__).parent.parent / "data" / "01_raw"
-PROCESSED_DIR = Path(__file__).parent.parent / "data" / "02_standardized"
+_DEFAULT_RAW       = Path(__file__).parent.parent / "data" / "01_raw"
+_DEFAULT_PROCESSED = Path(__file__).parent.parent / "data" / "02_standardized"
+RAW_DIR       = _DEFAULT_RAW
+PROCESSED_DIR = _DEFAULT_PROCESSED
 
 # marker's --paginate_output emits "\n\n{PAGE_NUMBER}" + "-"*48 + "\n\n".
 _PAGE_DELIM = re.compile(r"\n\n\d+" + "-" * 48 + r"\n\n")
@@ -316,7 +318,17 @@ def main() -> None:
     parser.add_argument("--ollama-url", default="http://localhost:11434", help="Ollama server URL.")
     parser.add_argument("--no-diagrams", action="store_true", help="Skip the PyMuPDF diagram-extraction pass.")
     parser.add_argument("--no-zip", action="store_true", help="Don't build the processed_md zip at the end.")
+    parser.add_argument("--raw-dir", default=None,
+                        help="Override the raw input directory (default: data/01_raw).")
+    parser.add_argument("--processed-dir", default=None,
+                        help="Override the processed output directory (default: data/02_standardized).")
     args = parser.parse_args()
+
+    global RAW_DIR, PROCESSED_DIR
+    if args.raw_dir:
+        RAW_DIR = Path(args.raw_dir)
+    if args.processed_dir:
+        PROCESSED_DIR = Path(args.processed_dir)
 
     raw_scope = RAW_DIR / args.folder if args.folder else RAW_DIR
     if not raw_scope.exists():
