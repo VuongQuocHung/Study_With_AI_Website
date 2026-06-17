@@ -128,12 +128,22 @@ class TestStudentTracker:
         if len(priority) >= 2:
             assert priority[0]["p_mastery"] <= priority[1]["p_mastery"]
 
-    def test_skill_categorization(self):
-        """SQL-related skills should get SQL params."""
-        assert StudentTracker._categorize_skill("sql-join") == "sql"
-        assert StudentTracker._categorize_skill("tcp-protocol") == "network"
-        assert StudentTracker._categorize_skill("sorting-algorithm") == "algorithm"
-        assert StudentTracker._categorize_skill("random-topic") == "default"
+    def test_learning_plan_groups_skills_by_subject_and_action(self):
+        """Learning plan should group skills by subject and next action."""
+        tracker = StudentTracker("student-1")
+
+        tracker.get_skill("sql_join").p_mastery = 0.2
+        tracker.get_skill("sql_subquery").p_mastery = 0.5
+        tracker.get_skill("sql_aggregation").p_mastery = 0.8
+        tracker.get_skill("sql_basic").p_mastery = 0.97
+
+        plan = tracker.get_learning_plan(subject="Cơ sở dữ liệu")
+        subject_plan = plan["Cơ sở dữ liệu"]
+
+        assert "sql_join" in subject_plan["review_foundation"]
+        assert "sql_subquery" in subject_plan["reinforce"]
+        assert "sql_aggregation" in subject_plan["advance"]
+        assert "sql_basic" in subject_plan["challenge"]
 
 
 # ============================================================

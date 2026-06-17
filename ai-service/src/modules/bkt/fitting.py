@@ -1,11 +1,14 @@
-"""BKT Parameter Fitting — Learn optimal BKT parameters from data.
+"""Ước lượng tham số BKT từ dữ liệu lịch sử trả lời.
 
-Sử dụng Expectation-Maximization (EM) algorithm để fit
-P(L₀), P(T), P(G), P(S) từ dữ liệu lịch sử trả lời.
+Module này ước lượng bốn tham số P(L₀), P(T), P(G), P(S) dựa trên các chuỗi
+đúng/sai đã quan sát. Ý tưởng chính là dùng thuật toán cực đại hóa kỳ vọng
+(Expectation-Maximization, EM): bước E ước lượng trạng thái kiến thức ẩn của
+sinh viên, còn bước M cập nhật tham số sao cho phù hợp hơn với dữ liệu.
 """
 
 from typing import List, Tuple
-from src.modules.bkt.model import BKTParams, BKTModel, SkillState
+
+from src.modules.bkt.model import BKTParams
 
 
 def fit_parameters(
@@ -13,18 +16,29 @@ def fit_parameters(
     max_iter: int = 100,
     tol: float = 1e-4,
 ) -> BKTParams:
-    """Fit BKT parameters using EM algorithm.
+    """Ước lượng tham số BKT bằng thuật toán EM.
 
-    Args:
-        response_sequences: List of student response sequences
-            Each sequence is a list of bool (correct/incorrect)
-        max_iter: Maximum EM iterations
-        tol: Convergence tolerance
+    `response_sequences` là tập dữ liệu lịch sử, trong đó mỗi chuỗi thường
+    đại diện cho các lần làm bài của một sinh viên trên cùng một kỹ năng.
+    Phần tử `True` nghĩa là trả lời đúng, `False` nghĩa là trả lời sai.
 
-    Returns:
-        Fitted BKTParams
+    Thuật toán bắt đầu từ một bộ tham số mặc định, sau đó lặp hai bước. Bước
+    E tính kỳ vọng về trạng thái biết/chưa biết tại từng thời điểm. Bước M
+    dùng các thống kê kỳ vọng đó để cập nhật `p_init`, `p_learn`, `p_guess`
+    và `p_slip`. Vòng lặp dừng khi tổng thay đổi tham số nhỏ hơn `tol` hoặc
+    đạt `max_iter`.
+
+    Tham số:
+        response_sequences: Danh sách các chuỗi trả lời của sinh viên. Mỗi
+            chuỗi là danh sách boolean đúng/sai theo thứ tự thời gian.
+        max_iter: Số vòng lặp EM tối đa.
+        tol: Ngưỡng hội tụ. Giá trị càng nhỏ thì quá trình ước lượng càng
+            chặt nhưng có thể cần nhiều vòng lặp hơn.
+
+    Trả về:
+        `BKTParams` đã được ước lượng từ dữ liệu đầu vào.
     """
-    # Initial parameter guess
+    # Bộ tham số khởi tạo
     params = BKTParams(p_init=0.1, p_learn=0.2, p_guess=0.25, p_slip=0.1)
 
     for iteration in range(max_iter):
@@ -35,10 +49,10 @@ def fit_parameters(
             p_slip=params.p_slip,
         )
 
-        # ── E-step: compute expected latent states ──
+        # ── Bước E: tính kỳ vọng cho các trạng thái ẩn ──
         sum_init_known = 0.0
         sum_transition = 0.0
-        sum_transition_opp = 0.0  # opportunities for transition
+        sum_transition_opp = 0.0  # số cơ hội chuyển sang trạng thái đã biết
         sum_guess = 0.0
         sum_guess_opp = 0.0
         sum_slip = 0.0
@@ -49,12 +63,12 @@ def fit_parameters(
             if len(responses) == 0:
                 continue
 
-            # Forward pass: compute P(L_t) at each step
+            # Lượt truyền xuôi: tính P(L_t) tại từng bước
             p_l = params.p_init
             p_ls: List[float] = [p_l]
 
             for obs in responses:
-                # Posterior
+                # Hậu nghiệm
                 if obs:
                     p_correct = p_l * (1 - params.p_slip) + (1 - p_l) * params.p_guess
                     p_l_post = (p_l * (1 - params.p_slip)) / max(p_correct, 1e-10)
@@ -62,33 +76,33 @@ def fit_parameters(
                     p_wrong = p_l * params.p_slip + (1 - p_l) * (1 - params.p_guess)
                     p_l_post = (p_l * params.p_slip) / max(p_wrong, 1e-10)
 
-                # Transition
+                # Chuyển trạng thái học được
                 p_l = p_l_post + (1 - p_l_post) * params.p_learn
                 p_ls.append(p_l)
 
-            # ── Accumulate sufficient statistics ──
+            # ── Tích lũy các thống kê đủ ──
             sum_init_known += p_ls[0]
 
             for t, obs in enumerate(responses):
                 p_l_t = p_ls[t]
                 p_not_l_t = 1 - p_l_t
 
-                # Guess stats (correct when not knowing)
+                # Thống kê đoán đúng khi chưa biết
                 if obs:
                     sum_guess += p_not_l_t * params.p_guess
                 sum_guess_opp += p_not_l_t
 
-                # Slip stats (wrong when knowing)
+                # Thống kê trả lời sai dù đã biết
                 if not obs:
                     sum_slip += p_l_t * params.p_slip
                 sum_slip_opp += p_l_t
 
-                # Transition stats
+                # Thống kê chuyển trạng thái học được
                 if t < len(responses) - 1:
                     sum_transition += p_not_l_t * params.p_learn
                     sum_transition_opp += p_not_l_t
 
-        # ── M-step: update parameters ──
+        # ── Bước M: cập nhật tham số ──
         if n_sequences > 0:
             params.p_init = sum_init_known / n_sequences
 
@@ -101,10 +115,10 @@ def fit_parameters(
         if sum_transition_opp > 1e-10:
             params.p_learn = sum_transition / sum_transition_opp
 
-        # Clamp parameters
+        # Ép tham số về khoảng hợp lệ
         params.__post_init__()
 
-        # ── Check convergence ──
+        # ── Kiểm tra hội tụ ──
         delta = (
             abs(params.p_init - old_params.p_init)
             + abs(params.p_learn - old_params.p_learn)
@@ -118,26 +132,36 @@ def fit_parameters(
 
 
 def validate_params(params: BKTParams) -> Tuple[bool, List[str]]:
-    """Validate BKT parameter constraints.
+    """Kiểm tra các ràng buộc và dấu hiệu bất thường của tham số BKT.
 
-    Key constraint: P(G) + P(S) < 1
-    (identifiability condition)
+    Ràng buộc quan trọng nhất là P(G) + P(S) < 1. Nếu tổng này lớn hơn hoặc
+    bằng 1, mô hình rất khó phân biệt giữa "đoán đúng khi chưa biết" và
+    "làm sai dù đã biết", khiến tham số kém định danh. Hàm cũng cảnh báo khi
+    xác suất đoán, xác suất slip hoặc xác suất học nằm ở vùng bất thường so
+    với kỳ vọng thông thường của BKT.
 
-    Returns:
-        (is_valid, list of warning messages)
+    Tham số:
+        params: Bộ tham số BKT cần kiểm tra.
+
+    Trả về:
+        Tuple `(is_valid, warnings)`, trong đó `is_valid` là `True` nếu không
+        có cảnh báo nào, còn `warnings` là danh sách thông điệp mô tả vấn đề
+        cần xem xét.
     """
     warnings = []
 
     if params.p_guess + params.p_slip >= 1.0:
-        warnings.append("P(G) + P(S) >= 1: model is not identifiable")
+        warnings.append("P(G) + P(S) >= 1: mô hình không định danh tốt")
 
     if params.p_guess > 0.5:
-        warnings.append(f"P(G) = {params.p_guess:.2f} is unusually high (> 0.5)")
+        warnings.append(f"P(G) = {params.p_guess:.2f} cao bất thường (> 0.5)")
 
     if params.p_slip > 0.4:
-        warnings.append(f"P(S) = {params.p_slip:.2f} is unusually high (> 0.4)")
+        warnings.append(f"P(S) = {params.p_slip:.2f} cao bất thường (> 0.4)")
 
     if params.p_learn < 0.01:
-        warnings.append(f"P(T) = {params.p_learn:.3f} is very low — students may not be learning")
+        warnings.append(
+            f"P(T) = {params.p_learn:.3f} rất thấp - sinh viên có thể chưa học được"
+        )
 
     return len(warnings) == 0, warnings
