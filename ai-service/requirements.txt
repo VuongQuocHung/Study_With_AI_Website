@@ -1,0 +1,52 @@
+# ═══════════════════════════════════════════════════════════════════════
+# AI Service — Requirements
+# Python 3.12 | FastAPI + LangChain RAG + BKT/FSRS
+# ═══════════════════════════════════════════════════════════════════════
+
+# ── Web Framework ─────────────────────────────────────────────────────
+fastapi>=0.115.0,<0.116
+uvicorn[standard]>=0.34.0,<0.35
+pydantic>=2.11.0,<3
+pydantic-settings>=2.9.0,<3
+
+# ── LLM Clients ──────────────────────────────────────────────────────
+anthropic>=0.52.0,<1                  # Claude API (core/llm_client.py)
+google-genai>=1.0.0,<2                # Gemini SDK (embedding/gemini_embedder.py)
+
+# ── LangChain Core ───────────────────────────────────────────────────
+langchain>=0.3.25,<0.4
+langchain-core>=0.3.59,<0.4
+langchain-community>=0.3.24,<0.4
+langchain-text-splitters>=0.3.8,<0.4
+
+# ── LangChain Integrations ──────────────────────────────────────────
+langchain-google-genai>=2.1.0,<3     # Gemini LLM + embeddings
+langchain-openai>=0.3.0,<1           # OpenAI embeddings (optional)
+langchain-huggingface>=0.2.0,<1      # HuggingFace/CLIP embeddings
+
+# ── LangChain Vector Store Integrations ─────────────────────────────
+langchain-chroma>=0.2.0,<1           # ChromaDB wrapper
+langchain-qdrant>=0.2.0,<1           # Qdrant wrapper
+langchain-weaviate>=0.0.3,<1         # Weaviate wrapper (0.0.x for Python >=3.13)
+
+# ── Vector Database Clients ─────────────────────────────────────────
+chromadb>=1.0.0,<2                   # ChromaDB engine
+qdrant-client>=1.14.0,<2             # Qdrant client
+weaviate-client>=4.14.0,<5           # Weaviate client
+
+# ── BM25 Sparse Retrieval ───────────────────────────────────────────
+rank-bm25>=0.2.2,<0.3                # BM25 scoring (indexing/bm25_index.py)
+
+# ── Document Loader (ingestion/loader.py) ────────────────────────────
+docling>=2.0.0,<3                     # Convert PDF/DOCX/HTML → Markdown (IBM Research)
+
+# ── Config ───────────────────────────────────────────────────────────
+pyyaml>=6.0.2,<7                     # YAML config parsing (content/core/config.py)
+python-dotenv>=1.1.0,<2              # .env loading
+
+# ── PyTorch ──────────────────────────────────────────────────────────
+torch>=2.7.0                         # PyTorch (HuggingFace models, CLIP, etc.)
+
+# ── ML / Scientific ─────────────────────────────────────────────────
+numpy>=1.26.0,<3                     # Numerical computing
+scipy>=1.14.0,<2                     # BKT fitting (optimize, stats)
