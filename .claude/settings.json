@@ -1,4 +1,25 @@
 {
+  "permissions": {
+    "allow": [
+      "Read(//home/wanderer210/**)",
+      "Bash(ln -s Multilingual_PP-OCRv3_det_infer.pth ch_PP-OCRv3_det_infer.pth)",
+      "Bash(nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total --format=csv)",
+      "Bash(ps -o pid,etimes,stat,cmd -p 24816,24819,24821)",
+      "Read(//tmp/**)",
+      "Bash(ps -o pid,etimes,stat,%cpu,%mem,cmd -p 27138)",
+      "Bash(ps -o pid,etimes,stat,%cpu,%mem -p 27140)",
+      "Bash(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv)",
+      "Bash(timeout 5 curl -sI https://huggingface.co)",
+      "Read(//proc/27140/**)",
+      "Bash(kill 27140)",
+      "Bash(rm -rf /home/wanderer210/.cache/huggingface/hub/models--hantian--layoutreader)",
+      "Bash(ps -o pid,etimes,stat,%cpu -p 30598)",
+      "Read(//proc/30598/**)",
+      "Read(//proc/30601/**)",
+      "Bash(ps -o pid,etimes -p 30601)",
+      "Bash(ps -o pid,etimes,stat -p 30601)"
+    ]
+  },
   "hooks": {
     "UserPromptSubmit": [
       {

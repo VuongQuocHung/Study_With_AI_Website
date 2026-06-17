@@ -1,0 +1,7 @@
+{
+  "models-dir": "/home/wanderer210/Documents/Tools/PDF-Extract-Kit-1.0",
+  "device-mode": "cuda",
+  "table-config": {
+    "model": "rapid"
+  }
+}

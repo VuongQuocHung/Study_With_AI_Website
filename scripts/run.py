@@ -26,8 +26,10 @@ Common flags:
     --folder NAME           stage 1: process this subfolder only (skips folder menu)
     --all                   stage 1: process all subfolders
     --force                 re-do existing outputs / re-download images
-    --llm {gemini,ollama,none}   stage 1: LLM backend for math repair
+    --llm {gemini,ollama,openai,none}   stage 1: LLM backend for math repair
     --ollama-model MODEL    stage 1: Ollama model (when --llm ollama)
+    --openai-base-url URL   stage 1: base URL of OpenAI-compatible server (when --llm openai)
+    --openai-model MODEL    stage 1: model name for that server (when --llm openai)
     --no-diagrams           stage 1: skip the PyMuPDF figure crop
     --no-images             stage 1: skip the remote-image download
     --no-zip                stage 1: don't build the intermediate zip
@@ -198,6 +200,10 @@ def run_stage1(folder: str | None, args: argparse.Namespace,
         cmd1 += ["--llm", args.llm]
     if args.ollama_model:
         cmd1 += ["--ollama-model", args.ollama_model]
+    if getattr(args, "openai_base_url", None):
+        cmd1 += ["--openai-base-url", args.openai_base_url]
+    if getattr(args, "openai_model", None):
+        cmd1 += ["--openai-model", args.openai_model]
     print(f"\n  ▷  {_S1_PDF.name}  {' '.join(cmd1[3:])}")
     _run(cmd1)
 
@@ -289,6 +295,10 @@ def run_documents_pipeline(args: argparse.Namespace) -> None:
         cmd1 += ["--llm", args.llm]
     if args.ollama_model:
         cmd1 += ["--ollama-model", args.ollama_model]
+    if getattr(args, "openai_base_url", None):
+        cmd1 += ["--openai-base-url", args.openai_base_url]
+    if getattr(args, "openai_model", None):
+        cmd1 += ["--openai-model", args.openai_model]
     print(f"\n  ▷  {_S1_PDF.name}  {' '.join(cmd1[3:])}")
     _run(cmd1)
 
@@ -323,9 +333,13 @@ def main() -> None:
     ap.add_argument("--folder", default=None, help="Stage 1: process this subfolder (skips folder prompt).")
     ap.add_argument("--all", action="store_true", help="Stage 1: process all subfolders.")
     ap.add_argument("--force", action="store_true", help="Re-do existing outputs / re-download images.")
-    ap.add_argument("--llm", choices=["gemini", "ollama", "none"], default=None,
+    ap.add_argument("--llm", choices=["gemini", "ollama", "openai", "none"], default=None,
                     help="Stage 1: LLM backend for math repair.")
     ap.add_argument("--ollama-model", default=None, help="Stage 1: Ollama model (when --llm ollama).")
+    ap.add_argument("--openai-base-url", default=None,
+                    help="Stage 1: base URL for OpenAI-compatible server (when --llm openai).")
+    ap.add_argument("--openai-model", default=None,
+                    help="Stage 1: model name for the OpenAI-compatible server (when --llm openai).")
     ap.add_argument("--no-diagrams", action="store_true", help="Stage 1: skip PyMuPDF figure crop.")
     ap.add_argument("--no-images", action="store_true", help="Stage 1: skip remote-image download.")
     ap.add_argument("--no-zip", action="store_true", help="Stage 1: skip the intermediate zip.")

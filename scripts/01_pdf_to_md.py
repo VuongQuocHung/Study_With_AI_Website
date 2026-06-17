@@ -7,39 +7,40 @@ Two things happen here:
      source notes that don't need conversion, just relocating so later stages
      pick them up.
 
-  B. **Convert PDFs** — PDFs are converted to Markdown with marker.
+  B. **Convert PDFs** — PDFs are converted to Markdown with MinerU (magic-pdf).
 
-Conversion upgrades over a plain marker run:
+Why MinerU instead of marker-pdf:
+  MinerU ships dedicated Math Formula Detection (MFD) and Math Formula
+  Recognition (MFR) models trained specifically on academic documents. It
+  outputs clean LaTeX ($…$ / $$…$$) without the inline-math corruption
+  (broken `<sup>` tags, `V ar`, `6=`, bold **R**) that marker-pdf produces.
+  It also handles multi-column layout, tables, and figure captions correctly.
 
-1. **Formulas** — marker is run in its hybrid LLM mode (`use_llm=True`).
-   This is the documented fix for the inline-math corruption you were seeing
-   (`V ar`, `6=`, `**R**`, broken `<sup>` tags). marker's CV/OCR pass handles
-   layout and block math; the LLM pass repairs inline math, tables, and forms.
-   Pick the backend with --llm:
-       gemini  → needs env GOOGLE_API_KEY  (default model gemini-2.0-flash)
-       ollama  → local, needs an Ollama server (see --ollama-model / --ollama-url)
-       none    → marker only (fast, but inline math quality drops)
+Parse method is auto-detected (text-layer vs OCR) but can be forced with
+--parse-method ocr|txt.
 
-2. **Illustrations** — drawn diagrams (neural-net graphs, arrow figures) that
-   marker tends to mangle into garbled `$$\\begin{array}…$$` blocks are NOT
-   discarded. A separate PyMuPDF pass detects the vector-drawing regions on
-   each page, crops them to PNGs, and injects them back into the markdown at
-   the right place. Anything marker silently dropped is appended per-page so
-   no figure is lost.
+First-time setup:
+    pip install 'magic-pdf[full]'
+    mineru-models-download        # downloads ~7 GB of layout/OCR/formula models
+
+PyMuPDF diagram supplement (opt-in, --diagrams):
+  Any vector-drawing clusters found by PyMuPDF that are NOT already referenced
+  in MinerU's output are appended at the end of the document so no hand-drawn
+  figure is silently dropped.
 
 Mirrors the source subdir structure:
   data/raw/deep_learning/foo.pdf  →  data/processed/deep_learning/foo.md
-Images (marker figures + diagram crops) go in:
+Images go in:
   data/processed/deep_learning/foo_images/
 
 Usage (normally invoked by run.py, but runnable standalone):
-    python scripts/01_pdf_to_md.py                       # all folders
+    python scripts/01_pdf_to_md.py                         # all folders
     python scripts/01_pdf_to_md.py --folder deep_learning
-    python scripts/01_pdf_to_md.py --llm ollama --ollama-model qwen2.5:7b
-    python scripts/01_pdf_to_md.py --llm none            # no LLM repair
-    python scripts/01_pdf_to_md.py --force               # re-convert existing .md
-    python scripts/01_pdf_to_md.py --no-diagrams         # skip the PyMuPDF figure pass
-    python scripts/01_pdf_to_md.py --no-zip              # don't build the zip at the end
+    python scripts/01_pdf_to_md.py --parse-method ocr      # force OCR (scanned PDF)
+    python scripts/01_pdf_to_md.py --parse-method txt      # force text-layer (digital PDF)
+    python scripts/01_pdf_to_md.py --force                 # re-convert existing .md
+    python scripts/01_pdf_to_md.py --diagrams              # append PyMuPDF diagram crops
+    python scripts/01_pdf_to_md.py --no-zip                # don't build the zip at the end
 """
 
 import argparse
@@ -49,20 +50,13 @@ import shutil
 import zipfile
 from pathlib import Path
 
+from dotenv import load_dotenv
+load_dotenv()
+
 _DEFAULT_RAW       = Path(__file__).parent.parent / "data" / "01_raw"
 _DEFAULT_PROCESSED = Path(__file__).parent.parent / "data" / "02_standardized"
 RAW_DIR       = _DEFAULT_RAW
 PROCESSED_DIR = _DEFAULT_PROCESSED
-
-# marker's --paginate_output emits "\n\n{PAGE_NUMBER}" + "-"*48 + "\n\n".
-_PAGE_DELIM = re.compile(r"\n\n\d+" + "-" * 48 + r"\n\n")
-
-# Detect a $$\begin{array}…\end{array}$$ block (marker's rendering of a drawn figure).
-_ARRAY_RE = re.compile(r"\$\$\s*\\begin\{array\}.*?(?:\\end\{array\}\s*)?\$\$", re.DOTALL)
-_ARROW_TOKENS = frozenset(
-    "downarrow uparrow leftarrow rightarrow to nearrow searrow nwarrow "
-    "swarrow mapsto longrightarrow longleftarrow cdots vdots ldots dots".split()
-)
 
 
 # ── filename normalisation ───────────────────────────────────────────────────
@@ -105,65 +99,114 @@ def move_markdown(raw_scope: Path, force: bool) -> int:
     return moved
 
 
-# ── marker setup ─────────────────────────────────────────────────────────────
+# ── MinerU converter ─────────────────────────────────────────────────────────
 
-def load_converter(llm: str, ollama_model: str, ollama_url: str):
-    """Build a marker PdfConverter. `llm` is one of {gemini, ollama, none}."""
-    try:
-        from marker.config.parser import ConfigParser
-        from marker.converters.pdf import PdfConverter
-        from marker.models import create_model_dict
-        from marker.output import text_from_rendered
-    except ImportError:
-        raise SystemExit("Missing dependency: pip install marker-pdf")
+_MINERU_CONFIG_PATH = Path.home() / "magic-pdf.json"
+_MINERU_MODELS_DIR  = Path.home() / "models" / "MinerU"
 
-    use_llm = llm != "none"
-    config = {
-        "output_format": "markdown",
-        "paginate_output": True,   # required so we can place diagrams per page
-        "use_llm": use_llm,
-    }
+_MINERU_DEFAULT_CONFIG = {
+    "bucket_info": {},
+    "models-dir": str(_MINERU_MODELS_DIR),
+    "device-mode": "auto",
+    "layout-config": {"model": "layoutlmv3"},
+    "formula-config": {
+        "mfd_model": "yolo_v8_mfd",
+        "mfr_model": "unimernet_small",
+        "enable": True,
+    },
+    "table-config": {
+        "model": "rapid_table",
+        "enable": True,
+        "max_time": 400,
+    },
+}
 
-    if llm == "gemini":
-        key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
-        if not key:
-            raise SystemExit("--llm gemini needs env GOOGLE_API_KEY (or GEMINI_API_KEY).")
-        config["llm_service"] = "marker.services.gemini.GoogleGeminiService"
-        config["gemini_api_key"] = key
-    elif llm == "ollama":
-        config["llm_service"] = "marker.services.ollama.OllamaService"
-        config["ollama_base_url"] = ollama_url
-        config["ollama_model"] = ollama_model
 
-    print(f"Loading marker models (first run downloads ~2 GB)...  [llm={llm}]\n")
-    config_parser = ConfigParser(config)
-    converter = PdfConverter(
-        config=config_parser.generate_config_dict(),
-        artifact_dict=create_model_dict(),
-        processor_list=config_parser.get_processors(),
-        renderer=config_parser.get_renderer(),
-        llm_service=config_parser.get_llm_service() if use_llm else None,
+def _ensure_mineru_config() -> None:
+    """Create ~/magic-pdf.json with default settings if it doesn't exist."""
+    import json
+
+    if _MINERU_CONFIG_PATH.exists():
+        return
+
+    _MINERU_MODELS_DIR.mkdir(parents=True, exist_ok=True)
+    _MINERU_CONFIG_PATH.write_text(
+        json.dumps(_MINERU_DEFAULT_CONFIG, indent=4), encoding="utf-8"
+    )
+    print(
+        f"Created MinerU config: {_MINERU_CONFIG_PATH}\n"
+        f"Models directory set to: {_MINERU_MODELS_DIR}\n"
+        f"\nNOTE: Models are not yet downloaded. Run once before converting:\n"
+        f"  mineru-models-download\n"
     )
 
-    def convert_fn(pdf_path: Path):
-        rendered = converter(str(pdf_path))
-        text, _, images = text_from_rendered(rendered)
-        return text, images
+
+def load_mineru_converter(parse_method: str = "auto"):
+    """Build a MinerU (magic-pdf) PDF → Markdown converter.
+
+    parse_method:
+      "auto" — MinerU classifies each document and picks the right method.
+      "ocr"  — force OCR on every page (use for scanned/image-only PDFs).
+      "txt"  — force text-layer extraction (use for digitally-created PDFs).
+
+    Returns convert_fn(pdf_path, img_dir) -> (md_text, {}).
+    MinerU writes extracted images directly to img_dir; the returned dict is
+    always empty (kept for interface compatibility).
+    """
+    _ensure_mineru_config()
+
+    try:
+        from magic_pdf.data.data_reader_writer import FileBasedDataWriter, FileBasedDataReader
+        from magic_pdf.data.dataset import PymuDocDataset
+        from magic_pdf.model.doc_analyze_by_custom_model import doc_analyze
+        from magic_pdf.config.enums import SupportedPdfParseMethod
+    except ImportError:
+        raise SystemExit(
+            "Missing dependency: pip install 'magic-pdf[full]'\n"
+            "Then download models once:  mineru-models-download"
+        )
+
+    _forced: SupportedPdfParseMethod | None = {
+        "ocr": SupportedPdfParseMethod.OCR,
+        "txt": SupportedPdfParseMethod.TXT,
+    }.get(parse_method)
+
+    print(f"MinerU converter ready  [parse_method={parse_method}]\n")
+
+    def convert_fn(pdf_path: Path, img_dir: Path) -> tuple[str, dict]:
+        reader = FileBasedDataReader("")
+        pdf_bytes = reader.read(str(pdf_path))
+
+        img_dir.mkdir(parents=True, exist_ok=True)
+        image_writer = FileBasedDataWriter(str(img_dir))
+
+        ds = PymuDocDataset(pdf_bytes)
+        method = _forced if _forced is not None else ds.classify()
+
+        if method == SupportedPdfParseMethod.OCR:
+            infer_result = ds.apply(doc_analyze, ocr=True)
+            pipe_result = infer_result.pipe_ocr_mode(image_writer)
+        else:
+            infer_result = ds.apply(doc_analyze, ocr=False)
+            pipe_result = infer_result.pipe_txt_mode(image_writer)
+
+        md_content = pipe_result.get_markdown(img_dir.name)
+        return md_content, {}
 
     return convert_fn
 
 
-# ── diagram extraction (PyMuPDF) ─────────────────────────────────────────────
+# ── PyMuPDF supplementary diagram extraction ─────────────────────────────────
 
 def extract_diagrams(pdf_path: Path, img_dir: Path, stem: str, dpi_scale: float = 3.0):
     """Crop vector-drawing clusters (diagrams) from each page to PNGs.
 
-    Returns {page_index: [relative_image_path, ...]} ordered top-to-bottom.
-    Filters out page borders and thin rules so we only keep real figures.
+    Returns a flat list of relative image paths ordered by reading position.
+    Filters out page borders and thin rules so only real figures are kept.
     """
-    import fitz  # PyMuPDF (only needed when actually cropping diagrams)
+    import fitz  # PyMuPDF (only needed when --diagrams is active)
 
-    diagrams: dict[int, list[str]] = {}
+    paths: list[str] = []
     doc = fitz.open(str(pdf_path))
     matrix = fitz.Matrix(dpi_scale, dpi_scale)
 
@@ -171,33 +214,26 @@ def extract_diagrams(pdf_path: Path, img_dir: Path, stem: str, dpi_scale: float 
         pw, ph = page.rect.width, page.rect.height
         page_area = pw * ph
 
-        # cluster_drawings groups nearby vector paths into candidate figures.
         try:
             clusters = [fitz.Rect(c) for c in page.cluster_drawings()]
         except AttributeError:  # very old PyMuPDF: fall back to one union bbox
             rects = [fitz.Rect(d["rect"]) for d in page.get_drawings()]
             clusters = [_union(rects)] if rects else []
 
-        kept = []
-        for r in clusters:
+        for r in sorted(clusters, key=lambda r: (round(r.y0, 1), r.x0)):
             w, h = r.width, r.height
-            if w < 25 or h < 25:                 # thin rule / underline / table line
+            if w < 25 or h < 25:               # thin rule / underline / table line
                 continue
-            if (w * h) / page_area > 0.85:       # whole-page border, not a figure
+            if (w * h) / page_area > 0.85:     # whole-page border, not a figure
                 continue
-            kept.append(r)
-        kept.sort(key=lambda r: (round(r.y0, 1), r.x0))  # reading order
-
-        for i, r in enumerate(kept):
-            clip = r + (-6, -6, 6, 6)            # small pad
-            clip &= page.rect                    # stay in bounds
+            clip = (r + (-6, -6, 6, 6)) & page.rect
             pix = page.get_pixmap(matrix=matrix, clip=clip)
-            name = f"{stem}_p{pno}_d{i}.png"
+            name = f"{stem}_p{pno}_d{len(paths)}.png"
             pix.save(str(img_dir / name))
-            diagrams.setdefault(pno, []).append(f"{img_dir.name}/{name}")
+            paths.append(f"{img_dir.name}/{name}")
 
     doc.close()
-    return diagrams
+    return paths
 
 
 def _union(rects):
@@ -205,55 +241,6 @@ def _union(rects):
     for r in rects[1:]:
         out |= r
     return out
-
-
-def _is_garbled_array(block: str) -> bool:
-    """True if a $$array$$ block is mostly arrows (i.e. a drawn diagram, not a matrix)."""
-    inner = re.sub(r"\$\$\s*\\begin\{array\}\{[^}]*\}", "", block)
-    inner = re.sub(r"\\end\{array\}\s*\$\$", "", inner)
-    tokens = [t.lstrip("\\") for t in re.split(r"[\s&]+", inner) if t.strip("\\")]
-    if not tokens:
-        return True
-    return sum(1 for t in tokens if t in _ARROW_TOKENS) / len(tokens) > 0.5
-
-
-def inject_diagrams(md_text: str, diagrams: dict[int, list[str]]) -> str:
-    """Replace garbled-array blocks with the page's diagram crops, in order.
-
-    Relies on segment ORDER (not the printed page number) to map markdown pages
-    to PDF pages, so it's robust to marker's delimiter labelling. Real diagrams
-    with no matching garbled block are appended at the end of their page.
-    """
-    segments = [s for s in _PAGE_DELIM.split(md_text) if s.strip() or s == ""]
-    # _PAGE_DELIM.split keeps the inter-page text in order; drop pure-empty tails.
-    segments = [s for s in segments if s.strip()]
-
-    # If pagination markers weren't found (single segment) but we do have
-    # diagrams, fall back to appending everything at the end so nothing is lost.
-    if len(segments) <= 1 and diagrams:
-        body = _replace_arrays_in_order(md_text, [p for pg in diagrams.values() for p in pg])
-        return body
-
-    out_pages = []
-    for idx, seg in enumerate(segments):
-        out_pages.append(_replace_arrays_in_order(seg, diagrams.get(idx, [])))
-    return "\n\n".join(out_pages)
-
-
-def _replace_arrays_in_order(page_md: str, imgs: list[str]) -> str:
-    it = iter(imgs)
-
-    def repl(m: re.Match) -> str:
-        if _is_garbled_array(m.group()):
-            nxt = next(it, None)
-            return f"![diagram]({nxt})" if nxt else "*[diagram — see original PDF]*"
-        return m.group()  # leave real matrices alone
-
-    page_md = _ARRAY_RE.sub(repl, page_md)
-    leftover = list(it)
-    if leftover:
-        page_md = page_md.rstrip() + "\n\n" + "\n\n".join(f"![diagram]({p})" for p in leftover)
-    return page_md
 
 
 # ── orchestration ────────────────────────────────────────────────────────────
@@ -271,24 +258,25 @@ def convert(pdf_path: Path, convert_fn, force: bool, do_diagrams: bool) -> Path:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img_dir = out_path.parent / (out_path.stem + "_images")
 
-    md_text, images = convert_fn(pdf_path)
+    md_text, _ = convert_fn(pdf_path, img_dir)
 
-    # 1) save marker's extracted figures and fix their links
-    if images:
-        img_dir.mkdir(parents=True, exist_ok=True)
-        for img_name, img in images.items():
-            img.save(str(img_dir / img_name))
-            md_text = md_text.replace(f"]({img_name})", f"]({img_dir.name}/{img_name})")
-        print(f"  figures     → {len(images)} from marker")
+    n_imgs = (
+        len(list(img_dir.glob("*.png"))) + len(list(img_dir.glob("*.jpg")))
+        if img_dir.exists() else 0
+    )
+    if n_imgs:
+        print(f"  figures     → {n_imgs} from MinerU")
 
-    # 2) crop drawn diagrams with PyMuPDF and inject them
+    # Append any PyMuPDF-cropped diagrams not already referenced in MinerU output
     if do_diagrams:
         img_dir.mkdir(parents=True, exist_ok=True)
-        diagrams = extract_diagrams(pdf_path, img_dir, out_path.stem)
-        n = sum(len(v) for v in diagrams.values())
-        if n:
-            md_text = inject_diagrams(md_text, diagrams)
-            print(f"  diagrams    → {n} cropped + injected")
+        diagram_paths = extract_diagrams(pdf_path, img_dir, out_path.stem)
+        new_imgs = [p for p in diagram_paths if p not in md_text]
+        if new_imgs:
+            md_text = md_text.rstrip() + "\n\n" + "\n\n".join(
+                f"![diagram]({p})" for p in new_imgs
+            )
+        print(f"  diagrams    → {len(diagram_paths)} extracted, {len(new_imgs)} appended")
 
     out_path.write_text(md_text, encoding="utf-8")
     print(f"  done        → {out_path.relative_to(Path(__file__).parent.parent)}")
@@ -308,15 +296,16 @@ def create_zip(folder: str | None) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Stage 1: move stray .md + convert PDFs (raw → processed).")
+    parser = argparse.ArgumentParser(
+        description="Stage 1: move stray .md + convert PDFs to Markdown with MinerU."
+    )
     parser.add_argument("--folder", default=None,
                         help="Only process this subfolder of data/raw (e.g. deep_learning). Default: all.")
     parser.add_argument("--force", action="store_true", help="Re-convert/overwrite existing outputs.")
-    parser.add_argument("--llm", choices=["gemini", "ollama", "none"], default=None,
-                        help="LLM backend for inline-math/table repair. Default: gemini if GOOGLE_API_KEY set, else none.")
-    parser.add_argument("--ollama-model", default="qwen2.5:7b", help="Ollama model name (when --llm ollama).")
-    parser.add_argument("--ollama-url", default="http://localhost:11434", help="Ollama server URL.")
-    parser.add_argument("--no-diagrams", action="store_true", help="Skip the PyMuPDF diagram-extraction pass.")
+    parser.add_argument("--parse-method", choices=["auto", "ocr", "txt"], default="auto",
+                        help="MinerU parse mode: auto (default), ocr (scanned PDF), txt (digital PDF).")
+    parser.add_argument("--diagrams", action="store_true",
+                        help="Append PyMuPDF-cropped vector diagrams not already present in MinerU output.")
     parser.add_argument("--no-zip", action="store_true", help="Don't build the processed_md zip at the end.")
     parser.add_argument("--raw-dir", default=None,
                         help="Override the raw input directory (default: data/01_raw).")
@@ -341,16 +330,10 @@ def main() -> None:
     # B. convert PDFs
     pdfs = sorted(raw_scope.rglob("*.pdf"))
     if pdfs:
-        if args.llm is None:
-            args.llm = "gemini" if (os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")) else "none"
-            if args.llm == "none":
-                print("WARNING: no GOOGLE_API_KEY found and --llm not set → running marker WITHOUT LLM "
-                      "repair. Inline math quality will be lower. Use --llm ollama for a local model.\n")
-
-        convert_fn = load_converter(args.llm, args.ollama_model, args.ollama_url)
+        convert_fn = load_mineru_converter(args.parse_method)
         print(f"Converting {len(pdfs)} PDF(s)...\n")
         for pdf in pdfs:
-            convert(pdf, convert_fn, force=args.force, do_diagrams=not args.no_diagrams)
+            convert(pdf, convert_fn, force=args.force, do_diagrams=args.diagrams)
     else:
         print("No PDF files found in scope (markdown move, if any, still applied).")
 
