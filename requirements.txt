@@ -1,0 +1,33 @@
+# CORE & BACKEND
+fastapi>=0.115.0
+uvicorn[standard]>=0.34.0
+pydantic>=2.10.0
+pydantic-settings>=2.7.0
+python-dotenv>=1.0.0
+
+# DATA PROCESSING & PDF EXTRACTION
+pymupdf>=1.24.0
+magic-pdf[full]
+omegaconf
+matplotlib
+
+# AI / DEEP LEARNING / OCR (PDF-Extract-Kit Core)
+ultralytics>=8.2.85
+doclayout-yolo
+unimernet
+struct-eqtable
+lmdeploy
+
+# Ghi chú cho PaddleOCR:
+paddleocr==2.7.3
+
+# AI AGENT / LANGCHAIN
+langchain>=0.3.0
+langchain-openai>=0.3.0
+langgraph>=0.2.0
+
+# DEV TOOLS & TESTING
+ruff>=0.8.0
+pytest>=8.0.0
+pytest-asyncio>=0.24.0
+httpx>=0.28.0
