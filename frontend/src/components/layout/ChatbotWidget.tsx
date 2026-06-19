@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { MessageCircle, X, Minus, Send, Sparkles } from 'lucide-react';
+import Markdown from '../ui/Markdown';
 
 // ============================================================
 // Types
@@ -16,7 +17,8 @@ interface Message {
 // ============================================================
 const STORAGE_KEY = 'chatbot_messages';
 const MAX_CHARS = 500;
-const API_URL = 'https://api.anthropic.com/v1/messages';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const ASK_URL = `${API_BASE}/api/v1/content/ask`;
 
 const WELCOME_MSG: Message = {
   id: 'welcome',
@@ -30,13 +32,6 @@ const QUICK_PROMPTS = [
   { label: '🔍 Ví dụ về Index', text: 'Cho tôi ví dụ thực tế về cách sử dụng Index trong cơ sở dữ liệu' },
   { label: '❓ Ôn tập nhanh DBMS', text: 'Giúp tôi ôn tập nhanh các khái niệm quan trọng của DBMS' },
 ];
-
-const SYSTEM_PROMPT = `Bạn là trợ lý học tập cho sinh viên CNTT Việt Nam. Quy tắc:
-- Giải thích ngắn gọn, rõ ràng, dùng ví dụ thực tế
-- Hỗ trợ tiếng Việt là chính
-- Trả lời tối đa 200 từ cho mỗi câu hỏi
-- Dùng emoji phù hợp để tạo sự thân thiện
-- Nếu có code, dùng markdown code block`;
 
 // ============================================================
 // Helpers
@@ -63,37 +58,9 @@ function formatTime(ts: number): string {
   return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 }
 
-// Simple markdown-ish rendering: code blocks + bold + line breaks
-function renderContent(text: string): React.ReactNode {
-  const parts = text.split(/(```[\s\S]*?```)/g);
-  return parts.map((part, i) => {
-    if (part.startsWith('```') && part.endsWith('```')) {
-      const code = part.slice(3, -3).replace(/^\w+\n/, ''); // strip language tag
-      return (
-        <pre key={i} className="my-2 rounded-lg bg-gray-800 p-2.5 text-xs text-green-300 font-mono overflow-x-auto whitespace-pre-wrap">
-          {code}
-        </pre>
-      );
-    }
-    // Bold
-    const boldParts = part.split(/(\*\*[^*]+\*\*)/g);
-    return (
-      <span key={i}>
-        {boldParts.map((bp, j) => {
-          if (bp.startsWith('**') && bp.endsWith('**')) {
-            return <strong key={j} className="font-semibold">{bp.slice(2, -2)}</strong>;
-          }
-          // Line breaks
-          return bp.split('\n').map((line, k, arr) => (
-            <React.Fragment key={`${j}-${k}`}>
-              {line}
-              {k < arr.length - 1 && <br />}
-            </React.Fragment>
-          ));
-        })}
-      </span>
-    );
-  });
+// Render nội dung Markdown của assistant — dùng component chung (xem components/ui/Markdown.tsx)
+function MarkdownContent({ text }: { text: string }) {
+  return <Markdown text={text} variant="chat" />;
 }
 
 // ============================================================
@@ -161,16 +128,9 @@ const ChatbotWidget: React.FC = () => {
       timestamp: Date.now(),
     };
 
-    const updatedMessages = [...messages, userMsg];
-    setMessages(updatedMessages);
+    setMessages((prev) => [...prev, userMsg]);
     setInput('');
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
-
-    // Build API messages (last 10 for context window)
-    const apiMessages = updatedMessages
-      .filter((m) => m.id !== 'welcome')
-      .slice(-10)
-      .map((m) => ({ role: m.role, content: m.content }));
 
     setIsStreaming(true);
     const assistantId = `a-${Date.now()}`;
@@ -178,29 +138,10 @@ const ChatbotWidget: React.FC = () => {
     try {
       abortRef.current = new AbortController();
 
-      const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY;
-
-      if (!apiKey) {
-        // Fallback: simulated response when no API key
-        await simulateFallback(assistantId, text);
-        return;
-      }
-
-      const res = await fetch(API_URL, {
+      const res = await fetch(ASK_URL, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true',
-        },
-        body: JSON.stringify({
-          model: 'claude-sonnet-4-20250514',
-          max_tokens: 512,
-          system: SYSTEM_PROMPT,
-          stream: true,
-          messages: apiMessages,
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: text }),
         signal: abortRef.current.signal,
       });
 
@@ -208,40 +149,17 @@ const ChatbotWidget: React.FC = () => {
         throw new Error(`API error: ${res.status}`);
       }
 
-      // Stream SSE
-      const reader = res.body?.getReader();
-      if (!reader) throw new Error('No reader');
+      const data: { answer: string } = await res.json();
 
-      const decoder = new TextDecoder();
-      let accumulated = '';
-
-      // Add empty assistant message
+      // Hiện câu trả lời dạng "đang gõ" cho mượt UX (backend trả về 1 lần, không stream)
       setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '', timestamp: Date.now() }]);
-
-      let buffer = '';
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue;
-          const data = line.slice(6);
-          if (data === '[DONE]') continue;
-
-          try {
-            const parsed = JSON.parse(data);
-            if (parsed.type === 'content_block_delta' && parsed.delta?.text) {
-              accumulated += parsed.delta.text;
-              setMessages((prev) =>
-                prev.map((m) => (m.id === assistantId ? { ...m, content: accumulated } : m))
-              );
-            }
-          } catch { /* skip malformed */ }
-        }
+      const words = data.answer.split(' ');
+      let acc = '';
+      for (let i = 0; i < words.length; i++) {
+        acc += (i > 0 ? ' ' : '') + words[i];
+        const current = acc;
+        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: current } : m)));
+        await new Promise((r) => setTimeout(r, 15));
       }
 
       if (!isOpen) setUnreadCount((c) => c + 1);
@@ -255,34 +173,6 @@ const ChatbotWidget: React.FC = () => {
     } finally {
       setIsStreaming(false);
     }
-  }
-
-  // Simulated fallback when no API key is configured
-  async function simulateFallback(id: string, userText: string) {
-    const lower = userText.toLowerCase();
-    let response = 'Mình đã ghi nhận câu hỏi của bạn. Hãy cho mình biết thêm chi tiết nhé! 💡';
-
-    if (lower.includes('join'))
-      response = '**SQL JOIN** dùng để kết hợp dữ liệu từ 2+ bảng:\n\n• **INNER JOIN**: Chỉ lấy hàng khớp cả 2 bảng\n• **LEFT JOIN**: Giữ tất cả bảng trái + khớp bảng phải\n• **RIGHT JOIN**: Ngược lại LEFT JOIN\n\n```sql\nSELECT s.name, c.title\nFROM students s\nINNER JOIN courses c ON s.course_id = c.id;\n```\n\nBạn muốn tìm hiểu thêm phần nào? 🤔';
-    else if (lower.includes('index'))
-      response = '**Index** giúp truy vấn nhanh hơn bằng cách tạo cấu trúc tìm kiếm:\n\n```sql\nCREATE INDEX idx_email ON users(email);\n```\n\n• Không có Index: quét toàn bộ O(n) 🐌\n• Có Index: tra cứu O(log n) ⚡\n\n💡 **Lưu ý**: Chỉ tạo index cho cột hay dùng trong WHERE/JOIN!';
-    else if (lower.includes('dbms') || lower.includes('ôn tập'))
-      response = '📚 **Ôn tập nhanh DBMS**:\n\n1. **ACID**: Atomicity, Consistency, Isolation, Durability\n2. **Chuẩn hóa**: 1NF → 2NF → 3NF (loại bỏ dư thừa)\n3. **SQL**: DDL (CREATE), DML (SELECT, INSERT), DCL (GRANT)\n4. **Transaction**: Đảm bảo tính toàn vẹn dữ liệu\n\nBạn muốn đi sâu vào phần nào? 🎯';
-    else if (lower.includes('xin chào') || lower.includes('hello'))
-      response = 'Chào bạn! 👋 Mình có thể giúp bạn ôn tập bất kỳ chủ đề nào. Hãy hỏi mình nhé!';
-
-    // Simulate streaming delay
-    setMessages((prev) => [...prev, { id, role: 'assistant', content: '', timestamp: Date.now() }]);
-    const words = response.split(' ');
-    let acc = '';
-    for (let i = 0; i < words.length; i++) {
-      acc += (i > 0 ? ' ' : '') + words[i];
-      const current = acc;
-      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content: current } : m)));
-      await new Promise((r) => setTimeout(r, 30));
-    }
-    if (!isOpen) setUnreadCount((c) => c + 1);
-    setIsStreaming(false);
   }
 
   // ── Key handler ──
@@ -401,7 +291,7 @@ const ChatbotWidget: React.FC = () => {
                           : 'rounded-tl-sm bg-white text-text-primary shadow-sm border border-border'
                       }`}
                     >
-                      {msg.role === 'assistant' ? renderContent(msg.content) : msg.content}
+                      {msg.role === 'assistant' ? <MarkdownContent text={msg.content} /> : msg.content}
                       {/* Streaming cursor */}
                       {isStreaming && msg === messages[messages.length - 1] && msg.role === 'assistant' && (
                         <span className="inline-block w-1.5 h-4 bg-primary/60 ml-0.5 animate-pulse rounded-sm" />

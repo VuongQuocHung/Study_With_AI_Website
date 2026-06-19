@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
@@ -11,10 +11,13 @@ import {
   calendarEvents, upcomingEvents, recentActivities,
 } from '../data/dashboardData';
 import type { DailyTask, TaskType } from '../data/dashboardData';
+import { fetchBktDashboard } from '../api/assessment';
+import type { BktDashboardResponse } from '../api/assessment';
+import { TOPIC_META } from '../data/bktTopics';
 import {
   Flame, BookOpen, Timer, TrendingUp, ChevronRight,
   CheckCircle2, Circle, ChevronDown, ChevronUp,
-  ArrowRight, Calendar, Clock, Sparkles,
+  ArrowRight, Calendar, Clock, Sparkles, Target, Loader2,
 } from 'lucide-react';
 
 // ============================================================
@@ -267,6 +270,18 @@ export default function DashboardPage() {
   const [tasks, setTasks] = useState<DailyTask[]>(initialTasks);
   const [showCompleted, setShowCompleted] = useState(true);
 
+  // Dữ liệu BKT thật — topic còn yếu của sinh viên, tổng hợp từ các lần làm
+  // bài đánh giá năng lực / quiz đã nộp (xem assessment_router.py).
+  const [bktData, setBktData] = useState<BktDashboardResponse | null>(null);
+  const [bktLoading, setBktLoading] = useState(true);
+
+  useEffect(() => {
+    fetchBktDashboard()
+      .then(setBktData)
+      .catch(() => setBktData(null))
+      .finally(() => setBktLoading(false));
+  }, []);
+
   const pendingTasks = useMemo(() => tasks.filter((t) => t.status === 'pending'), [tasks]);
   const completedTasks = useMemo(() => tasks.filter((t) => t.status === 'completed'), [tasks]);
 
@@ -404,6 +419,72 @@ export default function DashboardPage() {
                 ))}
               </div>
             )}
+          </div>
+        )}
+      </Card>
+
+      {/* ═══════════════════════════════════════════════════
+          ROW 2.5 — Topic cần ôn tập (theo BKT)
+         ═══════════════════════════════════════════════════ */}
+      <Card padding="lg">
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Target className="h-5 w-5 text-danger" />
+            <h2 className="text-lg font-bold tracking-tight text-text-primary">
+              Topic cần ôn tập (theo BKT)
+            </h2>
+          </div>
+          {bktData && bktData.priority_review.length > 0 && (
+            <span className="text-xs text-text-secondary">
+              Năng lực tổng quan: {Math.round(bktData.overall_mastery * 100)}%
+            </span>
+          )}
+        </div>
+
+        {bktLoading ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-secondary">
+            <Loader2 className="h-4 w-4 animate-spin" /> Đang tải dữ liệu BKT...
+          </div>
+        ) : !bktData || bktData.priority_review.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+            <p className="text-sm text-text-secondary">
+              Chưa có dữ liệu năng lực. Hãy làm bài đánh giá năng lực đầu vào để hệ thống
+              xác định các topic bạn cần ôn tập.
+            </p>
+            <Button variant="primary" size="sm" onClick={() => navigate('/quiz')}>
+              Làm bài đánh giá ngay <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {bktData.priority_review.map((item) => {
+              const meta = TOPIC_META[item.skill_id];
+              const variant = item.level === 'Yếu' ? 'danger' : item.level === 'Trung bình' ? 'warning' : 'success';
+              return (
+                <div
+                  key={item.skill_id}
+                  className="rounded-xl border border-border p-3.5 transition-colors hover:bg-gray-50/50"
+                >
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-text-primary truncate">
+                      {meta?.name ?? item.skill_id}
+                    </span>
+                    <Badge variant={variant}>{item.level}</Badge>
+                  </div>
+                  <p className="text-[11px] text-text-secondary mb-2">
+                    {item.subject ?? 'Chưa phân loại'} · {item.attempts} lần làm bài
+                  </p>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
+                    <div
+                      className={`h-full rounded-full ${
+                        variant === 'danger' ? 'bg-danger' : variant === 'warning' ? 'bg-warning' : 'bg-success'
+                      }`}
+                      style={{ width: `${Math.round(item.p_mastery * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </Card>

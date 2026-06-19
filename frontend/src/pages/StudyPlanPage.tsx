@@ -1,74 +1,58 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Card, Badge, Button, ProgressBar } from '../components/ui';
-import { studyPlanData } from '../data/studyPlanData';
-import type { StudyTopic, TopicLevel, TopicStatus } from '../data/studyPlanData';
+import { useNavigate } from 'react-router-dom';
+import { Card, Button, ProgressBar } from '../components/ui';
+import { buildStudyPlanFromApi } from '../data/studyPlanData';
+import type { StudyTopic, TopicLevel, TopicStatus, StudyPlan } from '../data/studyPlanData';
+import { fetchStudyPlan } from '../api/assessment';
 import {
-  Sparkles, Clock, CreditCard, HelpCircle, ArrowRight,
-  CheckCircle2, Lock, BookOpen, Filter, ArrowUpDown,
-  Play, RotateCcw,
+  Sparkles, ArrowRight,
+  CheckCircle2, BookOpen, Filter, ArrowUpDown,
+  Play, RotateCcw, Loader2, AlertCircle,
 } from 'lucide-react';
 
 // ============================================================
 // Constants & Helpers
 // ============================================================
-type FilterTab = 'all' | 'not-started' | 'in-progress' | 'completed';
-type SortOption = 'priority' | 'alphabetical' | 'time';
+type FilterTab = 'all' | 'available' | 'completed';
+type SortOption = 'priority' | 'alphabetical' | 'mastery';
 
 const filterTabs: { key: FilterTab; label: string }[] = [
   { key: 'all', label: 'Tất cả' },
-  { key: 'not-started', label: 'Chưa học' },
-  { key: 'in-progress', label: 'Đang học' },
-  { key: 'completed', label: 'Hoàn thành' },
+  { key: 'available', label: 'Cần ôn' },
+  { key: 'completed', label: 'Đã chắc' },
 ];
 
 const sortOptions: { key: SortOption; label: string }[] = [
   { key: 'priority', label: 'Theo ưu tiên' },
   { key: 'alphabetical', label: 'Theo bảng chữ cái' },
-  { key: 'time', label: 'Theo thời gian' },
+  { key: 'mastery', label: 'Theo mức độ thành thạo' },
 ];
-
-const levelVariant: Record<TopicLevel, 'danger' | 'warning' | 'success'> = {
-  'Yếu': 'danger',
-  'Trung bình': 'warning',
-  'Tốt': 'success',
-};
 
 const levelBgColor: Record<TopicLevel, string> = {
   'Yếu': 'bg-danger/10 text-danger border-danger/20',
   'Trung bình': 'bg-warning/10 text-warning border-warning/20',
   'Tốt': 'bg-success/10 text-success border-success/20',
+  'Thành thạo': 'bg-success/10 text-success border-success/20',
 };
 
 const statusConfig: Record<TopicStatus, { label: string; icon: React.ReactNode; color: string }> = {
-  'locked': {
-    label: 'Chưa mở khóa',
-    icon: <Lock className="h-3.5 w-3.5" />,
-    color: 'text-text-secondary',
-  },
   'available': {
-    label: 'Sẵn sàng',
+    label: 'Cần ôn',
     icon: <Play className="h-3.5 w-3.5" />,
     color: 'text-secondary',
   },
-  'in-progress': {
-    label: 'Đang học',
-    icon: <RotateCcw className="h-3.5 w-3.5" />,
-    color: 'text-primary',
-  },
   'completed': {
-    label: 'Hoàn thành',
+    label: 'Đã chắc',
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
     color: 'text-success',
   },
 };
 
 function getProgressBarColor(status: TopicStatus): string {
-  if (status === 'completed') return 'bg-success';
-  if (status === 'in-progress') return 'bg-primary';
-  return 'bg-gray-300';
+  return status === 'completed' ? 'bg-success' : 'bg-primary';
 }
 
-function getActionButton(topic: StudyTopic) {
+function getActionButton(topic: StudyTopic, onStart: () => void) {
   if (topic.status === 'completed') {
     return (
       <Button
@@ -78,44 +62,20 @@ function getActionButton(topic: StudyTopic) {
         className="!text-success !bg-success/10 !cursor-default !opacity-100"
       >
         <CheckCircle2 className="h-4 w-4" />
-        Hoàn thành
+        Đã chắc
       </Button>
     );
   }
-  if (topic.status === 'in-progress') {
-    return (
-      <Button variant="primary" size="sm" icon={<ArrowRight className="h-4 w-4" />}>
-        Tiếp tục →
-      </Button>
-    );
-  }
-  if (topic.status === 'available') {
-    return (
-      <Button variant="primary" size="sm" icon={<BookOpen className="h-4 w-4" />}>
-        Bắt đầu ôn tập →
-      </Button>
-    );
-  }
-  // locked
   return (
-    <Button variant="ghost" size="sm" disabled className="!opacity-50">
-      <Lock className="h-4 w-4" />
-      Chưa mở khóa
+    <Button variant="primary" size="sm" icon={<BookOpen className="h-4 w-4" />} onClick={onStart}>
+      {topic.isStale ? 'Ôn lại →' : 'Bắt đầu ôn tập →'}
     </Button>
   );
 }
 
 function filterTopics(topics: StudyTopic[], filter: FilterTab): StudyTopic[] {
-  switch (filter) {
-    case 'not-started':
-      return topics.filter((t) => t.status === 'locked' || t.status === 'available');
-    case 'in-progress':
-      return topics.filter((t) => t.status === 'in-progress');
-    case 'completed':
-      return topics.filter((t) => t.status === 'completed');
-    default:
-      return topics;
-  }
+  if (filter === 'all') return topics;
+  return topics.filter((t) => t.status === filter);
 }
 
 function sortTopics(topics: StudyTopic[], sort: SortOption): StudyTopic[] {
@@ -123,8 +83,8 @@ function sortTopics(topics: StudyTopic[], sort: SortOption): StudyTopic[] {
   switch (sort) {
     case 'alphabetical':
       return copy.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-    case 'time':
-      return copy.sort((a, b) => b.estimatedDays - a.estimatedDays);
+    case 'mastery':
+      return copy.sort((a, b) => a.pMastery - b.pMastery);
     default:
       return copy.sort((a, b) => a.order - b.order);
   }
@@ -141,9 +101,7 @@ interface SidebarTOCProps {
 
 function SidebarTOC({ topics, activeTopicId, onTopicClick }: SidebarTOCProps) {
   const statusDotColor: Record<TopicStatus, string> = {
-    'locked': 'bg-gray-300',
     'available': 'bg-secondary',
-    'in-progress': 'bg-primary',
     'completed': 'bg-success',
   };
 
@@ -179,7 +137,7 @@ function SidebarTOC({ topics, activeTopicId, onTopicClick }: SidebarTOCProps) {
               Trạng thái
             </p>
             <div className="space-y-1.5">
-              {(['completed', 'in-progress', 'available', 'locked'] as TopicStatus[]).map((s) => (
+              {(['completed', 'available'] as TopicStatus[]).map((s) => (
                 <div key={s} className="flex items-center gap-2 text-xs text-text-secondary">
                   <span className={`h-2 w-2 rounded-full ${statusDotColor[s]}`} />
                   {statusConfig[s].label}
@@ -201,9 +159,10 @@ interface TimelineNodeProps {
   isLast: boolean;
   visible: boolean;
   index: number;
+  onStart: () => void;
 }
 
-function TimelineNode({ topic, isLast, visible, index }: TimelineNodeProps) {
+function TimelineNode({ topic, isLast, visible, index, onStart }: TimelineNodeProps) {
   const statusInfo = statusConfig[topic.status];
 
   return (
@@ -216,26 +175,16 @@ function TimelineNode({ topic, isLast, visible, index }: TimelineNodeProps) {
     >
       {/* ── Left: Circle + connector line ── */}
       <div className="flex flex-col items-center flex-shrink-0">
-        {/* Circle with order number */}
         <div
           className={`relative z-10 flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold shadow-sm transition-all duration-300 ${
             topic.status === 'completed'
               ? 'bg-success text-white shadow-success/30'
-              : topic.status === 'in-progress'
-              ? 'bg-primary text-white shadow-primary/30 animate-pulse'
-              : topic.status === 'available'
-              ? 'bg-white text-primary border-2 border-primary'
-              : 'bg-gray-100 text-text-secondary border-2 border-gray-200'
+              : 'bg-white text-primary border-2 border-primary'
           }`}
         >
-          {topic.status === 'completed' ? (
-            <CheckCircle2 className="h-5 w-5" />
-          ) : (
-            topic.order
-          )}
+          {topic.status === 'completed' ? <CheckCircle2 className="h-5 w-5" /> : topic.order}
         </div>
 
-        {/* Connector line */}
         {!isLast && (
           <div className="w-0.5 flex-1 my-1 min-h-[20px] bg-gradient-to-b from-border to-border/30" />
         )}
@@ -246,12 +195,8 @@ function TimelineNode({ topic, isLast, visible, index }: TimelineNodeProps) {
         <Card
           padding="md"
           className={`transition-all duration-200 hover:shadow-md ${
-            topic.status === 'in-progress'
-              ? 'border-primary/30 bg-primary/[0.02] shadow-sm'
-              : topic.status === 'completed'
+            topic.status === 'completed' && !topic.isStale
               ? 'border-success/20 bg-success/[0.02]'
-              : topic.status === 'locked'
-              ? 'opacity-75'
               : ''
           }`}
         >
@@ -265,6 +210,11 @@ function TimelineNode({ topic, isLast, visible, index }: TimelineNodeProps) {
               >
                 {topic.level}
               </span>
+              {topic.isStale && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-warning/20 bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning">
+                  <AlertCircle className="h-3 w-3" /> Lâu chưa ôn
+                </span>
+              )}
             </div>
             <div className={`flex items-center gap-1.5 text-xs font-medium ${statusInfo.color}`}>
               {statusInfo.icon}
@@ -277,55 +227,36 @@ function TimelineNode({ topic, isLast, visible, index }: TimelineNodeProps) {
             {topic.description}
           </p>
 
-          {/* Sub-topic chips */}
-          <div className="flex flex-wrap gap-1.5 mb-3">
-            {topic.subtopics.map((sub) => (
-              <span
-                key={sub}
-                className="inline-flex items-center rounded-md bg-gray-50 border border-border px-2 py-0.5 text-xs font-medium text-text-secondary transition-colors hover:bg-gray-100"
-              >
-                {sub}
+          {/* Subject chip */}
+          {topic.subjectName && (
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              <span className="inline-flex items-center rounded-md bg-gray-50 border border-border px-2 py-0.5 text-xs font-medium text-text-secondary">
+                {topic.subjectName}
               </span>
-            ))}
-          </div>
+            </div>
+          )}
 
           {/* Info row */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary mb-3">
-            <span className="flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" />
-              Thời gian dự kiến: {topic.estimatedDays} ngày
-            </span>
-            <span className="flex items-center gap-1">
-              <CreditCard className="h-3.5 w-3.5" />
-              {topic.flashcardCount} flashcard
-            </span>
-            <span className="flex items-center gap-1">
-              <HelpCircle className="h-3.5 w-3.5" />
-              {topic.miniQuizCount} mini quiz
-            </span>
+            <span>{topic.dateLabel}</span>
+            <span>📖 1 bài + 10 flashcard + 10 mini quiz (AI sinh khi bắt đầu)</span>
           </div>
 
           {/* Progress bar */}
           <div className="mb-3">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-xs text-text-secondary font-medium">Tiến độ</span>
+              <span className="text-xs text-text-secondary font-medium">P(L) — mức thành thạo</span>
               <span className={`text-xs font-bold ${
-                topic.progress === 100 ? 'text-success' :
-                topic.progress > 0 ? 'text-primary' : 'text-text-secondary'
+                topic.progress >= 70 ? 'text-success' : topic.progress >= 40 ? 'text-warning' : 'text-danger'
               }`}>
                 {topic.progress}%
               </span>
             </div>
-            <ProgressBar
-              value={topic.progress}
-              color={getProgressBarColor(topic.status)}
-              size="sm"
-            />
+            <ProgressBar value={topic.progress} color={getProgressBarColor(topic.status)} size="sm" />
           </div>
 
-          {/* Action button */}
           <div className="flex justify-end">
-            {getActionButton(topic)}
+            {getActionButton(topic, onStart)}
           </div>
         </Card>
       </div>
@@ -337,6 +268,11 @@ function TimelineNode({ topic, isLast, visible, index }: TimelineNodeProps) {
 // Main Page Component
 // ============================================================
 export default function StudyPlanPage() {
+  const navigate = useNavigate();
+  const [plan, setPlan] = useState<StudyPlan | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [sortBy, setSortBy] = useState<SortOption>('priority');
   const [showSortDropdown, setShowSortDropdown] = useState(false);
@@ -345,13 +281,23 @@ export default function StudyPlanPage() {
 
   const sortDropdownRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
-  const plan = studyPlanData;
+
+  // ── Tải lộ trình thật từ BKT + FSRS ──
+  useEffect(() => {
+    let cancelled = false;
+    fetchStudyPlan()
+      .then((res) => { if (!cancelled) setPlan(buildStudyPlanFromApi(res)); })
+      .catch((err: Error) => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   // ── Process topics (filter + sort) ──
   const processedTopics = useMemo(() => {
+    if (!plan) return [];
     const filtered = filterTopics(plan.topics, activeFilter);
     return sortTopics(filtered, sortBy);
-  }, [plan.topics, activeFilter, sortBy]);
+  }, [plan, activeFilter, sortBy]);
 
   // ── Close dropdown on outside click ──
   useEffect(() => {
@@ -371,20 +317,15 @@ export default function StudyPlanPage() {
         entries.forEach((entry) => {
           const id = entry.target.getAttribute('data-topic-id');
           if (!id) return;
-
           if (entry.isIntersecting) {
             setVisibleNodes((prev) => new Set(prev).add(id));
-            // Update active topic when at least 30% visible
-            if (entry.intersectionRatio >= 0.3) {
-              setActiveTopicId(id);
-            }
+            if (entry.intersectionRatio >= 0.3) setActiveTopicId(id);
           }
         });
       },
       { threshold: [0.1, 0.3], rootMargin: '-80px 0px -40% 0px' }
     );
 
-    // Observe after a small delay to let DOM mount
     const timer = setTimeout(() => {
       document.querySelectorAll('[data-topic-id]').forEach((el) => {
         observerRef.current?.observe(el);
@@ -397,7 +338,6 @@ export default function StudyPlanPage() {
     };
   }, [processedTopics]);
 
-  // ── Scroll to topic ──
   function scrollToTopic(topicId: string) {
     const el = document.getElementById(`topic-${topicId}`);
     if (el) {
@@ -406,41 +346,69 @@ export default function StudyPlanPage() {
     }
   }
 
-  // ── Summary stats ──
+  // ── Loading / Error / Empty guards ──
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
+        <p className="text-sm text-text-secondary">Đang tải lộ trình ôn tập từ BKT + FSRS...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center">
+        <AlertCircle className="h-10 w-10 text-danger mb-3" />
+        <p className="text-sm font-semibold text-text-primary mb-1">Không tải được lộ trình</p>
+        <p className="text-xs text-text-secondary">{error}</p>
+      </div>
+    );
+  }
+
+  if (!plan || plan.topics.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center">
+        <Sparkles className="h-10 w-10 text-text-secondary/50 mb-3" />
+        <p className="text-sm font-semibold text-text-primary mb-1">Chưa có dữ liệu lộ trình</p>
+        <p className="text-xs text-text-secondary mb-4">
+          Hãy làm bài đánh giá năng lực đầu vào để hệ thống xây dựng lộ trình ôn tập cho bạn.
+        </p>
+        <Button variant="primary" onClick={() => navigate('/quiz')}>
+          Làm bài đánh giá ngay <ArrowRight className="h-4 w-4" />
+        </Button>
+      </div>
+    );
+  }
+
   const completedCount = plan.topics.filter((t) => t.status === 'completed').length;
-  const inProgressCount = plan.topics.filter((t) => t.status === 'in-progress').length;
+  const availableCount = plan.topics.filter((t) => t.status === 'available').length;
   const overallProgress = Math.round(
     plan.topics.reduce((acc, t) => acc + t.progress, 0) / plan.topics.length
   );
 
   return (
     <div className="pb-8">
-      {/* ═══════════════════════════════════════════════════
-          Page Header
-         ═══════════════════════════════════════════════════ */}
+      {/* Page Header */}
       <div className="mb-6">
         <div className="flex flex-wrap items-center gap-3 mb-2">
           <h1 className="text-2xl font-bold tracking-tight text-text-primary">
             Lộ trình Ôn tập Cá nhân hóa
           </h1>
-          {/* AI Generated badge */}
           <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white shadow-sm"
             style={{ background: 'linear-gradient(135deg, #8B5CF6, #6D28D9, #7C3AED)' }}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            AI Generated
+            BKT + FSRS
           </span>
         </div>
         <p className="text-sm text-text-secondary leading-relaxed">
-          Dựa trên kết quả đánh giá ngày {plan.assessmentDate} •{' '}
-          {plan.topicCount} chủ đề • Dự kiến {plan.estimatedTotalDays} ngày
+          {plan.topicCount} chủ đề được xếp ưu tiên theo mức độ thành thạo thực tế của bạn
         </p>
       </div>
 
-      {/* ═══════════════════════════════════════════════════
-          Summary Cards
-         ═══════════════════════════════════════════════════ */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
         <Card padding="sm" hover>
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary/10 text-secondary">
@@ -458,8 +426,8 @@ export default function StudyPlanPage() {
               <RotateCcw className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xl font-bold text-text-primary">{inProgressCount}</p>
-              <p className="text-xs text-text-secondary">Đang học</p>
+              <p className="text-xl font-bold text-text-primary">{availableCount}</p>
+              <p className="text-xs text-text-secondary">Cần ôn</p>
             </div>
           </div>
         </Card>
@@ -470,28 +438,14 @@ export default function StudyPlanPage() {
             </div>
             <div>
               <p className="text-xl font-bold text-text-primary">{completedCount}</p>
-              <p className="text-xs text-text-secondary">Hoàn thành</p>
-            </div>
-          </div>
-        </Card>
-        <Card padding="sm" hover>
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/10 text-warning">
-              <Clock className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xl font-bold text-text-primary">{overallProgress}%</p>
-              <p className="text-xs text-text-secondary">Tổng tiến độ</p>
+              <p className="text-xs text-text-secondary">Đã chắc ({overallProgress}% TB)</p>
             </div>
           </div>
         </Card>
       </div>
 
-      {/* ═══════════════════════════════════════════════════
-          Filter Bar
-         ═══════════════════════════════════════════════════ */}
+      {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        {/* Tabs */}
         <div className="flex items-center gap-1 rounded-lg bg-gray-100 p-1">
           {filterTabs.map((tab) => (
             <button
@@ -508,7 +462,6 @@ export default function StudyPlanPage() {
           ))}
         </div>
 
-        {/* Sort dropdown */}
         <div className="relative" ref={sortDropdownRef}>
           <button
             onClick={() => setShowSortDropdown(!showSortDropdown)}
@@ -523,10 +476,7 @@ export default function StudyPlanPage() {
               {sortOptions.map((option) => (
                 <button
                   key={option.key}
-                  onClick={() => {
-                    setSortBy(option.key);
-                    setShowSortDropdown(false);
-                  }}
+                  onClick={() => { setSortBy(option.key); setShowSortDropdown(false); }}
                   className={`w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                     sortBy === option.key
                       ? 'bg-primary/10 text-primary font-medium'
@@ -541,21 +491,14 @@ export default function StudyPlanPage() {
         </div>
       </div>
 
-      {/* ═══════════════════════════════════════════════════
-          Main Content: Timeline + Sidebar TOC
-         ═══════════════════════════════════════════════════ */}
+      {/* Main Content: Timeline + Sidebar TOC */}
       <div className="flex gap-6">
-        {/* Timeline */}
         <div className="flex-1 min-w-0">
           {processedTopics.length === 0 ? (
             <Card padding="lg" className="text-center">
               <Filter className="h-10 w-10 mx-auto text-text-secondary/50 mb-3" />
-              <p className="text-sm font-semibold text-text-primary mb-1">
-                Không có chủ đề nào
-              </p>
-              <p className="text-xs text-text-secondary">
-                Thử thay đổi bộ lọc để xem các chủ đề khác.
-              </p>
+              <p className="text-sm font-semibold text-text-primary mb-1">Không có chủ đề nào</p>
+              <p className="text-xs text-text-secondary">Thử thay đổi bộ lọc để xem các chủ đề khác.</p>
             </Card>
           ) : (
             <div className="relative">
@@ -566,6 +509,7 @@ export default function StudyPlanPage() {
                     isLast={idx === processedTopics.length - 1}
                     visible={visibleNodes.has(topic.id)}
                     index={idx}
+                    onStart={() => navigate(`/lesson/${topic.id}`)}
                   />
                 </div>
               ))}
@@ -573,12 +517,7 @@ export default function StudyPlanPage() {
           )}
         </div>
 
-        {/* Sticky Sidebar TOC */}
-        <SidebarTOC
-          topics={plan.topics}
-          activeTopicId={activeTopicId}
-          onTopicClick={scrollToTopic}
-        />
+        <SidebarTOC topics={plan.topics} activeTopicId={activeTopicId} onTopicClick={scrollToTopic} />
       </div>
     </div>
   );
