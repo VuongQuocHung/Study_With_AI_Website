@@ -7,6 +7,7 @@ chỉ cần cập nhật JSON thay vì sửa logic Python.
 """
 
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -217,7 +218,12 @@ class StudentTracker:
             self._models[skill_id] = BKTModel(params)
         return self._skills[skill_id]
 
-    def record_response(self, skill_id: str, is_correct: bool) -> SkillState:
+    def record_response(
+        self,
+        skill_id: str,
+        is_correct: bool,
+        review_date: Optional[datetime] = None,
+    ) -> SkillState:
         """Ghi nhận một câu trả lời của sinh viên và cập nhật mức thành thạo.
 
         Đây là phương thức chính mà các phần khác của hệ thống nên gọi sau
@@ -228,13 +234,16 @@ class StudentTracker:
         Tham số:
             skill_id: Kỹ năng hoặc chủ đề mà câu trả lời thuộc về.
             is_correct: `True` nếu câu trả lời đúng, `False` nếu sai.
+            review_date: Thời điểm câu trả lời này xảy ra (ghi vào
+                `last_reviewed_at` của skill). Nếu không truyền vào, dùng
+                thời điểm hiện tại.
 
         Trả về:
             `SkillState` đã được cập nhật sau quan sát này.
         """
         state = self.get_skill(skill_id)
         model = self._models[skill_id]
-        return model.update(state, is_correct)
+        return model.update(state, is_correct, review_date)
 
     def get_all_mastery(self) -> Dict[str, dict]:
         """Tổng hợp mức thành thạo của toàn bộ kỹ năng đang được theo dõi.

@@ -12,6 +12,7 @@ from qdrant_client.models import (
     FieldCondition,
     Filter,
     MatchValue,
+    PayloadSchemaType,
     PointStruct,
     VectorParams,
 )
@@ -25,6 +26,13 @@ logger = get_logger(__name__)
 
 # Batch size khi upsert vào Qdrant (tránh request quá lớn)
 _UPSERT_BATCH_SIZE = 100
+
+# Các payload field dùng để filter (RetrievalPipeline._build_filters()) —
+# Qdrant Cloud yêu cầu phải tạo index trước khi filter trên field đó,
+# nếu không sẽ lỗi 400 "Index required but not found".
+_INDEXED_PAYLOAD_FIELDS: dict[str, PayloadSchemaType] = {
+    "difficulty_level": PayloadSchemaType.KEYWORD,
+}
 
 
 class QdrantDB(AbstractVectorDB):
@@ -57,6 +65,7 @@ class QdrantDB(AbstractVectorDB):
             cls._instance._client = QdrantClient(
                 url=settings.qdrant_url,
                 api_key=settings.qdrant_api_key,
+                timeout=60.0,
             )
             cls._instance._collection_name = settings.qdrant_collection_name
             cls._instance._dimension = settings.embedding_dimension
@@ -76,7 +85,11 @@ class QdrantDB(AbstractVectorDB):
     def _ensure_collection(self) -> None:
         """Kiểm tra và tạo collection nếu chưa tồn tại.
 
-        Collection sử dụng Cosine distance (phù hợp với Gemini embeddings).
+        Collection sử dụng Cosine distance (phù hợp với OpenAI embeddings).
+        Sau đó đảm bảo các payload field cần filter đã có index — Qdrant
+        Cloud không cho filter trên field chưa có index (lỗi 400 "Index
+        required but not found"), nên bước này cần chạy cả khi collection
+        đã tồn tại từ trước (tạo lúc chưa có index).
         """
         collections = self._client.get_collections().collections
         exists = any(c.name == self._collection_name for c in collections)
@@ -95,6 +108,26 @@ class QdrantDB(AbstractVectorDB):
             )
         else:
             logger.debug("Collection already exists | name=%s", self._collection_name)
+
+        self._ensure_payload_indexes()
+
+    def _ensure_payload_indexes(self) -> None:
+        """Tạo payload index cho các field dùng để filter (nếu chưa có).
+
+        Idempotent — gọi lại nhiều lần không gây lỗi, nên có thể chạy mỗi
+        lần khởi tạo QdrantDB mà không cần kiểm tra trước field nào đã
+        có index.
+        """
+        for field_name, field_schema in _INDEXED_PAYLOAD_FIELDS.items():
+            self._client.create_payload_index(
+                collection_name=self._collection_name,
+                field_name=field_name,
+                field_schema=field_schema,
+            )
+            logger.debug(
+                "Payload index ensured | collection=%s | field=%s | schema=%s",
+                self._collection_name, field_name, field_schema,
+            )
 
     def upsert(self, chunks: list[Chunk], embeddings: list[list[float]]) -> None:
         """Chèn hoặc cập nhật chunks và vector tương ứng vào Qdrant.

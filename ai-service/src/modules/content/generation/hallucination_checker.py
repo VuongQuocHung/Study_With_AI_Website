@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from core.logger import get_logger
-from generation.gemini_client import GeminiClient
+from generation.openai_client import OpenAIClient
 from models.schemas import SearchResult
 
 logger = get_logger(__name__)
@@ -64,14 +64,14 @@ def _format_sources(source_chunks: list[SearchResult]) -> str:
 def check_hallucination(answer: str, source_chunks: list[SearchResult]) -> bool:
     """Kiểm tra xem câu trả lời có được hỗ trợ bởi các chunk nguồn không.
 
-    Chiến lược: Yêu cầu Gemini đánh giá: "Dựa chỉ vào các nguồn sau,
+    Chiến lược: Yêu cầu OpenAI đánh giá: "Dựa chỉ vào các nguồn sau,
     câu trả lời này có chính xác không? Trả lời YES hoặc NO."
 
     Đây là kiểm tra nhẹ, không phải fact-verification toàn diện.
     Mục tiêu là lọc bỏ các hallucination rõ ràng mà không thêm nhiều độ trễ.
 
     Args:
-        answer: Câu trả lời được sinh ra bởi Gemini.
+        answer: Câu trả lời được sinh ra bởi OpenAI.
         source_chunks: Các chunk đã dùng làm context khi sinh answer.
 
     Returns:
@@ -90,8 +90,8 @@ def check_hallucination(answer: str, source_chunks: list[SearchResult]) -> bool:
         answer=answer,
     )
 
-    # Gọi Gemini với temperature thấp để response nhất quán
-    client = GeminiClient()
+    # Gọi OpenAI với temperature thấp để response nhất quán
+    client = OpenAIClient()
 
     try:
         verdict = client.generate(prompt, temperature=0.1)
@@ -106,7 +106,7 @@ def check_hallucination(answer: str, source_chunks: list[SearchResult]) -> bool:
     # Parse verdict: tìm YES hoặc NO trong response
     verdict_upper = verdict.strip().upper()
 
-    # Gemini có thể trả về "YES." hoặc "YES\n..." → chỉ lấy từ đầu tiên
+    # OpenAI có thể trả về "YES." hoặc "YES\n..." → chỉ lấy từ đầu tiên
     first_word = verdict_upper.split()[0].rstrip(".,!") if verdict_upper else ""
 
     is_supported = first_word == "YES"

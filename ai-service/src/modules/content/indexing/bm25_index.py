@@ -238,3 +238,8 @@ class BM25Index:
     def size(self) -> int:
         """Số lượng chunk trong index."""
         return len(self._chunks)
+
+    @property
+    def chunks(self) -> list[Chunk]:
+        """Danh sách chunk hiện có trong index (rỗng nếu chưa build/load)."""
+        return list(self._chunks)

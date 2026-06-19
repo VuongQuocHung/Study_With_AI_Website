@@ -13,6 +13,8 @@ Chiến lược chunking:
 Metadata mỗi chunk bao gồm:
     - section_title: tiêu đề heading
     - doc_id: tên file gốc
+    - toàn bộ document.metadata (filename, filepath, file_type, và các field
+      tự thêm như course_folder, source_file khi ingest theo thư mục)
     - subject, topics, difficulty_level, bloom_level, has_code: sinh bởi LLM
 """
 
@@ -161,7 +163,7 @@ class MarkdownSectionChunker:
                             section_title=section_title,
                             parent_id=None,
                             doc_id=doc_id,
-                            metadata={"section_title": section_title},
+                            metadata={**document.metadata, "section_title": section_title},
                         )
                     )
             else:
@@ -172,7 +174,7 @@ class MarkdownSectionChunker:
                         section_title=section_title,
                         parent_id=None,
                         doc_id=doc_id,
-                        metadata={"section_title": section_title},
+                        metadata={**document.metadata, "section_title": section_title},
                     )
                 )
 
@@ -322,7 +324,7 @@ class ParentChildChunker:
                     section_title=section_title,
                     parent_id=None,
                     doc_id=doc_id,
-                    metadata={"section_title": section_title},
+                    metadata={**document.metadata, "section_title": section_title},
                 )
 
                 child_texts = self._child_splitter.split_text(parent_text)
@@ -333,7 +335,7 @@ class ParentChildChunker:
                         section_title=section_title,
                         parent_id=parent_id,
                         doc_id=doc_id,
-                        metadata={"section_title": section_title},
+                        metadata={**document.metadata, "section_title": section_title},
                     )
                     for child_text in child_texts
                 ]

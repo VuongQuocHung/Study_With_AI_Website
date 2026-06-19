@@ -11,7 +11,8 @@ cập nhật theo suy luận Bayes sau mỗi lần trả lời câu hỏi.
 """
 
 from dataclasses import dataclass, field
-from typing import List
+from datetime import datetime
+from typing import List, Optional
 
 
 @dataclass
@@ -55,12 +56,19 @@ class SkillState:
     hiện tại, số lần đã làm, số lần đúng và lịch sử đúng/sai. Trạng thái này
     được cập nhật sau từng quan sát, còn các tham số xác suất cố định hơn
     được đặt trong `BKTParams`.
+
+    `last_reviewed_at` phục vụ riêng cho rule "staleness" ở tầng FSRS bridge:
+    BKT không tự suy giảm P(L) theo thời gian (chỉ đổi khi có quan sát mới),
+    nên một topic "Thành thạo" lâu ngày không động tới vẫn báo P(L) cao như
+    cũ dù người học có thể đã quên. Mốc thời gian này giúp phát hiện trường
+    hợp đó mà không cần thay đổi công thức Bayes của BKT.
     """
     skill_id: str
     p_mastery: float = 0.1   # P(L_t) hiện tại
     attempts: int = 0
     correct: int = 0
     history: List[bool] = field(default_factory=list)
+    last_reviewed_at: Optional[datetime] = None
 
 
 class BKTModel:
@@ -84,7 +92,12 @@ class BKTModel:
     def __init__(self, params: BKTParams | None = None):
         self.params = params or BKTParams()
 
-    def update(self, state: SkillState, is_correct: bool) -> SkillState:
+    def update(
+        self,
+        state: SkillState,
+        is_correct: bool,
+        review_date: Optional[datetime] = None,
+    ) -> SkillState:
         """Cập nhật xác suất thành thạo sau một lần quan sát.
 
         Một quan sát ở đây là kết quả đúng/sai của sinh viên cho một câu hỏi
@@ -97,11 +110,14 @@ class BKTModel:
             state: Trạng thái kỹ năng hiện tại, bao gồm P(L_t), số lượt làm
                 và lịch sử trả lời.
             is_correct: `True` nếu sinh viên trả lời đúng, `False` nếu sai.
+            review_date: Thời điểm quan sát này xảy ra, dùng để cập nhật
+                `last_reviewed_at`. Nếu không truyền vào, dùng thời điểm
+                hiện tại.
 
         Trả về:
             Chính đối tượng `SkillState` đã được cập nhật với P(L_{t+1}),
-            tăng số lượt làm, tăng số câu đúng nếu phù hợp và ghi thêm lịch
-            sử quan sát.
+            tăng số lượt làm, tăng số câu đúng nếu phù hợp, ghi thêm lịch
+            sử quan sát và cập nhật `last_reviewed_at`.
         """
         p_l = state.p_mastery
         p_g = self.params.p_guess
@@ -132,6 +148,7 @@ class BKTModel:
         state.attempts += 1
         state.correct += int(is_correct)
         state.history.append(is_correct)
+        state.last_reviewed_at = review_date or datetime.utcnow()
 
         return state
 

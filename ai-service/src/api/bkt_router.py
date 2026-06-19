@@ -5,18 +5,11 @@ from src.core.schemas import (
     BKTUpdateRequest, BKTUpdateResponse,
     BKTDashboardResponse, SkillMastery,
 )
-from src.modules.bkt.tracker import StudentTracker
+from src.modules.bkt.registry import get_tracker as _get_tracker
+from src.modules.fsrs.bkt_bridge import sync_reviewed_skills
+from src.modules.fsrs.registry import get_cards
 
 router = APIRouter()
-
-# In-memory student trackers (replace with DB in production)
-_trackers: dict[str, StudentTracker] = {}
-
-
-def _get_tracker(student_id: str) -> StudentTracker:
-    if student_id not in _trackers:
-        _trackers[student_id] = StudentTracker(student_id)
-    return _trackers[student_id]
 
 
 @router.post("/update", response_model=BKTUpdateResponse)
@@ -43,6 +36,9 @@ async def update_mastery(request: BKTUpdateRequest):
                 predict_correct=round(model.predict_correct(state), 4),
             )
         )
+
+    # Đồng bộ lịch ôn FSRS cho các skill Yếu/Trung bình vừa có quan sát mới.
+    sync_reviewed_skills(tracker, get_cards(request.student_id), [r.skill_id for r in request.responses])
 
     return BKTUpdateResponse(
         student_id=request.student_id,

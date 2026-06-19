@@ -1,0 +1,4280 @@
+{
+  "_doc": "Ngan hang cau hoi danh gia nang luc (assessment) — dung de BKT khoi tao/cap nhat muc thanh thao theo topic.",
+  "subjects": {
+    "ctdl_gt": {
+      "name": "Cấu trúc dữ liệu và Giải thuật",
+      "questions": [
+        {
+          "id": "ctdl_gt_001",
+          "topics": [
+            "array_1d"
+          ],
+          "question": "Truy cập phần tử tại chỉ số i của mảng (array) có độ phức tạp thời gian là gì?",
+          "options": {
+            "A": "O(1)",
+            "B": "O(n)",
+            "C": "O(log n)",
+            "D": "O(n^2)"
+          },
+          "correct_answer": "A",
+          "difficulty": "easy",
+          "explanation": "Mảng lưu trữ liên tục trong bộ nhớ nên có thể tính địa chỉ phần tử trực tiếp từ chỉ số, truy cập O(1).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_002",
+          "topics": [
+            "array_1d"
+          ],
+          "question": "Khi chèn một phần tử vào đầu mảng có n phần tử, độ phức tạp thời gian (trường hợp xấu nhất) là gì?",
+          "options": {
+            "A": "O(1)",
+            "B": "O(log n)",
+            "C": "O(n)",
+            "D": "O(n log n)"
+          },
+          "correct_answer": "C",
+          "difficulty": "easy",
+          "explanation": "Phải dịch toàn bộ n phần tử hiện có sang phải một vị trí để tạo chỗ trống, nên tốn O(n).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_003",
+          "topics": [
+            "array_1d"
+          ],
+          "question": "Nhược điểm chính của mảng tĩnh (static array) so với danh sách liên kết là gì?",
+          "options": {
+            "A": "Truy cập phần tử chậm hơn",
+            "B": "Kích thước cố định, khó thay đổi linh hoạt",
+            "C": "Không thể lưu số nguyên",
+            "D": "Không hỗ trợ vòng lặp"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "Mảng tĩnh phải khai báo kích thước trước, việc mở rộng/co lại tốn chi phí cấp phát lại và sao chép.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_004",
+          "topics": [
+            "linked_list"
+          ],
+          "question": "Trong danh sách liên kết đơn (singly linked list), để truy cập phần tử cuối cùng cần độ phức tạp gì (không có con trỏ tail)?",
+          "options": {
+            "A": "O(1)",
+            "B": "O(log n)",
+            "C": "O(n)",
+            "D": "O(n^2)"
+          },
+          "correct_answer": "C",
+          "difficulty": "medium",
+          "explanation": "Phải duyệt từ head đi qua từng node cho đến khi gặp node cuối, mất O(n).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_005",
+          "topics": [
+            "linked_list"
+          ],
+          "question": "Chèn một node mới vào đầu danh sách liên kết đơn (đã có con trỏ head) có độ phức tạp gì?",
+          "options": {
+            "A": "O(1)",
+            "B": "O(n)",
+            "C": "O(log n)",
+            "D": "O(n log n)"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Chỉ cần tạo node mới, gán next của nó là head cũ, rồi cập nhật head — không cần duyệt danh sách.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_006",
+          "topics": [
+            "linked_list"
+          ],
+          "question": "Ưu điểm của danh sách liên kết đôi (doubly linked list) so với danh sách liên kết đơn là gì?",
+          "options": {
+            "A": "Tốn ít bộ nhớ hơn",
+            "B": "Cho phép duyệt theo cả hai chiều (tới và lùi)",
+            "C": "Truy cập ngẫu nhiên O(1)",
+            "D": "Không cần con trỏ head"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Mỗi node có thêm con trỏ prev trỏ về node trước, nên có thể duyệt ngược, đổi lại tốn thêm bộ nhớ cho con trỏ này.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_007",
+          "topics": [
+            "stack"
+          ],
+          "question": "Stack (ngăn xếp) hoạt động theo nguyên lý nào?",
+          "options": {
+            "A": "FIFO - vào trước ra trước",
+            "B": "LIFO - vào sau ra trước",
+            "C": "Ngẫu nhiên",
+            "D": "Theo độ ưu tiên"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "Stack chỉ cho thêm/xóa ở một đầu (top), nên phần tử vào sau cùng sẽ ra trước (Last In First Out).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_008",
+          "topics": [
+            "stack"
+          ],
+          "question": "Độ phức tạp của phép push và pop trên stack (cài bằng mảng hoặc linked list) là gì?",
+          "options": {
+            "A": "O(1)",
+            "B": "O(n)",
+            "C": "O(log n)",
+            "D": "O(n^2)"
+          },
+          "correct_answer": "A",
+          "difficulty": "easy",
+          "explanation": "Push/pop chỉ tác động ở đỉnh stack (top), không cần dịch chuyển phần tử khác.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_009",
+          "topics": [
+            "stack"
+          ],
+          "question": "Ứng dụng nào sau đây thường dùng stack?",
+          "options": {
+            "A": "Kiểm tra dấu ngoặc cân bằng trong biểu thức",
+            "B": "Lập lịch CPU Round Robin",
+            "C": "Tìm đường đi ngắn nhất",
+            "D": "Sắp xếp dữ liệu theo thứ tự ưu tiên"
+          },
+          "correct_answer": "A",
+          "difficulty": "easy",
+          "explanation": "Kiểm tra ngoặc cân bằng và quản lý lời gọi hàm (call stack) là ứng dụng kinh điển của stack.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_010",
+          "topics": [
+            "queue"
+          ],
+          "question": "Queue (hàng đợi) hoạt động theo nguyên lý nào?",
+          "options": {
+            "A": "LIFO - vào sau ra trước",
+            "B": "FIFO - vào trước ra trước",
+            "C": "Ngẫu nhiên",
+            "D": "Theo độ sâu"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "Queue thêm phần tử ở cuối (rear) và lấy ra ở đầu (front), nên phần tử vào trước sẽ ra trước.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_011",
+          "topics": [
+            "queue"
+          ],
+          "question": "Với cài đặt phù hợp (ví dụ circular queue hoặc linked list có con trỏ head/tail), enqueue và dequeue có độ phức tạp gì?",
+          "options": {
+            "A": "O(1)",
+            "B": "O(n)",
+            "C": "O(log n)",
+            "D": "O(n^2)"
+          },
+          "correct_answer": "A",
+          "difficulty": "easy",
+          "explanation": "Chỉ cần thêm/xóa tại hai đầu front và rear mà không cần dịch chuyển các phần tử còn lại.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_012",
+          "topics": [
+            "queue"
+          ],
+          "question": "Queue thường được dùng trong thuật toán nào dưới đây?",
+          "options": {
+            "A": "DFS (Depth-First Search)",
+            "B": "BFS (Breadth-First Search)",
+            "C": "QuickSort",
+            "D": "Binary Search"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "BFS duyệt theo từng lớp (level), dùng queue để giữ đúng thứ tự khám phá các đỉnh theo FIFO.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_013",
+          "topics": [
+            "binary_tree"
+          ],
+          "question": "Một cây nhị phân có chiều cao h, số node tối đa ở mức (level) h là bao nhiêu?",
+          "options": {
+            "A": "h",
+            "B": "2h",
+            "C": "2^h",
+            "D": "h^2"
+          },
+          "correct_answer": "C",
+          "difficulty": "hard",
+          "explanation": "Mỗi node ở một mức có tối đa 2 con, nên số node tối đa ở mức h (đánh số từ gốc là 0) là 2^h.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_014",
+          "topics": [
+            "binary_tree"
+          ],
+          "question": "Duyệt cây nhị phân theo thứ tự gốc - trái - phải được gọi là gì?",
+          "options": {
+            "A": "Inorder",
+            "B": "Preorder",
+            "C": "Postorder",
+            "D": "Level-order"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Preorder (tiền tố) thăm gốc trước, rồi đệ quy sang cây con trái, sau đó cây con phải.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_015",
+          "topics": [
+            "binary_tree"
+          ],
+          "question": "Một cây nhị phân cân bằng (balanced) với n node có chiều cao xấp xỉ bao nhiêu?",
+          "options": {
+            "A": "O(n)",
+            "B": "O(log n)",
+            "C": "O(n log n)",
+            "D": "O(n^2)"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Cây cân bằng giữ chiều cao tỉ lệ logarit với số node, giúp các phép toán như tìm kiếm đạt O(log n).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_016",
+          "topics": [
+            "bst"
+          ],
+          "question": "Trong cây nhị phân tìm kiếm (BST), điều kiện nào sau đây luôn đúng tại mỗi node?",
+          "options": {
+            "A": "Con trái > node > con phải",
+            "B": "Con trái < node < con phải",
+            "C": "Con trái = con phải",
+            "D": "Không có điều kiện thứ tự"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Tính chất BST: mọi giá trị trong cây con trái nhỏ hơn node, mọi giá trị trong cây con phải lớn hơn node.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_017",
+          "topics": [
+            "bst"
+          ],
+          "question": "Độ phức tạp tìm kiếm trong BST ở trường hợp xấu nhất (cây bị suy biến thành danh sách) là gì?",
+          "options": {
+            "A": "O(log n)",
+            "B": "O(1)",
+            "C": "O(n)",
+            "D": "O(n log n)"
+          },
+          "correct_answer": "C",
+          "difficulty": "hard",
+          "explanation": "Nếu BST mất cân bằng (ví dụ chỉ có nhánh phải), nó suy biến thành danh sách liên kết, tìm kiếm tốn O(n).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_018",
+          "topics": [
+            "bst"
+          ],
+          "question": "Duyệt Inorder trên một BST cho ra kết quả gì?",
+          "options": {
+            "A": "Danh sách ngẫu nhiên",
+            "B": "Danh sách đã sắp xếp tăng dần",
+            "C": "Danh sách đã sắp xếp giảm dần",
+            "D": "Chỉ các node lá"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Do tính chất trái < gốc < phải, duyệt inorder (trái-gốc-phải) luôn trả về dãy giá trị tăng dần.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_019",
+          "topics": [
+            "avl_tree"
+          ],
+          "question": "Trong cây AVL, hệ số cân bằng (balance factor) của mỗi node phải nằm trong khoảng nào?",
+          "options": {
+            "A": "[-1, 1]",
+            "B": "[-2, 2]",
+            "C": "[0, 1]",
+            "D": "Không giới hạn"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "AVL yêu cầu chênh lệch chiều cao giữa cây con trái và phải của mỗi node không vượt quá 1, tức balance factor thuộc [-1, 1].",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_020",
+          "topics": [
+            "avl_tree"
+          ],
+          "question": "Khi nào cây AVL cần thực hiện phép xoay (rotation)?",
+          "options": {
+            "A": "Khi cây rỗng",
+            "B": "Sau mỗi lần tìm kiếm",
+            "C": "Khi balance factor của một node vượt ra ngoài [-1, 1] sau insert/delete",
+            "D": "Khi số node là số chẵn"
+          },
+          "correct_answer": "C",
+          "difficulty": "hard",
+          "explanation": "Rotation được dùng để khôi phục tính cân bằng ngay khi một node có balance factor vượt ngưỡng cho phép.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_021",
+          "topics": [
+            "avl_tree"
+          ],
+          "question": "Nhờ luôn giữ cân bằng, cây AVL với n node đảm bảo chiều cao ở mức nào?",
+          "options": {
+            "A": "O(n)",
+            "B": "O(log n)",
+            "C": "O(n^2)",
+            "D": "O(sqrt(n))"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Cơ chế tự cân bằng của AVL đảm bảo chiều cao luôn là O(log n), giúp các phép toán tìm kiếm/chèn/xóa đều O(log n).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_022",
+          "topics": [
+            "heap"
+          ],
+          "question": "Trong một min-heap, phần tử tại gốc (root) luôn là gì?",
+          "options": {
+            "A": "Phần tử lớn nhất",
+            "B": "Phần tử nhỏ nhất",
+            "C": "Phần tử ở giữa",
+            "D": "Phần tử được thêm cuối cùng"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Tính chất min-heap: giá trị tại mỗi node luôn nhỏ hơn hoặc bằng giá trị các node con, nên gốc là phần tử nhỏ nhất.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_023",
+          "topics": [
+            "heap"
+          ],
+          "question": "Heap thường được cài đặt dựa trên cấu trúc dữ liệu nào để tối ưu bộ nhớ?",
+          "options": {
+            "A": "Mảng (array), biểu diễn cây nhị phân đầy đủ",
+            "B": "Danh sách liên kết đôi",
+            "C": "Hash table",
+            "D": "Ma trận kề"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Vì heap là cây nhị phân hoàn chỉnh (complete binary tree), có thể lưu gọn bằng mảng và tính chỉ số con/cha bằng công thức.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_024",
+          "topics": [
+            "heap"
+          ],
+          "question": "Độ phức tạp của phép extract-min (lấy và xóa phần tử nhỏ nhất) trên min-heap là gì?",
+          "options": {
+            "A": "O(1)",
+            "B": "O(log n)",
+            "C": "O(n)",
+            "D": "O(n log n)"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Sau khi lấy gốc, cần đưa phần tử cuối lên gốc rồi 'sift-down' để khôi phục tính chất heap, tốn O(log n).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_025",
+          "topics": [
+            "hash_table"
+          ],
+          "question": "Trong điều kiện lý tưởng (ít va chạm), độ phức tạp trung bình của phép tìm kiếm trên hash table là gì?",
+          "options": {
+            "A": "O(1)",
+            "B": "O(n)",
+            "C": "O(log n)",
+            "D": "O(n^2)"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Hàm băm tốt phân bố đều các khóa, nên hầu hết các bucket chỉ chứa rất ít phần tử, tra cứu gần như O(1).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_026",
+          "topics": [
+            "hash_table"
+          ],
+          "question": "Phương pháp nào sau đây dùng để xử lý va chạm (collision) trong hash table?",
+          "options": {
+            "A": "Chỉ tăng kích thước mảng",
+            "B": "Chaining (danh sách liên kết tại mỗi bucket) hoặc open addressing",
+            "C": "Sắp xếp lại toàn bộ bảng",
+            "D": "Xóa phần tử trùng khóa băm"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Hai kỹ thuật phổ biến: chaining (mỗi bucket là một danh sách) và open addressing (tìm slot trống khác theo quy tắc).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_027",
+          "topics": [
+            "hash_table"
+          ],
+          "question": "Độ phức tạp tìm kiếm trên hash table ở trường hợp xấu nhất (rất nhiều va chạm) là gì?",
+          "options": {
+            "A": "O(1)",
+            "B": "O(log n)",
+            "C": "O(n)",
+            "D": "O(1) luôn luôn"
+          },
+          "correct_answer": "C",
+          "difficulty": "medium",
+          "explanation": "Nếu hàm băm kém, nhiều khóa rơi vào cùng bucket, biến bucket đó thành danh sách dài, tìm kiếm có thể tốn O(n).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_028",
+          "topics": [
+            "graph"
+          ],
+          "question": "Biểu diễn đồ thị bằng ma trận kề (adjacency matrix) với V đỉnh tốn bao nhiêu không gian lưu trữ?",
+          "options": {
+            "A": "O(V)",
+            "B": "O(V + E)",
+            "C": "O(V^2)",
+            "D": "O(E)"
+          },
+          "correct_answer": "C",
+          "difficulty": "very_hard",
+          "explanation": "Ma trận kề là ma trận V x V, nên luôn tốn O(V^2) không gian dù đồ thị có ít cạnh hay không.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_029",
+          "topics": [
+            "graph"
+          ],
+          "question": "Biểu diễn đồ thị bằng danh sách kề (adjacency list) với V đỉnh, E cạnh tốn bao nhiêu không gian?",
+          "options": {
+            "A": "O(V^2)",
+            "B": "O(V + E)",
+            "C": "O(E^2)",
+            "D": "O(V * E)"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Danh sách kề chỉ lưu các cạnh thực sự tồn tại, tổng không gian là O(V + E), hiệu quả hơn ma trận kề với đồ thị thưa.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_030",
+          "topics": [
+            "graph"
+          ],
+          "question": "Thuật toán BFS trên đồ thị không có trọng số (unweighted) dùng để làm gì hiệu quả nhất?",
+          "options": {
+            "A": "Tìm đường đi ngắn nhất theo số cạnh",
+            "B": "Tìm cây khung nhỏ nhất",
+            "C": "Sắp xếp topo",
+            "D": "Tính bậc của đỉnh"
+          },
+          "correct_answer": "A",
+          "difficulty": "very_hard",
+          "explanation": "BFS duyệt theo từng lớp khoảng cách, nên đỉnh được thăm đầu tiên chính là đỉnh có đường đi ngắn nhất (theo số cạnh) từ nguồn.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_031",
+          "topics": [
+            "graph"
+          ],
+          "question": "DFS (Depth-First Search) thường được dùng để làm gì?",
+          "options": {
+            "A": "Tìm đường đi ngắn nhất trong đồ thị có trọng số",
+            "B": "Phát hiện chu trình và sắp xếp topo (trên DAG)",
+            "C": "Cân bằng cây AVL",
+            "D": "Băm dữ liệu"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "DFS dùng ngăn xếp (đệ quy hoặc stack tường minh) rất phù hợp để phát hiện chu trình và tạo thứ tự topo trên đồ thị có hướng không chu trình.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_032",
+          "topics": [
+            "sorting"
+          ],
+          "question": "Quicksort có độ phức tạp trung bình và trường hợp xấu nhất lần lượt là gì?",
+          "options": {
+            "A": "O(n log n) và O(n log n)",
+            "B": "O(n log n) và O(n^2)",
+            "C": "O(n^2) và O(n log n)",
+            "D": "O(n) và O(n^2)"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Trung bình quicksort đạt O(n log n) nhờ chia đôi ngẫu nhiên, nhưng nếu chọn pivot tệ liên tục (ví dụ luôn nhỏ/lớn nhất) sẽ suy biến thành O(n^2).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_033",
+          "topics": [
+            "sorting"
+          ],
+          "question": "Thuật toán sắp xếp nào dưới đây có tính ổn định (stable) và độ phức tạp O(n log n) trong mọi trường hợp?",
+          "options": {
+            "A": "Quicksort",
+            "B": "Selection sort",
+            "C": "Merge sort",
+            "D": "Bubble sort"
+          },
+          "correct_answer": "C",
+          "difficulty": "medium",
+          "explanation": "Merge sort luôn chia đôi đều mảng nên đạt O(n log n) ở mọi trường hợp, và giữ thứ tự tương đối của các phần tử bằng nhau (ổn định).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_034",
+          "topics": [
+            "sorting"
+          ],
+          "question": "Bubble sort có độ phức tạp thời gian trường hợp xấu nhất là gì?",
+          "options": {
+            "A": "O(n)",
+            "B": "O(n log n)",
+            "C": "O(n^2)",
+            "D": "O(log n)"
+          },
+          "correct_answer": "C",
+          "difficulty": "medium",
+          "explanation": "Bubble sort so sánh và đổi chỗ từng cặp liền kề lặp lại nhiều vòng, dẫn đến O(n^2) phép so sánh ở trường hợp xấu nhất.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_035",
+          "topics": [
+            "searching"
+          ],
+          "question": "Binary search yêu cầu điều kiện gì để áp dụng được?",
+          "options": {
+            "A": "Dữ liệu phải là số nguyên",
+            "B": "Dãy dữ liệu phải đã được sắp xếp",
+            "C": "Dữ liệu phải lưu trong linked list",
+            "D": "Không có điều kiện nào"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "Binary search liên tục thu hẹp khoảng tìm kiếm dựa vào so sánh với phần tử giữa, chỉ đúng khi dãy đã sắp xếp.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_036",
+          "topics": [
+            "searching"
+          ],
+          "question": "Độ phức tạp của binary search trên mảng đã sắp xếp có n phần tử là gì?",
+          "options": {
+            "A": "O(n)",
+            "B": "O(log n)",
+            "C": "O(n log n)",
+            "D": "O(1)"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "Mỗi bước so sánh loại bỏ một nửa không gian tìm kiếm còn lại, nên cần khoảng log2(n) bước.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_037",
+          "topics": [
+            "searching"
+          ],
+          "question": "Linear search (tìm kiếm tuần tự) có độ phức tạp thời gian trường hợp xấu nhất là gì?",
+          "options": {
+            "A": "O(1)",
+            "B": "O(log n)",
+            "C": "O(n)",
+            "D": "O(n^2)"
+          },
+          "correct_answer": "C",
+          "difficulty": "easy",
+          "explanation": "Phải duyệt qua từng phần tử cho đến khi tìm thấy hoặc hết mảng, trường hợp xấu nhất là duyệt hết n phần tử.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_038",
+          "topics": [
+            "recursion"
+          ],
+          "question": "Thành phần nào sau đây là bắt buộc trong một hàm đệ quy để tránh chạy vô hạn?",
+          "options": {
+            "A": "Vòng lặp for",
+            "B": "Điều kiện dừng (base case)",
+            "C": "Biến toàn cục",
+            "D": "Mảng phụ trợ"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Nếu không có base case, hàm đệ quy sẽ tiếp tục gọi chính nó mãi, dẫn đến tràn ngăn xếp (stack overflow).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_039",
+          "topics": [
+            "recursion"
+          ],
+          "question": "So với cách lặp (iteration) tương đương, đệ quy thường có nhược điểm gì?",
+          "options": {
+            "A": "Luôn nhanh hơn",
+            "B": "Tốn thêm bộ nhớ ngăn xếp cho các lệnh gọi hàm",
+            "C": "Không thể giải quyết bài toán chia để trị",
+            "D": "Không thể dùng trong ngôn ngữ lập trình hiện đại"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Mỗi lệnh gọi đệ quy tạo thêm một stack frame, nên đệ quy sâu tốn nhiều bộ nhớ hơn vòng lặp tương đương.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_040",
+          "topics": [
+            "recursion"
+          ],
+          "question": "Tính fibonacci(n) bằng đệ quy thuần (không nhớ kết quả trung gian) có độ phức tạp thời gian là gì?",
+          "options": {
+            "A": "O(n)",
+            "B": "O(log n)",
+            "C": "O(2^n)",
+            "D": "O(n^2)"
+          },
+          "correct_answer": "C",
+          "difficulty": "very_hard",
+          "explanation": "Đệ quy thuần tính lại nhiều lần các giá trị con đã tính trước đó (overlapping subproblems), dẫn đến độ phức tạp hàm mũ O(2^n).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_041",
+          "topics": [
+            "dynamic_programming"
+          ],
+          "question": "Quy hoạch động (Dynamic Programming) áp dụng hiệu quả khi bài toán có đặc điểm gì?",
+          "options": {
+            "A": "Không có cấu trúc rõ ràng",
+            "B": "Bài toán con chồng lặp và cấu trúc con tối ưu (overlapping subproblems, optimal substructure)",
+            "C": "Chỉ giải được bằng đệ quy đuôi",
+            "D": "Luôn cần sắp xếp dữ liệu trước"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Hai đặc điểm then chốt để DP hiệu quả: các bài toán con lặp lại nhiều lần, và lời giải tối ưu của bài toán lớn xây từ lời giải tối ưu của bài toán con.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_042",
+          "topics": [
+            "dynamic_programming"
+          ],
+          "question": "Memoization trong DP nghĩa là gì?",
+          "options": {
+            "A": "Lưu lại kết quả đã tính của bài toán con để tránh tính lại",
+            "B": "Luôn tính từ dưới lên không lưu trữ",
+            "C": "Xóa dữ liệu sau khi dùng",
+            "D": "Sắp xếp dữ liệu trước khi đệ quy"
+          },
+          "correct_answer": "A",
+          "difficulty": "very_hard",
+          "explanation": "Memoization (top-down DP) lưu kết quả các bài toán con vào bảng/cache, khi gặp lại thì tra cứu thay vì tính lại.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_043",
+          "topics": [
+            "dynamic_programming"
+          ],
+          "question": "Bài toán Longest Common Subsequence (LCS) giữa hai chuỗi độ dài m và n thường giải bằng DP với độ phức tạp gì?",
+          "options": {
+            "A": "O(m + n)",
+            "B": "O(m * n)",
+            "C": "O(2^(m+n))",
+            "D": "O(log(m*n))"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "DP cho LCS dùng bảng 2 chiều kích thước (m+1) x (n+1), mỗi ô tính O(1), nên tổng độ phức tạp là O(m*n).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_044",
+          "topics": [
+            "dynamic_programming"
+          ],
+          "question": "Bài toán 0/1 Knapsack với n vật phẩm và sức chứa W giải bằng DP có độ phức tạp thời gian là gì?",
+          "options": {
+            "A": "O(n)",
+            "B": "O(n + W)",
+            "C": "O(n * W)",
+            "D": "O(2^n)"
+          },
+          "correct_answer": "C",
+          "difficulty": "very_hard",
+          "explanation": "DP knapsack dùng bảng kích thước n x W, mỗi ô tính trong O(1), nên tổng độ phức tạp là O(n * W) (pseudo-polynomial).",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_045",
+          "topics": [
+            "greedy"
+          ],
+          "question": "Đặc điểm chính của thuật toán tham lam (greedy) là gì?",
+          "options": {
+            "A": "Luôn chọn lựa chọn tốt nhất tại mỗi bước, không xét lại quyết định trước",
+            "B": "Luôn thử tất cả các phương án có thể",
+            "C": "Luôn cho ra kết quả tối ưu toàn cục với mọi bài toán",
+            "D": "Chỉ áp dụng được cho đồ thị"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Greedy đưa ra quyết định tối ưu cục bộ (locally optimal) ở mỗi bước và không quay lại sửa, hy vọng dẫn đến tối ưu toàn cục.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_046",
+          "topics": [
+            "greedy"
+          ],
+          "question": "Vì sao thuật toán tham lam không phải lúc nào cũng cho kết quả tối ưu toàn cục?",
+          "options": {
+            "A": "Vì nó luôn chạy chậm hơn quy hoạch động",
+            "B": "Vì lựa chọn tối ưu cục bộ tại mỗi bước không đảm bảo dẫn đến tối ưu toàn cục cho mọi bài toán",
+            "C": "Vì nó không thể cài đặt bằng vòng lặp",
+            "D": "Vì nó chỉ hoạt động trên số nguyên"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Ví dụ kinh điển: bài toán đổi tiền với một số hệ mệnh giá, chọn tham lam mệnh giá lớn nhất trước có thể không cho ra số lượng tờ tiền ít nhất.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_047",
+          "topics": [
+            "divide_and_conquer"
+          ],
+          "question": "Thuật toán nào sau đây áp dụng chiến lược chia để trị (divide and conquer)?",
+          "options": {
+            "A": "Bubble sort",
+            "B": "Merge sort",
+            "C": "Linear search",
+            "D": "Selection sort"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Merge sort chia mảng thành hai nửa, sắp xếp đệ quy từng nửa (divide), rồi trộn lại (combine) — đúng mô hình chia để trị.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_048",
+          "topics": [
+            "divide_and_conquer"
+          ],
+          "question": "Mô hình chia để trị (divide and conquer) gồm các bước chính nào?",
+          "options": {
+            "A": "Chia (divide), giải bài toán con (conquer), kết hợp kết quả (combine)",
+            "B": "Chỉ chia nhỏ rồi dừng",
+            "C": "Sắp xếp rồi tìm kiếm tuyến tính",
+            "D": "Lặp vô hạn cho đến khi hết bộ nhớ"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Ba bước cốt lõi: chia bài toán lớn thành các bài toán con nhỏ hơn, giải từng bài toán con (thường bằng đệ quy), rồi kết hợp lời giải con thành lời giải tổng.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_049",
+          "topics": [
+            "complexity_analysis"
+          ],
+          "question": "Ký hiệu Big-O, O(f(n)), dùng để biểu diễn điều gì của một thuật toán?",
+          "options": {
+            "A": "Chặn trên (upper bound) của tốc độ tăng trưởng thời gian/không gian chạy trong trường hợp xấu nhất",
+            "B": "Thời gian chạy chính xác theo giây",
+            "C": "Số dòng code của thuật toán",
+            "D": "Chặn dưới tuyệt đối của thuật toán"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Big-O mô tả chặn trên của tốc độ tăng trưởng khi kích thước đầu vào n tiến tới vô hạn, thường dùng cho trường hợp xấu nhất.",
+          "subject": "ctdl_gt"
+        },
+        {
+          "id": "ctdl_gt_050",
+          "topics": [
+            "complexity_analysis"
+          ],
+          "question": "Sắp xếp các độ phức tạp sau theo thứ tự tăng dần (n lớn): O(log n), O(n), O(n^2), O(1).",
+          "options": {
+            "A": "O(1) < O(log n) < O(n) < O(n^2)",
+            "B": "O(n^2) < O(n) < O(log n) < O(1)",
+            "C": "O(log n) < O(1) < O(n) < O(n^2)",
+            "D": "O(1) < O(n) < O(log n) < O(n^2)"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Với n đủ lớn, hằng số luôn nhỏ nhất, sau đó logarit, tuyến tính, rồi bậc hai tăng nhanh nhất trong các lựa chọn này.",
+          "subject": "ctdl_gt"
+        }
+      ]
+    },
+    "csdl": {
+      "name": "Cơ sở dữ liệu",
+      "questions": [
+        {
+          "id": "csdl_001",
+          "topics": [
+            "sql_basic"
+          ],
+          "question": "Câu lệnh SQL nào dùng để truy xuất dữ liệu từ một bảng?",
+          "options": {
+            "A": "SELECT",
+            "B": "UPDATE",
+            "C": "INSERT",
+            "D": "DELETE"
+          },
+          "correct_answer": "A",
+          "difficulty": "easy",
+          "explanation": "SELECT là lệnh DML dùng để truy vấn và lấy dữ liệu từ một hoặc nhiều bảng.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_002",
+          "topics": [
+            "sql_basic"
+          ],
+          "question": "Mệnh đề WHERE và HAVING khác nhau chủ yếu ở điểm nào?",
+          "options": {
+            "A": "WHERE lọc dòng trước khi nhóm, HAVING lọc nhóm sau khi GROUP BY",
+            "B": "WHERE và HAVING hoàn toàn giống nhau",
+            "C": "HAVING chỉ dùng với INSERT",
+            "D": "WHERE chỉ dùng được với số nguyên"
+          },
+          "correct_answer": "A",
+          "difficulty": "easy",
+          "explanation": "WHERE áp dụng lọc trên từng dòng dữ liệu gốc trước khi gom nhóm, còn HAVING lọc trên kết quả đã được GROUP BY/tính toán.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_003",
+          "topics": [
+            "sql_basic"
+          ],
+          "question": "CREATE TABLE thuộc nhóm lệnh SQL nào?",
+          "options": {
+            "A": "DML (Data Manipulation Language)",
+            "B": "DDL (Data Definition Language)",
+            "C": "DCL (Data Control Language)",
+            "D": "TCL (Transaction Control Language)"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "DDL gồm các lệnh định nghĩa cấu trúc dữ liệu như CREATE, ALTER, DROP; còn DML (SELECT, INSERT, UPDATE, DELETE) thao tác trên dữ liệu.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_004",
+          "topics": [
+            "sql_basic"
+          ],
+          "question": "Ràng buộc PRIMARY KEY có ý nghĩa gì?",
+          "options": {
+            "A": "Cho phép giá trị trùng lặp",
+            "B": "Định danh duy nhất mỗi dòng trong bảng, không cho phép NULL",
+            "C": "Chỉ áp dụng cho cột kiểu chuỗi",
+            "D": "Tự động mã hóa dữ liệu"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "PRIMARY KEY đảm bảo mỗi giá trị là duy nhất và không được NULL, dùng để định danh duy nhất từng dòng.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_005",
+          "topics": [
+            "sql_basic"
+          ],
+          "question": "Ràng buộc FOREIGN KEY dùng để làm gì?",
+          "options": {
+            "A": "Tăng tốc truy vấn",
+            "B": "Thiết lập liên kết tham chiếu và đảm bảo tính toàn vẹn tham chiếu giữa hai bảng",
+            "C": "Mã hóa dữ liệu nhạy cảm",
+            "D": "Xóa dữ liệu trùng"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "FOREIGN KEY tham chiếu đến PRIMARY KEY của bảng khác, đảm bảo giá trị tồn tại hợp lệ ở bảng được tham chiếu (tính toàn vẹn tham chiếu).",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_006",
+          "topics": [
+            "sql_basic"
+          ],
+          "question": "Từ khóa DISTINCT trong SELECT có tác dụng gì?",
+          "options": {
+            "A": "Sắp xếp kết quả",
+            "B": "Loại bỏ các dòng trùng lặp trong kết quả trả về",
+            "C": "Giới hạn số dòng trả về",
+            "D": "Gộp nhiều bảng"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "DISTINCT loại bỏ các dòng kết quả giống hoàn toàn nhau, chỉ giữ lại giá trị duy nhất.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_007",
+          "topics": [
+            "sql_basic"
+          ],
+          "question": "Theo mặc định, ORDER BY sắp xếp kết quả theo thứ tự nào nếu không chỉ định ASC/DESC?",
+          "options": {
+            "A": "Giảm dần (DESC)",
+            "B": "Ngẫu nhiên",
+            "C": "Tăng dần (ASC)",
+            "D": "Theo thứ tự chèn vào bảng"
+          },
+          "correct_answer": "C",
+          "difficulty": "easy",
+          "explanation": "ASC (tăng dần) là thứ tự mặc định của ORDER BY khi không khai báo rõ DESC.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_008",
+          "topics": [
+            "sql_join"
+          ],
+          "question": "INNER JOIN trả về kết quả nào?",
+          "options": {
+            "A": "Tất cả dòng của cả hai bảng",
+            "B": "Chỉ các dòng có giá trị khớp ở cả hai bảng theo điều kiện join",
+            "C": "Chỉ dòng của bảng trái",
+            "D": "Tích Descartes của hai bảng"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "INNER JOIN chỉ giữ lại các dòng mà điều kiện join thỏa mãn ở cả hai bảng tham gia.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_009",
+          "topics": [
+            "sql_join"
+          ],
+          "question": "LEFT JOIN (LEFT OUTER JOIN) trả về kết quả nào?",
+          "options": {
+            "A": "Chỉ dòng khớp ở cả hai bảng",
+            "B": "Tất cả dòng của bảng trái, kèm dữ liệu khớp từ bảng phải (NULL nếu không khớp)",
+            "C": "Chỉ dòng của bảng phải",
+            "D": "Loại bỏ toàn bộ dòng không khớp ở bảng trái"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "LEFT JOIN giữ toàn bộ dòng của bảng trái; với dòng không có giá trị khớp ở bảng phải, các cột bảng phải sẽ là NULL.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_010",
+          "topics": [
+            "sql_join"
+          ],
+          "question": "RIGHT JOIN khác LEFT JOIN ở điểm nào?",
+          "options": {
+            "A": "RIGHT JOIN giữ toàn bộ dòng bảng phải, LEFT JOIN giữ toàn bộ dòng bảng trái",
+            "B": "Không có khác biệt",
+            "C": "RIGHT JOIN không cho phép điều kiện ON",
+            "D": "RIGHT JOIN chỉ dùng được với 1 bảng"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "RIGHT JOIN đối xứng với LEFT JOIN: giữ toàn bộ dòng của bảng bên phải, điền NULL cho cột bảng trái khi không khớp.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_011",
+          "topics": [
+            "sql_join"
+          ],
+          "question": "FULL OUTER JOIN trả về kết quả nào?",
+          "options": {
+            "A": "Chỉ dòng khớp ở cả hai bảng",
+            "B": "Hợp của LEFT JOIN và RIGHT JOIN — toàn bộ dòng của cả hai bảng, NULL ở phần không khớp",
+            "C": "Không trả về dòng nào",
+            "D": "Chỉ dòng không khớp"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "FULL OUTER JOIN giữ toàn bộ dòng từ cả hai bảng, kể cả những dòng không có giá trị khớp ở bảng đối diện (điền NULL).",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_012",
+          "topics": [
+            "sql_join"
+          ],
+          "question": "CROSS JOIN giữa bảng A (m dòng) và bảng B (n dòng) cho ra bao nhiêu dòng kết quả?",
+          "options": {
+            "A": "m + n",
+            "B": "max(m, n)",
+            "C": "m * n (tích Descartes)",
+            "D": "min(m, n)"
+          },
+          "correct_answer": "C",
+          "difficulty": "hard",
+          "explanation": "CROSS JOIN ghép mọi dòng của A với mọi dòng của B, tạo ra tích Descartes có m*n dòng.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_013",
+          "topics": [
+            "sql_join"
+          ],
+          "question": "Self join là gì?",
+          "options": {
+            "A": "Join một bảng với chính nó (dùng alias khác nhau)",
+            "B": "Join không cần điều kiện",
+            "C": "Join giữa 3 bảng trở lên",
+            "D": "Một loại index"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Self join dùng hai alias khác nhau cho cùng một bảng để so sánh các dòng trong bảng đó với nhau, ví dụ tìm quan hệ cấp trên-cấp dưới.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_014",
+          "topics": [
+            "sql_join"
+          ],
+          "question": "Nếu viết JOIN giữa hai bảng mà quên mệnh đề ON/điều kiện join, kết quả thường là gì?",
+          "options": {
+            "A": "Lỗi cú pháp luôn xảy ra",
+            "B": "Tích Descartes (cartesian product) giữa hai bảng",
+            "C": "Trả về rỗng",
+            "D": "Tự động dùng INNER JOIN với khóa chính"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Thiếu điều kiện join (như CROSS JOIN ngầm) khiến mọi dòng bảng này ghép với mọi dòng bảng kia, sinh ra tích Descartes — thường không phải ý định ban đầu.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_015",
+          "topics": [
+            "sql_subquery"
+          ],
+          "question": "Subquery (truy vấn con) trong mệnh đề WHERE thường dùng để làm gì?",
+          "options": {
+            "A": "Định dạng lại tên cột",
+            "B": "Cung cấp một giá trị hoặc tập giá trị để so sánh/lọc trong truy vấn ngoài",
+            "C": "Luôn thay thế được JOIN trong mọi trường hợp",
+            "D": "Chỉ dùng được với UPDATE"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Subquery trong WHERE trả về giá trị/tập giá trị mà truy vấn ngoài dùng để lọc, ví dụ WHERE id IN (SELECT ...).",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_016",
+          "topics": [
+            "sql_subquery"
+          ],
+          "question": "Correlated subquery (truy vấn con tương quan) là gì?",
+          "options": {
+            "A": "Subquery không liên quan đến truy vấn ngoài",
+            "B": "Subquery tham chiếu đến cột của truy vấn ngoài, được thực thi lại cho mỗi dòng của truy vấn ngoài",
+            "C": "Subquery luôn trả về NULL",
+            "D": "Một loại index đặc biệt"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Correlated subquery dùng giá trị từ dòng hiện tại của truy vấn ngoài, nên về lý thuyết phải chạy lại cho từng dòng của truy vấn ngoài.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_017",
+          "topics": [
+            "sql_subquery"
+          ],
+          "question": "EXISTS khác IN ở điểm nào khi dùng với subquery?",
+          "options": {
+            "A": "EXISTS chỉ kiểm tra subquery có trả về dòng nào không (dừng sớm), IN so sánh giá trị cụ thể",
+            "B": "EXISTS và IN hoàn toàn giống nhau",
+            "C": "IN không dùng được với subquery",
+            "D": "EXISTS chỉ dùng được với số"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "EXISTS trả về true/false dựa trên việc subquery có ít nhất một dòng kết quả hay không, thường tối ưu hơn khi chỉ cần kiểm tra tồn tại.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_018",
+          "topics": [
+            "sql_subquery"
+          ],
+          "question": "Subquery dùng trong mệnh đề SELECT (trả về một giá trị duy nhất cho mỗi dòng) được gọi là gì?",
+          "options": {
+            "A": "Scalar subquery",
+            "B": "Derived table",
+            "C": "CROSS JOIN",
+            "D": "Materialized view"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Scalar subquery trả về đúng một giá trị (1 dòng, 1 cột), có thể dùng trực tiếp như một biểu thức trong SELECT.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_019",
+          "topics": [
+            "sql_subquery"
+          ],
+          "question": "Subquery dùng trong mệnh đề FROM (xem như một bảng tạm) được gọi là gì?",
+          "options": {
+            "A": "Scalar subquery",
+            "B": "Correlated subquery",
+            "C": "Derived table (bảng dẫn xuất)",
+            "D": "Trigger"
+          },
+          "correct_answer": "C",
+          "difficulty": "hard",
+          "explanation": "Khi subquery xuất hiện trong FROM và được đặt alias, nó đóng vai trò một bảng tạm (derived table) để truy vấn ngoài SELECT từ đó.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_020",
+          "topics": [
+            "sql_subquery"
+          ],
+          "question": "Dùng NOT IN với subquery có thể gặp lỗi tiềm ẩn gì?",
+          "options": {
+            "A": "Không có lỗi nào",
+            "B": "Nếu subquery trả về bất kỳ giá trị NULL, kết quả NOT IN có thể không như mong đợi (trả về rỗng)",
+            "C": "NOT IN chạy nhanh hơn EXISTS trong mọi trường hợp",
+            "D": "NOT IN không hợp lệ trong SQL"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "So sánh với NULL bằng NOT IN cho kết quả UNKNOWN, khiến toàn bộ điều kiện không trả về dòng nào như mong đợi — nên cẩn trọng hoặc dùng NOT EXISTS.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_021",
+          "topics": [
+            "sql_aggregation"
+          ],
+          "question": "COUNT(*) khác COUNT(column_name) ở điểm nào?",
+          "options": {
+            "A": "Hoàn toàn giống nhau",
+            "B": "COUNT(*) đếm tất cả dòng, COUNT(column) chỉ đếm các giá trị không NULL của cột đó",
+            "C": "COUNT(*) chỉ đếm cột số",
+            "D": "COUNT(column) đếm cả NULL"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "COUNT(*) đếm số dòng bất kể NULL, còn COUNT(column) bỏ qua các dòng có giá trị NULL ở cột chỉ định.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_022",
+          "topics": [
+            "sql_aggregation"
+          ],
+          "question": "Mệnh đề GROUP BY dùng để làm gì?",
+          "options": {
+            "A": "Sắp xếp kết quả",
+            "B": "Nhóm các dòng có cùng giá trị ở (các) cột chỉ định để áp dụng hàm tổng hợp",
+            "C": "Lọc dòng trùng lặp",
+            "D": "Giới hạn số dòng trả về"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "GROUP BY chia kết quả thành các nhóm theo giá trị cột chỉ định, thường đi kèm hàm tổng hợp như SUM, COUNT, AVG tính trên mỗi nhóm.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_023",
+          "topics": [
+            "sql_aggregation"
+          ],
+          "question": "Hàm nào sau đây KHÔNG phải là hàm tổng hợp (aggregate function) trong SQL?",
+          "options": {
+            "A": "SUM",
+            "B": "AVG",
+            "C": "UPPER",
+            "D": "MAX"
+          },
+          "correct_answer": "C",
+          "difficulty": "medium",
+          "explanation": "UPPER là hàm chuỗi (string function) chuyển chữ hoa, không phải hàm tổng hợp; SUM, AVG, MAX, MIN, COUNT là các hàm tổng hợp.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_024",
+          "topics": [
+            "sql_aggregation"
+          ],
+          "question": "Vì sao không thể dùng WHERE để lọc theo kết quả của hàm tổng hợp (ví dụ SUM(salary) > 1000)?",
+          "options": {
+            "A": "WHERE lọc trước khi nhóm/tính tổng hợp, lúc đó hàm tổng hợp chưa có giá trị; phải dùng HAVING sau GROUP BY",
+            "B": "WHERE không hỗ trợ so sánh số",
+            "C": "Không có ràng buộc nào, WHERE dùng được bình thường",
+            "D": "Vì WHERE chỉ hoạt động với chuỗi"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Thứ tự xử lý logic SQL: WHERE chạy trước GROUP BY/aggregate, nên không thể tham chiếu kết quả tổng hợp; HAVING chạy sau khi đã nhóm và tính tổng hợp.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_025",
+          "topics": [
+            "sql_aggregation"
+          ],
+          "question": "GROUP BY trên nhiều cột (ví dụ GROUP BY department, year) có ý nghĩa gì?",
+          "options": {
+            "A": "Chỉ nhóm theo cột đầu tiên",
+            "B": "Nhóm các dòng có cùng tổ hợp giá trị của tất cả các cột được liệt kê",
+            "C": "Báo lỗi cú pháp",
+            "D": "Tự động JOIN hai cột đó"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Khi GROUP BY nhiều cột, các dòng chỉ được xếp vào cùng một nhóm nếu giống nhau ở toàn bộ các cột group, tạo ra các nhóm chi tiết hơn.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_026",
+          "topics": [
+            "sql_aggregation"
+          ],
+          "question": "Các hàm tổng hợp như SUM, AVG, MAX, MIN xử lý giá trị NULL như thế nào (trừ COUNT(*))?",
+          "options": {
+            "A": "Coi NULL là 0",
+            "B": "Bỏ qua (ignore) các giá trị NULL khi tính toán",
+            "C": "Báo lỗi khi gặp NULL",
+            "D": "Dừng toàn bộ truy vấn"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Theo chuẩn SQL, các hàm tổng hợp (trừ COUNT(*)) bỏ qua NULL khi tính toán, chỉ xử lý trên các giá trị không NULL.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_027",
+          "topics": [
+            "normalization"
+          ],
+          "question": "Điều kiện của dạng chuẩn 1 (1NF) là gì?",
+          "options": {
+            "A": "Không có khóa chính",
+            "B": "Mọi thuộc tính chỉ chứa giá trị nguyên tố (atomic), không lưu nhiều giá trị trong một ô",
+            "C": "Không có phụ thuộc hàm",
+            "D": "Bảng phải có ít nhất 2 khóa ngoại"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "1NF yêu cầu mỗi ô dữ liệu chỉ chứa một giá trị đơn (atomic), không cho phép danh sách hay nhóm giá trị lặp trong một cột.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_028",
+          "topics": [
+            "normalization"
+          ],
+          "question": "Dạng chuẩn 2 (2NF) yêu cầu thêm điều gì so với 1NF?",
+          "options": {
+            "A": "Không có phụ thuộc bộ phận (partial dependency) của thuộc tính không khóa vào một phần của khóa chính",
+            "B": "Không cho phép khóa ngoại",
+            "C": "Bảng phải có đúng 1 cột",
+            "D": "Loại bỏ toàn bộ chỉ mục"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "2NF (áp dụng khi khóa chính là khóa phức hợp) yêu cầu mọi thuộc tính không khóa phải phụ thuộc đầy đủ vào toàn bộ khóa chính, không chỉ một phần.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_029",
+          "topics": [
+            "normalization"
+          ],
+          "question": "Dạng chuẩn 3 (3NF) yêu cầu thêm điều gì so với 2NF?",
+          "options": {
+            "A": "Không có phụ thuộc bắc cầu (transitive dependency) của thuộc tính không khóa vào thuộc tính không khóa khác",
+            "B": "Không có khóa chính",
+            "C": "Mỗi bảng chỉ có 1 dòng",
+            "D": "Không cho phép NULL"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "3NF yêu cầu thuộc tính không khóa chỉ phụ thuộc trực tiếp vào khóa chính, không phụ thuộc gián tiếp qua một thuộc tính không khóa khác.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_030",
+          "topics": [
+            "normalization"
+          ],
+          "question": "Mục đích chính của việc chuẩn hóa (normalization) cơ sở dữ liệu là gì?",
+          "options": {
+            "A": "Tăng tốc độ ghi dữ liệu tối đa",
+            "B": "Giảm dư thừa dữ liệu và tránh các bất thường khi thêm/sửa/xóa (insertion/update/deletion anomalies)",
+            "C": "Giảm số lượng bảng xuống còn 1",
+            "D": "Loại bỏ hoàn toàn khóa ngoại"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Chuẩn hóa tổ chức lại dữ liệu thành các bảng nhỏ hơn liên kết bằng khóa ngoại để giảm trùng lặp và tránh các anomaly khi cập nhật dữ liệu.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_031",
+          "topics": [
+            "normalization"
+          ],
+          "question": "Phi chuẩn hóa (denormalization) đánh đổi điều gì?",
+          "options": {
+            "A": "Tăng dư thừa dữ liệu để đổi lấy tốc độ đọc nhanh hơn (ít join hơn)",
+            "B": "Luôn cải thiện mọi mặt mà không đánh đổi gì",
+            "C": "Loại bỏ hoàn toàn nhu cầu lưu trữ",
+            "D": "Chỉ áp dụng được cho cơ sở dữ liệu NoSQL"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Denormalization chấp nhận thêm dư thừa dữ liệu (và rủi ro không nhất quán) để giảm số lượng join, giúp truy vấn đọc nhanh hơn trong một số tình huống.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_032",
+          "topics": [
+            "normalization"
+          ],
+          "question": "Phụ thuộc hàm (functional dependency) A → B nghĩa là gì?",
+          "options": {
+            "A": "Giá trị B luôn lớn hơn giá trị A",
+            "B": "Với mỗi giá trị của A, chỉ có duy nhất một giá trị B tương ứng",
+            "C": "A và B luôn bằng nhau",
+            "D": "B là khóa ngoại của A"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "A → B nghĩa là biết giá trị A thì xác định được duy nhất giá trị B, đây là khái niệm nền tảng để phân tích các dạng chuẩn.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_033",
+          "topics": [
+            "er_diagram"
+          ],
+          "question": "Trong mô hình ER, 'entity' (thực thể) khác 'attribute' (thuộc tính) như thế nào?",
+          "options": {
+            "A": "Entity là một đối tượng/khái niệm cần lưu trữ, attribute là đặc điểm mô tả entity đó",
+            "B": "Attribute luôn là một entity riêng",
+            "C": "Entity chỉ có thể là số",
+            "D": "Không có sự khác biệt"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Entity đại diện cho một đối tượng trong thế giới thực (ví dụ Sinh viên), còn attribute mô tả tính chất của entity đó (ví dụ tên, mã số).",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_034",
+          "topics": [
+            "er_diagram"
+          ],
+          "question": "Quan hệ 1-n (one-to-many) trong ER diagram nghĩa là gì?",
+          "options": {
+            "A": "Một thực thể A liên kết với nhiều thực thể B, nhưng mỗi B chỉ liên kết với một A",
+            "B": "Mỗi A chỉ liên kết với đúng một B",
+            "C": "Mọi A liên kết với mọi B",
+            "D": "Không có thực thể nào được liên kết"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Ví dụ: một Khoa có nhiều Giảng viên, nhưng mỗi Giảng viên chỉ thuộc một Khoa — đó là quan hệ 1-n giữa Khoa và Giảng viên.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_035",
+          "topics": [
+            "er_diagram"
+          ],
+          "question": "Thực thể yếu (weak entity) trong ER diagram là gì?",
+          "options": {
+            "A": "Thực thể không có thuộc tính nào",
+            "B": "Thực thể không có khóa chính riêng, phải dựa vào khóa của thực thể chủ (owner entity) để định danh",
+            "C": "Thực thể chỉ tồn tại trong bộ nhớ tạm",
+            "D": "Thực thể luôn có nhiều quan hệ n-n"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Weak entity không tự định danh được bằng thuộc tính của chính nó, mà cần kết hợp với khóa của entity chủ liên kết (qua identifying relationship).",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_036",
+          "topics": [
+            "er_diagram"
+          ],
+          "question": "Khóa chính (primary key) trong ER diagram thường được biểu diễn như thế nào?",
+          "options": {
+            "A": "Gạch chân thuộc tính tương ứng",
+            "B": "Tô màu đỏ toàn bộ entity",
+            "C": "Vẽ bằng đường nét đứt",
+            "D": "Không cần biểu diễn"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Theo quy ước phổ biến, thuộc tính đóng vai trò khóa chính của entity được gạch chân trong ER diagram.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_037",
+          "topics": [
+            "er_diagram"
+          ],
+          "question": "Mục đích chính của ER diagram là gì?",
+          "options": {
+            "A": "Viết code SQL trực tiếp",
+            "B": "Mô hình hóa cấu trúc dữ liệu ở mức khái niệm (conceptual) trước khi thiết kế cơ sở dữ liệu vật lý",
+            "C": "Thay thế hoàn toàn cho việc viết tài liệu",
+            "D": "Chỉ dùng để vẽ giao diện người dùng"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "ER diagram giúp thiết kế và trực quan hóa các thực thể, thuộc tính và quan hệ ở mức khái niệm, làm nền tảng để chuyển sang schema quan hệ.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_038",
+          "topics": [
+            "er_diagram"
+          ],
+          "question": "Khi chuyển một quan hệ n-n (many-to-many) sang mô hình quan hệ (relational schema), cách làm phổ biến là gì?",
+          "options": {
+            "A": "Bỏ qua quan hệ đó",
+            "B": "Tạo một bảng trung gian (junction/associative table) chứa khóa ngoại tham chiếu đến cả hai bảng",
+            "C": "Gộp hai entity thành một bảng duy nhất",
+            "D": "Dùng NULL để biểu diễn quan hệ"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Bảng trung gian chứa hai khóa ngoại tham chiếu đến hai entity tham gia quan hệ n-n, mỗi dòng đại diện cho một liên kết cụ thể giữa chúng.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_039",
+          "topics": [
+            "indexing_db"
+          ],
+          "question": "Mục đích chính của việc tạo index trên một cột là gì?",
+          "options": {
+            "A": "Giảm dung lượng lưu trữ của bảng",
+            "B": "Tăng tốc độ tìm kiếm/truy vấn dữ liệu theo cột đó",
+            "C": "Tự động mã hóa dữ liệu",
+            "D": "Ngăn không cho cập nhật dữ liệu"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Index tạo một cấu trúc tra cứu phụ (thường là B-tree) giúp tìm dữ liệu theo cột được đánh chỉ mục nhanh hơn so với quét toàn bảng.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_040",
+          "topics": [
+            "indexing_db"
+          ],
+          "question": "Cấu trúc dữ liệu phổ biến nhất được dùng để cài đặt index trong các hệ quản trị CSDL là gì?",
+          "options": {
+            "A": "Hash table cho mọi loại index",
+            "B": "B-tree (hoặc B+ tree)",
+            "C": "Danh sách liên kết đơn",
+            "D": "Ma trận kề"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "B-tree/B+ tree giữ dữ liệu có thứ tự và cân bằng, hỗ trợ tốt cả tìm kiếm chính xác và theo khoảng (range query), nên được dùng phổ biến nhất.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_041",
+          "topics": [
+            "indexing_db"
+          ],
+          "question": "Việc tạo nhiều index trên một bảng có thể gây ra đánh đổi (trade-off) gì?",
+          "options": {
+            "A": "Không có đánh đổi nào",
+            "B": "Làm chậm các phép INSERT/UPDATE/DELETE vì phải cập nhật thêm các index",
+            "C": "Luôn làm chậm cả SELECT",
+            "D": "Xóa dữ liệu trong bảng"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Mỗi index cần được cập nhật mỗi khi dữ liệu bảng thay đổi, nên càng nhiều index thì các lệnh ghi (INSERT/UPDATE/DELETE) càng tốn thêm chi phí.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_042",
+          "topics": [
+            "indexing_db"
+          ],
+          "question": "Một bảng chỉ có thể có tối đa một clustered index, vì sao?",
+          "options": {
+            "A": "Vì giới hạn kỹ thuật ngẫu nhiên không có lý do",
+            "B": "Vì clustered index quyết định thứ tự lưu trữ vật lý thực tế của dữ liệu trong bảng",
+            "C": "Vì clustered index không cho phép trùng giá trị",
+            "D": "Vì nó không liên quan gì đến thứ tự dữ liệu"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Clustered index sắp xếp lại dữ liệu vật lý theo thứ tự của chính nó, nên một bảng chỉ có thể tổ chức theo một thứ tự vật lý, tức một clustered index.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_043",
+          "topics": [
+            "indexing_db"
+          ],
+          "question": "Trường hợp nào sau đây index thường KHÔNG được tận dụng hiệu quả?",
+          "options": {
+            "A": "WHERE column = 'value' với column có index",
+            "B": "WHERE column LIKE '%abc' (wildcard ở đầu chuỗi)",
+            "C": "JOIN trên cột có index",
+            "D": "ORDER BY trên cột có index"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Mẫu LIKE bắt đầu bằng wildcard (%abc) khiến hệ quản trị không thể dùng cấu trúc có thứ tự của B-tree index để thu hẹp phạm vi tìm kiếm hiệu quả.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_044",
+          "topics": [
+            "indexing_db"
+          ],
+          "question": "Trong composite index (index trên nhiều cột, ví dụ (a, b)), thứ tự cột có quan trọng không?",
+          "options": {
+            "A": "Không quan trọng, đổi thứ tự không ảnh hưởng gì",
+            "B": "Có, vì index ưu tiên sử dụng hiệu quả khi truy vấn lọc theo cột đầu tiên (a) trước",
+            "C": "Chỉ cột cuối cùng được index hóa",
+            "D": "Composite index không tồn tại trong SQL"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Composite index (a, b) tổ chức dữ liệu sắp theo a trước rồi b; truy vấn lọc theo a (hoặc a và b) tận dụng index tốt, còn chỉ lọc theo b thường không tận dụng được.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_045",
+          "topics": [
+            "transaction"
+          ],
+          "question": "ACID trong transaction là viết tắt của những thuộc tính nào?",
+          "options": {
+            "A": "Atomicity, Consistency, Isolation, Durability",
+            "B": "Access, Control, Index, Data",
+            "C": "Atomicity, Cache, Index, Durability",
+            "D": "Authentication, Consistency, Integrity, Duration"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Bốn thuộc tính ACID đảm bảo độ tin cậy của transaction: Tính nguyên tử, Tính nhất quán, Tính cô lập, và Tính bền vững.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_046",
+          "topics": [
+            "transaction"
+          ],
+          "question": "Tính nguyên tử (Atomicity) của transaction nghĩa là gì?",
+          "options": {
+            "A": "Transaction có thể chạy song song không giới hạn",
+            "B": "Toàn bộ các lệnh trong transaction phải thành công hết hoặc bị hủy bỏ hoàn toàn (all or nothing)",
+            "C": "Dữ liệu luôn được mã hóa",
+            "D": "Transaction chỉ gồm đúng một lệnh SQL"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Atomicity đảm bảo transaction là một đơn vị không thể chia nhỏ: nếu một phần thất bại, toàn bộ transaction phải được rollback.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_047",
+          "topics": [
+            "transaction"
+          ],
+          "question": "Mức cô lập (isolation level) nào cho phép xảy ra hiện tượng 'dirty read'?",
+          "options": {
+            "A": "Serializable",
+            "B": "Repeatable Read",
+            "C": "Read Uncommitted",
+            "D": "Read Committed"
+          },
+          "correct_answer": "C",
+          "difficulty": "hard",
+          "explanation": "Read Uncommitted là mức cô lập thấp nhất, cho phép một transaction đọc được dữ liệu chưa commit của transaction khác (dirty read).",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_048",
+          "topics": [
+            "transaction"
+          ],
+          "question": "COMMIT và ROLLBACK trong transaction khác nhau như thế nào?",
+          "options": {
+            "A": "COMMIT lưu vĩnh viễn các thay đổi, ROLLBACK hủy bỏ các thay đổi chưa commit về trạng thái trước đó",
+            "B": "Cả hai đều xóa dữ liệu",
+            "C": "ROLLBACK lưu thay đổi nhanh hơn COMMIT",
+            "D": "Không có sự khác biệt"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "COMMIT xác nhận và ghi vĩnh viễn các thay đổi của transaction, còn ROLLBACK hoàn tác mọi thay đổi để đưa dữ liệu về trạng thái trước khi transaction bắt đầu.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_049",
+          "topics": [
+            "transaction"
+          ],
+          "question": "Hiện tượng 'dirty read' là gì?",
+          "options": {
+            "A": "Đọc dữ liệu đã được commit chính xác",
+            "B": "Một transaction đọc dữ liệu mà transaction khác đã sửa nhưng chưa commit",
+            "C": "Đọc dữ liệu bị mã hóa sai",
+            "D": "Đọc dữ liệu từ bảng không tồn tại"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Dirty read xảy ra khi transaction A đọc được thay đổi của transaction B trong khi B chưa commit; nếu B rollback, dữ liệu A đọc trở thành không hợp lệ.",
+          "subject": "csdl"
+        },
+        {
+          "id": "csdl_050",
+          "topics": [
+            "transaction"
+          ],
+          "question": "Cơ chế khóa (locking) trong điều khiển tương tranh (concurrency control) nhằm mục đích gì?",
+          "options": {
+            "A": "Tăng tốc độ ghi dữ liệu không giới hạn",
+            "B": "Ngăn nhiều transaction truy cập/sửa đổi đồng thời dữ liệu theo cách gây ra mâu thuẫn hoặc mất nhất quán",
+            "C": "Xóa dữ liệu cũ tự động",
+            "D": "Mã hóa dữ liệu khi truyền qua mạng"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Locking kiểm soát quyền truy cập đồng thời vào dữ liệu, đảm bảo các transaction chạy song song không phá vỡ tính nhất quán và cô lập của nhau.",
+          "subject": "csdl"
+        }
+      ]
+    },
+    "mang": {
+      "name": "Mạng máy tính",
+      "questions": [
+        {
+          "id": "mang_001",
+          "topics": [
+            "osi_model"
+          ],
+          "question": "Mô hình OSI có bao nhiêu lớp (layer)?",
+          "options": {
+            "A": "4",
+            "B": "5",
+            "C": "7",
+            "D": "9"
+          },
+          "correct_answer": "C",
+          "difficulty": "medium",
+          "explanation": "Mô hình OSI gồm 7 lớp: Physical, Data Link, Network, Transport, Session, Presentation, Application.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_002",
+          "topics": [
+            "osi_model"
+          ],
+          "question": "Lớp Vật lý (Physical layer) trong OSI chịu trách nhiệm chính cho điều gì?",
+          "options": {
+            "A": "Định tuyến gói tin giữa các mạng",
+            "B": "Truyền bit dữ liệu thô qua môi trường vật lý (cáp, sóng radio...)",
+            "C": "Quản lý phiên làm việc",
+            "D": "Mã hóa dữ liệu ứng dụng"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Physical layer xử lý việc truyền các bit (0/1) qua môi trường vật lý như cáp đồng, cáp quang, hay sóng vô tuyến.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_003",
+          "topics": [
+            "osi_model"
+          ],
+          "question": "Lớp Liên kết dữ liệu (Data Link layer) làm việc với đơn vị dữ liệu nào và địa chỉ nào?",
+          "options": {
+            "A": "Segment và địa chỉ IP",
+            "B": "Frame và địa chỉ MAC",
+            "C": "Packet và địa chỉ cổng (port)",
+            "D": "Bit và địa chỉ email"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Data Link layer đóng gói dữ liệu thành frame và dùng địa chỉ MAC để giao tiếp trong cùng một mạng cục bộ.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_004",
+          "topics": [
+            "osi_model"
+          ],
+          "question": "Lớp Mạng (Network layer) chịu trách nhiệm chính cho điều gì?",
+          "options": {
+            "A": "Định tuyến (routing) và đánh địa chỉ logic (địa chỉ IP) giữa các mạng khác nhau",
+            "B": "Hiển thị dữ liệu cho người dùng",
+            "C": "Quản lý cổng kết nối ứng dụng",
+            "D": "Mã hóa mật khẩu"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Network layer dùng địa chỉ IP để xác định và định tuyến gói tin (packet) đi qua nhiều mạng khác nhau tới đích.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_005",
+          "topics": [
+            "osi_model"
+          ],
+          "question": "Lớp Vận chuyển (Transport layer) cung cấp các giao thức tiêu biểu nào?",
+          "options": {
+            "A": "HTTP và FTP",
+            "B": "TCP và UDP",
+            "C": "Ethernet và Wi-Fi",
+            "D": "DNS và DHCP"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "TCP (có kết nối, tin cậy) và UDP (không kết nối, nhanh) là hai giao thức chính hoạt động ở Transport layer.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_006",
+          "topics": [
+            "osi_model"
+          ],
+          "question": "Lớp Phiên (Session layer) trong OSI có vai trò gì?",
+          "options": {
+            "A": "Thiết lập, duy trì và kết thúc phiên kết nối giữa hai ứng dụng",
+            "B": "Truyền bit qua cáp mạng",
+            "C": "Định tuyến gói tin",
+            "D": "Hiển thị giao diện người dùng"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Session layer quản lý việc mở, duy trì đồng bộ, và đóng các phiên giao tiếp giữa hai thiết bị/ứng dụng.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_007",
+          "topics": [
+            "osi_model"
+          ],
+          "question": "Lớp Ứng dụng (Application layer) là nơi hoạt động của giao thức nào sau đây?",
+          "options": {
+            "A": "Ethernet",
+            "B": "IP",
+            "C": "HTTP",
+            "D": "ARP"
+          },
+          "correct_answer": "C",
+          "difficulty": "medium",
+          "explanation": "HTTP là giao thức ở lớp Application, trực tiếp phục vụ các ứng dụng người dùng như trình duyệt web.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_008",
+          "topics": [
+            "tcp_ip"
+          ],
+          "question": "Sự khác biệt cơ bản giữa TCP và UDP là gì?",
+          "options": {
+            "A": "TCP hướng kết nối và tin cậy, UDP không kết nối và không đảm bảo tin cậy",
+            "B": "UDP luôn nhanh hơn và tin cậy hơn TCP",
+            "C": "TCP không hỗ trợ truyền dữ liệu lớn",
+            "D": "Không có sự khác biệt đáng kể"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "TCP thiết lập kết nối, đảm bảo gói tin đến đủ và đúng thứ tự; UDP gửi dữ liệu trực tiếp không đảm bảo, nhưng nhanh và ít overhead hơn.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_009",
+          "topics": [
+            "tcp_ip"
+          ],
+          "question": "Quá trình bắt tay ba bước (three-way handshake) của TCP gồm các bước nào?",
+          "options": {
+            "A": "ACK - SYN - FIN",
+            "B": "SYN, SYN-ACK, ACK",
+            "C": "GET, POST, ACK",
+            "D": "Chỉ cần một bước SYN"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Client gửi SYN, server trả lời SYN-ACK, client gửi ACK xác nhận — hoàn tất thiết lập kết nối TCP trước khi truyền dữ liệu.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_010",
+          "topics": [
+            "tcp_ip"
+          ],
+          "question": "TCP đảm bảo truyền dữ liệu tin cậy bằng các cơ chế nào?",
+          "options": {
+            "A": "Không cơ chế nào, chỉ gửi và quên",
+            "B": "Số thứ tự (sequence number), xác nhận (ACK), truyền lại (retransmission) khi mất gói",
+            "C": "Chỉ dựa vào tốc độ mạng",
+            "D": "Mã hóa toàn bộ gói tin"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "TCP dùng sequence number để sắp đúng thứ tự, ACK để xác nhận đã nhận, và tự động truyền lại các gói bị mất hoặc lỗi.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_011",
+          "topics": [
+            "tcp_ip"
+          ],
+          "question": "Địa chỉ IP có vai trò gì trong mạng?",
+          "options": {
+            "A": "Định danh duy nhất một thiết bị trên mạng để định tuyến dữ liệu tới đúng đích",
+            "B": "Mã hóa nội dung gói tin",
+            "C": "Chỉ dùng cho email",
+            "D": "Thay thế cho địa chỉ MAC trong mọi trường hợp"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Địa chỉ IP (logical address) xác định vị trí của thiết bị trong mạng, giúp các router định tuyến gói tin đến đúng đích.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_012",
+          "topics": [
+            "tcp_ip"
+          ],
+          "question": "Đơn vị dữ liệu ở lớp Transport (TCP) và lớp Network (IP) được gọi lần lượt là gì?",
+          "options": {
+            "A": "Frame và bit",
+            "B": "Segment và packet",
+            "C": "Packet và segment",
+            "D": "Byte và frame"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Ở Transport layer, dữ liệu TCP được gọi là segment; khi xuống Network layer và được gắn thêm header IP thì gọi là packet.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_013",
+          "topics": [
+            "tcp_ip"
+          ],
+          "question": "Số hiệu cổng (port number) dùng để làm gì trong giao tiếp mạng?",
+          "options": {
+            "A": "Xác định địa chỉ vật lý của thiết bị",
+            "B": "Xác định ứng dụng/tiến trình cụ thể đang giao tiếp trên một thiết bị",
+            "C": "Mã hóa dữ liệu truyền đi",
+            "D": "Định tuyến giữa các mạng khác nhau"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Port number kết hợp với địa chỉ IP tạo thành socket, giúp xác định đúng ứng dụng/tiến trình nhận hoặc gửi dữ liệu trên một máy.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_014",
+          "topics": [
+            "tcp_ip"
+          ],
+          "question": "UDP thường được lựa chọn cho loại ứng dụng nào?",
+          "options": {
+            "A": "Truyền file cần chính xác tuyệt đối từng byte",
+            "B": "Streaming video/audio, DNS, game online — nơi tốc độ quan trọng hơn việc đảm bảo từng gói",
+            "C": "Giao dịch ngân hàng cần độ tin cậy tuyệt đối",
+            "D": "Không có ứng dụng thực tế nào dùng UDP"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "UDP phù hợp với các ứng dụng ưu tiên độ trễ thấp, chấp nhận mất một số gói tin (như streaming, game thời gian thực) hơn là chờ truyền lại như TCP.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_015",
+          "topics": [
+            "dns"
+          ],
+          "question": "DNS (Domain Name System) có chức năng chính là gì?",
+          "options": {
+            "A": "Mã hóa dữ liệu truyền qua mạng",
+            "B": "Phân giải tên miền (domain name) thành địa chỉ IP tương ứng",
+            "C": "Định tuyến gói tin giữa các router",
+            "D": "Quản lý cổng kết nối TCP"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "DNS hoạt động như một 'sổ điện thoại' của Internet, chuyển đổi tên miền dễ nhớ (ví dụ google.com) thành địa chỉ IP máy chủ thực tế.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_016",
+          "topics": [
+            "dns"
+          ],
+          "question": "Loại bản ghi DNS nào dùng để ánh xạ tên miền sang địa chỉ IPv4?",
+          "options": {
+            "A": "MX",
+            "B": "CNAME",
+            "C": "A",
+            "D": "TXT"
+          },
+          "correct_answer": "C",
+          "difficulty": "easy",
+          "explanation": "Bản ghi loại A (Address record) ánh xạ trực tiếp một tên miền sang địa chỉ IPv4.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_017",
+          "topics": [
+            "dns"
+          ],
+          "question": "DNS server đệ quy (recursive resolver) khác DNS server có thẩm quyền (authoritative) như thế nào?",
+          "options": {
+            "A": "Recursive resolver thay mặt client truy vấn qua nhiều server để tìm ra kết quả cuối cùng; authoritative server lưu trữ trực tiếp bản ghi của domain",
+            "B": "Hai loại này hoàn toàn giống nhau",
+            "C": "Authoritative server không bao giờ trả lời truy vấn",
+            "D": "Recursive resolver chỉ dùng trong mạng nội bộ"
+          },
+          "correct_answer": "A",
+          "difficulty": "easy",
+          "explanation": "Recursive resolver làm trung gian, lần lượt hỏi các server (root, TLD, authoritative) để có được địa chỉ IP cuối cùng trả về cho client.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_018",
+          "topics": [
+            "dns"
+          ],
+          "question": "DNS thường sử dụng cổng (port) và giao thức truyền tải nào?",
+          "options": {
+            "A": "Port 80, chỉ TCP",
+            "B": "Port 53, chủ yếu UDP (và TCP cho truy vấn lớn/zone transfer)",
+            "C": "Port 443, chỉ HTTPS",
+            "D": "Port 22, SSH"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "DNS dùng port 53; phần lớn truy vấn dùng UDP vì nhanh và gọn, còn TCP dùng khi dữ liệu phản hồi lớn hơn giới hạn UDP hoặc zone transfer.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_019",
+          "topics": [
+            "dns"
+          ],
+          "question": "TTL (Time To Live) trong bản ghi DNS có ý nghĩa gì?",
+          "options": {
+            "A": "Thời gian tối đa gói tin được phép tồn tại trên mạng",
+            "B": "Thời gian một bản ghi DNS được phép lưu trong cache trước khi cần truy vấn lại",
+            "C": "Thời gian server được phép hoạt động",
+            "D": "Số lượng truy vấn tối đa mỗi giây"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "TTL quy định thời gian (giây) mà resolver/clients có thể lưu (cache) kết quả phân giải DNS trước khi phải hỏi lại để lấy dữ liệu mới.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_020",
+          "topics": [
+            "dns"
+          ],
+          "question": "Việc cache kết quả DNS mang lại lợi ích chính nào?",
+          "options": {
+            "A": "Tăng độ trễ truy vấn",
+            "B": "Giảm số lần phải truy vấn lại, giúp phân giải tên miền nhanh hơn cho các lần truy cập sau",
+            "C": "Mã hóa thông tin tên miền",
+            "D": "Không có lợi ích nào"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "Lưu cache giúp các truy vấn lặp lại không cần đi qua toàn bộ chuỗi resolver, giảm độ trễ và tải cho hệ thống DNS.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_021",
+          "topics": [
+            "http"
+          ],
+          "question": "Phương thức HTTP nào thường dùng để lấy (đọc) dữ liệu từ server mà không thay đổi trạng thái server?",
+          "options": {
+            "A": "POST",
+            "B": "GET",
+            "C": "DELETE",
+            "D": "PUT"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "GET dùng để truy xuất dữ liệu, theo quy ước là an toàn (safe) và không nên có side-effect làm thay đổi dữ liệu trên server.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_022",
+          "topics": [
+            "http"
+          ],
+          "question": "Mã trạng thái HTTP (status code) dạng 4xx thường biểu thị điều gì?",
+          "options": {
+            "A": "Thành công",
+            "B": "Chuyển hướng (redirect)",
+            "C": "Lỗi do phía client (ví dụ request sai, không có quyền)",
+            "D": "Lỗi do phía server"
+          },
+          "correct_answer": "C",
+          "difficulty": "easy",
+          "explanation": "Nhóm 4xx (như 404 Not Found, 403 Forbidden) cho biết lỗi xuất phát từ yêu cầu của client; nhóm 5xx mới là lỗi từ server.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_023",
+          "topics": [
+            "http"
+          ],
+          "question": "HTTPS khác HTTP cơ bản ở điểm nào?",
+          "options": {
+            "A": "HTTPS dùng cổng khác và mã hóa dữ liệu truyền đi (thường qua TLS/SSL)",
+            "B": "HTTPS chỉ dùng được cho email",
+            "C": "Không có khác biệt nào",
+            "D": "HTTP nhanh hơn HTTPS nên luôn được ưu tiên dùng cho dữ liệu nhạy cảm"
+          },
+          "correct_answer": "A",
+          "difficulty": "easy",
+          "explanation": "HTTPS bổ sung một lớp mã hóa TLS/SSL bên dưới HTTP, đảm bảo tính bảo mật và toàn vẹn dữ liệu khi truyền qua mạng.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_024",
+          "topics": [
+            "http"
+          ],
+          "question": "HTTP được thiết kế là một giao thức 'stateless', điều này có nghĩa là gì?",
+          "options": {
+            "A": "Server tự động nhớ toàn bộ lịch sử của client",
+            "B": "Mỗi request độc lập, server không tự lưu trạng thái của các request trước nếu không có cơ chế bổ sung (như cookie/session)",
+            "C": "HTTP không thể truyền dữ liệu nhị phân",
+            "D": "HTTP chỉ hoạt động một lần rồi ngắt kết nối vĩnh viễn"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "Stateless nghĩa là mỗi HTTP request được xử lý độc lập; muốn duy trì trạng thái giữa các request (như đăng nhập) cần thêm cơ chế như cookie/session/token.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_025",
+          "topics": [
+            "http"
+          ],
+          "question": "HTTP header có vai trò gì trong một request/response?",
+          "options": {
+            "A": "Chứa nội dung chính của trang web",
+            "B": "Mang thông tin metadata như loại nội dung, độ dài, cookie, thông tin xác thực...",
+            "C": "Chỉ dùng để định tuyến gói tin IP",
+            "D": "Không có vai trò gì đáng kể"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "Header chứa các thông tin bổ trợ (metadata) về request/response như Content-Type, Content-Length, Authorization, Cookie..., tách biệt với phần body dữ liệu.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_026",
+          "topics": [
+            "http"
+          ],
+          "question": "Cookie trong HTTP thường được dùng để làm gì?",
+          "options": {
+            "A": "Lưu trữ trạng thái phiên đăng nhập hoặc thông tin người dùng giữa các request HTTP stateless",
+            "B": "Mã hóa toàn bộ kết nối TCP",
+            "C": "Định tuyến gói tin qua router",
+            "D": "Tăng băng thông mạng"
+          },
+          "correct_answer": "A",
+          "difficulty": "easy",
+          "explanation": "Vì HTTP là stateless, cookie được server gửi và lưu ở client để gửi lại trong các request sau, giúp duy trì trạng thái như đăng nhập.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_027",
+          "topics": [
+            "subnetting"
+          ],
+          "question": "Subnet mask có vai trò gì trong một địa chỉ IP?",
+          "options": {
+            "A": "Mã hóa địa chỉ IP",
+            "B": "Phân chia địa chỉ IP thành phần network và phần host",
+            "C": "Định danh nhà sản xuất thiết bị mạng",
+            "D": "Thay thế hoàn toàn cho địa chỉ MAC"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Subnet mask xác định bao nhiêu bit của địa chỉ IP dùng cho phần định danh mạng (network) và bao nhiêu bit dùng cho phần định danh host.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_028",
+          "topics": [
+            "subnetting"
+          ],
+          "question": "Ký hiệu CIDR /24 (ví dụ 192.168.1.0/24) nghĩa là gì?",
+          "options": {
+            "A": "Có 24 host trong mạng",
+            "B": "24 bit đầu dùng cho phần network, 8 bit còn lại dùng cho phần host",
+            "C": "Địa chỉ IP phiên bản 24",
+            "D": "Mạng chỉ hỗ trợ 24 thiết bị"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "/24 nghĩa là subnet mask có 24 bit 1 liên tiếp đầu tiên (255.255.255.0), dành 8 bit còn lại (2^8 = 256 địa chỉ, trừ network/broadcast còn 254 host khả dụng).",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_029",
+          "topics": [
+            "subnetting"
+          ],
+          "question": "Với subnet /24, số địa chỉ host khả dụng tối đa (không tính địa chỉ network và broadcast) là bao nhiêu?",
+          "options": {
+            "A": "256",
+            "B": "255",
+            "C": "254",
+            "D": "128"
+          },
+          "correct_answer": "C",
+          "difficulty": "very_hard",
+          "explanation": "/24 cho 2^8 = 256 địa chỉ, trừ đi 1 địa chỉ network (.0) và 1 địa chỉ broadcast (.255) còn lại 254 địa chỉ host khả dụng.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_030",
+          "topics": [
+            "subnetting"
+          ],
+          "question": "Địa chỉ broadcast trong một subnet dùng để làm gì?",
+          "options": {
+            "A": "Định danh duy nhất một host cụ thể",
+            "B": "Gửi dữ liệu đến tất cả các thiết bị trong subnet đó cùng lúc",
+            "C": "Định danh chính subnet (network address)",
+            "D": "Dùng làm địa chỉ gateway mặc định"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Địa chỉ broadcast (bit host toàn 1, ví dụ .255 với /24) được dùng để gửi dữ liệu tới toàn bộ thiết bị trong subnet.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_031",
+          "topics": [
+            "subnetting"
+          ],
+          "question": "Mục đích chính của việc chia subnet (subnetting) một mạng lớn là gì?",
+          "options": {
+            "A": "Tăng số lượng địa chỉ IP công khai có sẵn trên Internet",
+            "B": "Quản lý mạng hiệu quả hơn, giảm broadcast traffic và tổ chức theo nhóm logic/vị trí",
+            "C": "Mã hóa toàn bộ traffic trong mạng",
+            "D": "Loại bỏ hoàn toàn nhu cầu dùng router"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Subnetting chia một mạng lớn thành các mạng con nhỏ hơn, giúp tổ chức, quản lý, kiểm soát traffic và tăng tính bảo mật/hiệu năng.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_032",
+          "topics": [
+            "subnetting"
+          ],
+          "question": "Dải địa chỉ IP nào sau đây là địa chỉ IP private (theo RFC 1918)?",
+          "options": {
+            "A": "8.8.8.8",
+            "B": "192.168.1.1",
+            "C": "172.217.0.0",
+            "D": "1.1.1.1"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "192.168.0.0/16 nằm trong các dải IP private dành riêng cho mạng nội bộ theo RFC 1918 (cùng với 10.0.0.0/8 và 172.16.0.0/12).",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_033",
+          "topics": [
+            "routing"
+          ],
+          "question": "Chức năng chính của router trong một mạng là gì?",
+          "options": {
+            "A": "Khuếch đại tín hiệu vật lý",
+            "B": "Định tuyến (chuyển tiếp) gói tin giữa các mạng khác nhau dựa trên địa chỉ IP đích",
+            "C": "Phân giải tên miền thành IP",
+            "D": "Mã hóa toàn bộ traffic HTTP"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Router hoạt động ở Network layer, quyết định đường đi tốt nhất để chuyển tiếp gói tin từ mạng nguồn đến mạng đích.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_034",
+          "topics": [
+            "routing"
+          ],
+          "question": "Định tuyến tĩnh (static routing) khác định tuyến động (dynamic routing) như thế nào?",
+          "options": {
+            "A": "Static routing được cấu hình thủ công, không tự thay đổi; dynamic routing tự động cập nhật bằng các giao thức định tuyến",
+            "B": "Static routing luôn nhanh hơn dynamic routing trong mọi mạng lớn",
+            "C": "Dynamic routing không cần router",
+            "D": "Không có sự khác biệt"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Static routing yêu cầu quản trị viên nhập tay từng tuyến đường; dynamic routing dùng giao thức (như OSPF, RIP, BGP) để tự động học và cập nhật bảng định tuyến.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_035",
+          "topics": [
+            "routing"
+          ],
+          "question": "Bảng định tuyến (routing table) trên router chứa thông tin gì?",
+          "options": {
+            "A": "Danh sách mật khẩu Wi-Fi",
+            "B": "Các tuyến đường (đích đến, next hop, interface...) để quyết định chuyển gói tin đi đâu",
+            "C": "Lịch sử truy cập web của người dùng",
+            "D": "Danh sách địa chỉ MAC của toàn mạng"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Routing table lưu các mục tuyến đường, router dựa vào đó để chọn next hop/interface phù hợp nhất chuyển tiếp từng gói tin đến đích.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_036",
+          "topics": [
+            "routing"
+          ],
+          "question": "Sự khác biệt cơ bản giữa thuật toán định tuyến distance vector và link state là gì?",
+          "options": {
+            "A": "Distance vector chia sẻ toàn bộ bảng định tuyến với láng giềng; link state chia sẻ trạng thái liên kết để mỗi router tự xây bản đồ toàn mạng",
+            "B": "Hai loại này hoàn toàn giống nhau",
+            "C": "Link state không cần trao đổi thông tin với router khác",
+            "D": "Distance vector chỉ dùng được trong mạng có 1 router"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Distance vector (như RIP) gửi bảng định tuyến cho láng giềng; link state (như OSPF) gửi thông tin trạng thái liên kết để mỗi router tính toán đường đi ngắn nhất độc lập.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_037",
+          "topics": [
+            "routing"
+          ],
+          "question": "Default gateway của một thiết bị trong mạng LAN dùng để làm gì?",
+          "options": {
+            "A": "Lưu trữ tên miền nội bộ",
+            "B": "Là điểm trung gian (thường là router) để gửi traffic ra ngoài mạng LAN khi đích không thuộc cùng subnet",
+            "C": "Mã hóa dữ liệu trước khi gửi",
+            "D": "Cấp phát địa chỉ IP cho thiết bị"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Khi đích không nằm trong cùng subnet, thiết bị gửi gói tin đến default gateway (thường là router) để gateway định tuyến tiếp ra ngoài.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_038",
+          "topics": [
+            "routing"
+          ],
+          "question": "Giao thức định tuyến nào sau đây thường dùng giữa các hệ thống tự quản (AS) lớn trên Internet?",
+          "options": {
+            "A": "ARP",
+            "B": "DHCP",
+            "C": "BGP",
+            "D": "DNS"
+          },
+          "correct_answer": "C",
+          "difficulty": "hard",
+          "explanation": "BGP (Border Gateway Protocol) là giao thức định tuyến chính giữa các AS (Autonomous System) lớn, hình thành 'xương sống' định tuyến của Internet.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_039",
+          "topics": [
+            "network_security"
+          ],
+          "question": "Firewall có chức năng chính là gì?",
+          "options": {
+            "A": "Tăng tốc độ truyền dữ liệu",
+            "B": "Kiểm soát và lọc traffic ra/vào mạng dựa trên các quy tắc bảo mật đã định nghĩa",
+            "C": "Phân giải tên miền",
+            "D": "Cấp địa chỉ IP động"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Firewall giám sát traffic mạng và cho phép/chặn dựa trên các quy tắc (địa chỉ IP, port, protocol...) để bảo vệ hệ thống.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_040",
+          "topics": [
+            "network_security"
+          ],
+          "question": "Mã hóa (encryption) dữ liệu nhằm mục đích chính nào trong bảo mật mạng?",
+          "options": {
+            "A": "Tăng tốc độ truyền",
+            "B": "Đảm bảo tính bảo mật (confidentiality), ngăn người không có quyền đọc được nội dung dữ liệu",
+            "C": "Giảm dung lượng gói tin",
+            "D": "Tự động sửa lỗi đường truyền"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Mã hóa biến đổi dữ liệu gốc thành dạng không thể đọc được nếu không có khóa giải mã, bảo vệ tính bí mật khi dữ liệu bị chặn thu.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_041",
+          "topics": [
+            "network_security"
+          ],
+          "question": "Sự khác biệt giữa mã hóa đối xứng (symmetric) và bất đối xứng (asymmetric) là gì?",
+          "options": {
+            "A": "Đối xứng dùng cùng một khóa để mã hóa và giải mã; bất đối xứng dùng cặp khóa công khai/riêng tư khác nhau",
+            "B": "Hai loại này hoàn toàn giống nhau",
+            "C": "Bất đối xứng luôn không an toàn",
+            "D": "Đối xứng không thể giải mã được"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Mã hóa đối xứng (như AES) nhanh, dùng một khóa chung cho cả hai chiều; mã hóa bất đối xứng (như RSA) dùng khóa công khai để mã hóa và khóa riêng để giải mã.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_042",
+          "topics": [
+            "network_security"
+          ],
+          "question": "VPN (Virtual Private Network) có chức năng chính nào?",
+          "options": {
+            "A": "Tăng tốc độ Internet vô điều kiện",
+            "B": "Tạo một kết nối riêng tư, mã hóa qua mạng công khai (như Internet) giữa client và mạng đích",
+            "C": "Phân giải tên miền nhanh hơn",
+            "D": "Thay thế hoàn toàn cho firewall"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "VPN thiết lập một 'đường ống' (tunnel) được mã hóa qua mạng công khai, giúp truy cập an toàn vào mạng riêng và bảo vệ traffic khỏi bị nghe trộm.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_043",
+          "topics": [
+            "network_security"
+          ],
+          "question": "DDoS (Distributed Denial of Service) là kiểu tấn công nhằm mục đích gì?",
+          "options": {
+            "A": "Đánh cắp dữ liệu nhạy cảm một cách âm thầm",
+            "B": "Làm quá tải hệ thống/dịch vụ bằng lượng traffic lớn từ nhiều nguồn, khiến dịch vụ không thể phục vụ người dùng hợp lệ",
+            "C": "Mã hóa dữ liệu để tống tiền",
+            "D": "Chiếm quyền điều khiển router từ xa"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "DDoS huy động nhiều máy (thường là botnet) đồng loạt gửi traffic/yêu cầu tới mục tiêu, làm cạn kiệt tài nguyên và khiến dịch vụ ngừng hoạt động cho người dùng thật.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_044",
+          "topics": [
+            "network_security"
+          ],
+          "question": "Tấn công 'man-in-the-middle' (MITM) là gì?",
+          "options": {
+            "A": "Kẻ tấn công chèn vào giữa kênh giao tiếp của hai bên để nghe trộm hoặc thay đổi dữ liệu mà hai bên không biết",
+            "B": "Tấn công chỉ làm sập server bằng quá tải traffic",
+            "C": "Một loại virus lây qua email",
+            "D": "Kỹ thuật mã hóa dữ liệu an toàn"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Trong MITM, kẻ tấn công đứng giữa client và server, có thể đọc, chèn hoặc sửa đổi dữ liệu trao đổi mà cả hai phía tin rằng đang giao tiếp trực tiếp với nhau.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_045",
+          "topics": [
+            "socket_programming"
+          ],
+          "question": "Socket trong lập trình mạng là gì?",
+          "options": {
+            "A": "Một loại cáp mạng vật lý",
+            "B": "Một điểm cuối (endpoint) giao tiếp hai chiều giữa hai chương trình trên mạng, gắn với địa chỉ IP và port",
+            "C": "Một giao thức mã hóa",
+            "D": "Một loại router"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Socket là abstraction cho một endpoint kết nối, được xác định bởi cặp (địa chỉ IP, port), cho phép chương trình gửi/nhận dữ liệu qua mạng.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_046",
+          "topics": [
+            "socket_programming"
+          ],
+          "question": "Trong mô hình client-server cơ bản, luồng giao tiếp thường diễn ra như thế nào?",
+          "options": {
+            "A": "Client liên tục gửi mà không cần phản hồi",
+            "B": "Server lắng nghe (listen) ở một cổng, client kết nối (connect) tới, sau đó hai bên trao đổi dữ liệu qua socket đã thiết lập",
+            "C": "Cả hai bên đều không cần địa chỉ IP",
+            "D": "Client phải tự quản lý toàn bộ địa chỉ IP của server"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Server tạo socket, bind vào port và listen chờ kết nối; client tạo socket và connect tới server; sau khi kết nối thành công, hai bên gửi/nhận dữ liệu.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_047",
+          "topics": [
+            "socket_programming"
+          ],
+          "question": "Trình tự các bước cơ bản khi lập trình TCP socket phía server thường là gì?",
+          "options": {
+            "A": "connect → send → close",
+            "B": "socket → bind → listen → accept → gửi/nhận dữ liệu",
+            "C": "bind → connect → recv",
+            "D": "listen → socket → bind"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Phía server: tạo socket, bind vào địa chỉ/port, listen chờ kết nối đến, accept để chấp nhận kết nối từ client, rồi mới gửi/nhận dữ liệu.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_048",
+          "topics": [
+            "socket_programming"
+          ],
+          "question": "Socket blocking và non-blocking khác nhau như thế nào?",
+          "options": {
+            "A": "Blocking socket khiến luồng gọi phải chờ đến khi hoạt động (như recv) hoàn tất; non-blocking trả về ngay lập tức dù dữ liệu chưa sẵn sàng",
+            "B": "Không có sự khác biệt thực tế",
+            "C": "Non-blocking luôn chậm hơn blocking",
+            "D": "Blocking chỉ dùng được với UDP"
+          },
+          "correct_answer": "A",
+          "difficulty": "very_hard",
+          "explanation": "Với blocking socket, lệnh gọi (như recv/accept) sẽ tạm dừng chương trình cho đến khi có dữ liệu/kết nối; non-blocking trả về ngay (có thể báo chưa có dữ liệu) để chương trình tiếp tục xử lý khác.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_049",
+          "topics": [
+            "socket_programming"
+          ],
+          "question": "Vai trò của số hiệu cổng (port) khi mở một socket là gì?",
+          "options": {
+            "A": "Xác định ứng dụng/dịch vụ cụ thể trên một địa chỉ IP để dữ liệu được chuyển đến đúng chương trình",
+            "B": "Mã hóa dữ liệu gửi đi",
+            "C": "Quyết định băng thông tối đa",
+            "D": "Không có vai trò gì trong socket"
+          },
+          "correct_answer": "A",
+          "difficulty": "very_hard",
+          "explanation": "Một địa chỉ IP có thể chạy nhiều dịch vụ; port giúp phân biệt và định tuyến dữ liệu đến đúng tiến trình/ứng dụng đang lắng nghe trên cổng đó.",
+          "subject": "mang"
+        },
+        {
+          "id": "mang_050",
+          "topics": [
+            "socket_programming"
+          ],
+          "question": "Lập trình socket UDP khác TCP cơ bản ở điểm nào?",
+          "options": {
+            "A": "UDP không cần thiết lập kết nối (connectionless) trước khi gửi dữ liệu, không có bước handshake hay accept như TCP",
+            "B": "UDP luôn yêu cầu bind và listen như TCP",
+            "C": "UDP không thể gửi dữ liệu nhị phân",
+            "D": "Không có khác biệt nào trong lập trình"
+          },
+          "correct_answer": "A",
+          "difficulty": "very_hard",
+          "explanation": "Với UDP, bên gửi chỉ cần tạo socket và gọi sendto() tới địa chỉ đích mà không cần handshake hay duy trì kết nối như TCP (connect/accept).",
+          "subject": "mang"
+        }
+      ]
+    },
+    "hdh": {
+      "name": "Hệ điều hành",
+      "questions": [
+        {
+          "id": "hdh_001",
+          "topics": [
+            "process_management"
+          ],
+          "question": "Process (tiến trình) khác Program (chương trình) như thế nào?",
+          "options": {
+            "A": "Hoàn toàn giống nhau",
+            "B": "Program là chương trình tĩnh trên đĩa, process là một thực thể đang chạy với trạng thái, bộ nhớ, tài nguyên riêng",
+            "C": "Process chỉ tồn tại trên đĩa cứng",
+            "D": "Program luôn nhanh hơn process"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Program là tập lệnh thụ động lưu trên đĩa; khi được nạp và thực thi, hệ điều hành tạo ra một process — thực thể động có trạng thái, bộ nhớ và tài nguyên riêng.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_002",
+          "topics": [
+            "process_management"
+          ],
+          "question": "Một tiến trình trong hệ điều hành thường có những trạng thái (state) cơ bản nào?",
+          "options": {
+            "A": "New, Ready, Running, Waiting, Terminated",
+            "B": "Chỉ có Running và Stopped",
+            "C": "On và Off",
+            "D": "Compile và Execute"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Mô hình trạng thái tiến trình cơ bản gồm: mới tạo (new), sẵn sàng (ready), đang chạy (running), đang chờ (waiting/blocked), và đã kết thúc (terminated).",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_003",
+          "topics": [
+            "process_management"
+          ],
+          "question": "PCB (Process Control Block) dùng để lưu thông tin gì?",
+          "options": {
+            "A": "Mã nguồn của chương trình",
+            "B": "Trạng thái, thông tin định danh, con trỏ lệnh, thanh ghi, tài nguyên... của một tiến trình",
+            "C": "Danh sách file trên đĩa",
+            "D": "Lịch sử trình duyệt web"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "PCB là cấu trúc dữ liệu mà hệ điều hành dùng để lưu toàn bộ thông tin cần thiết quản lý một tiến trình, như trạng thái, PID, thanh ghi, con trỏ lệnh, bộ nhớ đã cấp.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_004",
+          "topics": [
+            "process_management"
+          ],
+          "question": "Chuyển đổi ngữ cảnh (context switching) là gì?",
+          "options": {
+            "A": "Việc lưu trạng thái tiến trình hiện tại và nạp trạng thái tiến trình khác để CPU chuyển sang thực thi",
+            "B": "Việc khởi động lại toàn bộ hệ điều hành",
+            "C": "Việc xóa toàn bộ tiến trình trong hệ thống",
+            "D": "Việc nén dữ liệu trên đĩa"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Context switch lưu trạng thái (thanh ghi, con trỏ lệnh...) của tiến trình đang chạy vào PCB, rồi nạp trạng thái tiến trình kế tiếp để CPU tiếp tục xử lý.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_005",
+          "topics": [
+            "process_management"
+          ],
+          "question": "Trong các hệ điều hành kiểu Unix, fork() có chức năng gì?",
+          "options": {
+            "A": "Xóa một tiến trình",
+            "B": "Tạo một tiến trình con là bản sao của tiến trình cha đang gọi nó",
+            "C": "Tạm dừng toàn bộ hệ thống",
+            "D": "Đổi tên tiến trình"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "fork() tạo ra một tiến trình con gần như là bản sao của tiến trình cha (cùng không gian địa chỉ logic ban đầu), thường kết hợp với exec() để chạy chương trình mới.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_006",
+          "topics": [
+            "process_management"
+          ],
+          "question": "Tiến trình 'zombie' trong hệ điều hành Unix/Linux là gì?",
+          "options": {
+            "A": "Tiến trình đang chạy bình thường",
+            "B": "Tiến trình đã kết thúc thực thi nhưng vẫn còn entry trong bảng tiến trình vì cha chưa đọc exit status",
+            "C": "Tiến trình bị virus tấn công",
+            "D": "Tiến trình ưu tiên cao nhất"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Process zombie đã hoàn thành nhưng PCB của nó vẫn tồn tại để tiến trình cha có thể lấy mã thoát (exit code) qua wait(); nếu cha không đọc, nó tồn tại như 'xác' trong bảng tiến trình.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_007",
+          "topics": [
+            "process_management"
+          ],
+          "question": "Tiến trình 'orphan' (mồ côi) xảy ra khi nào?",
+          "options": {
+            "A": "Khi tiến trình con kết thúc trước tiến trình cha",
+            "B": "Khi tiến trình cha kết thúc trước khi tiến trình con kết thúc, con được hệ thống (init/systemd) nhận làm cha mới",
+            "C": "Khi tiến trình không có PID",
+            "D": "Khi hệ thống khởi động lại"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Nếu cha kết thúc trước con, con trở thành orphan và thường được tiến trình init (PID 1) hoặc tiến trình hệ thống nhận làm cha mới để tránh trở thành zombie vĩnh viễn.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_008",
+          "topics": [
+            "thread"
+          ],
+          "question": "Thread (luồng) thường được mô tả là gì so với process?",
+          "options": {
+            "A": "Một process độc lập hoàn toàn",
+            "B": "Đơn vị thực thi nhẹ (lightweight) bên trong một process, chia sẻ không gian bộ nhớ với các thread khác cùng process",
+            "C": "Một thiết bị phần cứng riêng",
+            "D": "Một loại file hệ thống"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Thread là đơn vị thực thi nhỏ hơn process, các thread trong cùng process chia sẻ vùng nhớ (heap, code, data) nhưng có stack và thanh ghi riêng.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_009",
+          "topics": [
+            "thread"
+          ],
+          "question": "Lợi ích chính của đa luồng (multithreading) là gì?",
+          "options": {
+            "A": "Luôn làm chương trình chậm hơn",
+            "B": "Tận dụng tốt hơn CPU đa nhân, tăng khả năng đáp ứng (responsiveness) và chia nhỏ công việc xử lý song song",
+            "C": "Giảm độ phức tạp của code xuống mức tối thiểu",
+            "D": "Loại bỏ hoàn toàn nhu cầu đồng bộ hóa"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Multithreading cho phép nhiều luồng công việc chạy gần như đồng thời (đặc biệt trên CPU đa nhân), cải thiện hiệu năng và khả năng phản hồi của ứng dụng.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_010",
+          "topics": [
+            "thread"
+          ],
+          "question": "Thread cấp người dùng (user-level thread) khác thread cấp nhân (kernel-level thread) như thế nào?",
+          "options": {
+            "A": "User-level thread được quản lý bởi thư viện trong không gian người dùng, không cần kernel biết; kernel-level thread được kernel quản lý và lập lịch trực tiếp",
+            "B": "Hai loại này hoàn toàn giống nhau",
+            "C": "Kernel-level thread chạy chậm hơn vô điều kiện",
+            "D": "User-level thread luôn tận dụng được đa nhân tốt hơn kernel-level"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "User-level thread do thư viện runtime quản lý mà kernel không hề biết tới, nên chuyển đổi nhanh nhưng không tận dụng được đa nhân; kernel-level thread được OS lập lịch trực tiếp, tận dụng đa nhân tốt hơn nhưng tốn chi phí chuyển đổi cao hơn.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_011",
+          "topics": [
+            "thread"
+          ],
+          "question": "Các thread trong cùng một process chia sẻ tài nguyên nào, và có tài nguyên riêng nào?",
+          "options": {
+            "A": "Chia sẻ vùng nhớ code/data/heap, nhưng có stack và thanh ghi (registers) riêng",
+            "B": "Mỗi thread có không gian địa chỉ hoàn toàn độc lập như process",
+            "C": "Không chia sẻ gì cả",
+            "D": "Chia sẻ cả stack với nhau"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Thread cùng process chia sẻ code, data, heap để tiết kiệm bộ nhớ, nhưng mỗi thread vẫn cần stack và bộ thanh ghi riêng để thực thi độc lập.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_012",
+          "topics": [
+            "thread"
+          ],
+          "question": "Mô hình đa luồng many-to-one (nhiều thread người dùng map vào một thread kernel) có nhược điểm gì?",
+          "options": {
+            "A": "Không có nhược điểm nào",
+            "B": "Nếu một thread người dùng bị block (ví dụ chờ I/O), toàn bộ process bị block vì chỉ có một thread kernel",
+            "C": "Luôn tận dụng tối đa đa nhân CPU",
+            "D": "Yêu cầu phần cứng đặc biệt"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Vì chỉ có một thread kernel đại diện, khi một user thread blocking call (như I/O), toàn bộ process (mọi user thread khác) cũng bị chặn theo.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_013",
+          "topics": [
+            "thread"
+          ],
+          "question": "Race condition trong môi trường đa luồng xảy ra khi nào?",
+          "options": {
+            "A": "Khi chỉ có một thread duy nhất chạy",
+            "B": "Khi nhiều thread truy cập và thay đổi dữ liệu chia sẻ đồng thời mà không đồng bộ hóa, dẫn đến kết quả phụ thuộc vào thứ tự thực thi không xác định",
+            "C": "Khi CPU chạy quá chậm",
+            "D": "Khi process bị treo hoàn toàn"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Race condition xảy ra khi kết quả cuối cùng phụ thuộc vào thứ tự thread truy cập tài nguyên chia sẻ, do thiếu cơ chế đồng bộ (như mutex/lock) bảo vệ critical section.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_014",
+          "topics": [
+            "thread"
+          ],
+          "question": "Thread pool (nhóm luồng) được dùng để giải quyết vấn đề gì?",
+          "options": {
+            "A": "Tránh chi phí tạo/hủy thread liên tục bằng cách tái sử dụng một tập thread có sẵn cho nhiều tác vụ",
+            "B": "Tăng số lượng process trong hệ thống",
+            "C": "Mã hóa dữ liệu giữa các thread",
+            "D": "Xóa bỏ hoàn toàn nhu cầu đồng bộ hóa"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Tạo và hủy thread liên tục gây overhead; thread pool giữ sẵn một số thread, tái sử dụng để xử lý các tác vụ đến, giảm chi phí khởi tạo.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_015",
+          "topics": [
+            "cpu_scheduling"
+          ],
+          "question": "Thuật toán lập lịch FCFS (First-Come First-Served) có đặc điểm gì?",
+          "options": {
+            "A": "Tiến trình đến trước được phục vụ trước, đơn giản nhưng có thể gây hiệu ứng 'convoy' khi tiến trình dài chiếm CPU lâu",
+            "B": "Luôn ưu tiên tiến trình ngắn nhất",
+            "C": "Luôn là thuật toán preemptive",
+            "D": "Chỉ dùng được với một tiến trình"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "FCFS xử lý theo đúng thứ tự đến hàng đợi (giống FIFO), đơn giản để cài đặt nhưng nếu một tiến trình dài chạy trước sẽ làm các tiến trình ngắn phía sau phải chờ lâu (convoy effect).",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_016",
+          "topics": [
+            "cpu_scheduling"
+          ],
+          "question": "Thuật toán SJF (Shortest Job First) ưu tiên tiến trình nào?",
+          "options": {
+            "A": "Tiến trình có thời gian thực thi (burst time) ngắn nhất",
+            "B": "Tiến trình đến trước nhất",
+            "C": "Tiến trình có độ ưu tiên cao nhất do người dùng đặt",
+            "D": "Tiến trình chiếm nhiều bộ nhớ nhất"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "SJF chọn tiến trình có thời gian CPU burst dự kiến ngắn nhất để chạy trước, giúp giảm thời gian chờ trung bình, nhưng có thể gây starvation cho tiến trình dài.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_017",
+          "topics": [
+            "cpu_scheduling"
+          ],
+          "question": "Round Robin scheduling sử dụng khái niệm gì để chia sẻ CPU công bằng giữa các tiến trình?",
+          "options": {
+            "A": "Time quantum (lượng thời gian cố định) cấp cho mỗi tiến trình theo vòng tròn",
+            "B": "Độ ưu tiên tuyệt đối",
+            "C": "Kích thước bộ nhớ tiến trình sử dụng",
+            "D": "Số lượng file tiến trình đang mở"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Round Robin cấp cho mỗi tiến trình trong hàng đợi ready một khoảng thời gian cố định (time quantum); hết thời gian mà chưa xong, tiến trình bị đưa về cuối hàng đợi để tiến trình kế tiếp được chạy.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_018",
+          "topics": [
+            "cpu_scheduling"
+          ],
+          "question": "Lập lịch theo độ ưu tiên (priority scheduling) có thể gây ra vấn đề gì nếu không xử lý tốt?",
+          "options": {
+            "A": "Không có vấn đề nào",
+            "B": "Starvation (đói tài nguyên) — tiến trình ưu tiên thấp có thể không bao giờ được chạy nếu luôn có tiến trình ưu tiên cao hơn",
+            "C": "Luôn làm tăng thời gian chờ của tiến trình ưu tiên cao",
+            "D": "Chỉ áp dụng được cho hệ thống một CPU"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Nếu liên tục có tiến trình ưu tiên cao xuất hiện, tiến trình ưu tiên thấp có thể bị trì hoãn vô hạn (starvation); kỹ thuật aging thường được dùng để khắc phục.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_019",
+          "topics": [
+            "cpu_scheduling"
+          ],
+          "question": "Lập lịch preemptive khác non-preemptive như thế nào?",
+          "options": {
+            "A": "Preemptive cho phép hệ điều hành tạm ngắt một tiến trình đang chạy để chuyển CPU cho tiến trình khác; non-preemptive thì tiến trình giữ CPU đến khi tự kết thúc hoặc tự nhường",
+            "B": "Không có sự khác biệt nào",
+            "C": "Non-preemptive luôn nhanh hơn preemptive trong mọi trường hợp",
+            "D": "Preemptive chỉ áp dụng cho hệ thống không có ngắt (interrupt)"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Preemptive scheduling có thể ngắt tiến trình đang chạy (ví dụ khi hết time quantum hoặc có tiến trình ưu tiên cao hơn); non-preemptive để tiến trình tự nguyện trả CPU.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_020",
+          "topics": [
+            "cpu_scheduling"
+          ],
+          "question": "Một trong các mục tiêu chính khi thiết kế thuật toán lập lịch CPU là gì?",
+          "options": {
+            "A": "Chỉ tối đa hóa số lượng tiến trình tạo ra",
+            "B": "Cân bằng giữa hiệu suất sử dụng CPU, thông lượng (throughput), thời gian chờ và thời gian hoàn thành (turnaround time)",
+            "C": "Luôn ưu tiên tiến trình hệ thống bất kể ảnh hưởng",
+            "D": "Giảm dung lượng đĩa cứng sử dụng"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Các thuật toán lập lịch CPU thường được đánh giá và cân bằng giữa nhiều mục tiêu: tận dụng CPU cao, throughput tốt, thời gian chờ và turnaround time thấp, công bằng giữa các tiến trình.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_021",
+          "topics": [
+            "deadlock"
+          ],
+          "question": "Bốn điều kiện cần để xảy ra deadlock (theo Coffman) là gì?",
+          "options": {
+            "A": "Mutual exclusion, Hold and wait, No preemption, Circular wait",
+            "B": "Chỉ cần Mutual exclusion là đủ",
+            "C": "FIFO, LIFO, Priority, Round Robin",
+            "D": "Paging, Segmentation, Swapping, Caching"
+          },
+          "correct_answer": "A",
+          "difficulty": "very_hard",
+          "explanation": "Deadlock chỉ xảy ra khi đồng thời thỏa cả bốn điều kiện: loại trừ lẫn nhau, giữ tài nguyên và chờ thêm, không thể thu hồi tài nguyên cưỡng bức, và tồn tại chu trình chờ vòng tròn giữa các tiến trình.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_022",
+          "topics": [
+            "deadlock"
+          ],
+          "question": "Sự khác biệt giữa ngăn ngừa deadlock (prevention) và tránh deadlock (avoidance) là gì?",
+          "options": {
+            "A": "Hai phương pháp giống nhau hoàn toàn",
+            "B": "Prevention loại bỏ khả năng xảy ra một trong 4 điều kiện cần ngay từ thiết kế; avoidance cho phép các điều kiện tồn tại nhưng kiểm tra động trước khi cấp tài nguyên để tránh rơi vào trạng thái không an toàn",
+            "C": "Avoidance chỉ áp dụng sau khi deadlock đã xảy ra",
+            "D": "Prevention chỉ dùng cho hệ thống một tiến trình"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Prevention thiết kế hệ thống sao cho một trong bốn điều kiện deadlock không thể xảy ra; avoidance (như thuật toán Banker) cho phép hệ thống cấp tài nguyên động nhưng luôn đảm bảo trạng thái 'an toàn' (safe state).",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_023",
+          "topics": [
+            "deadlock"
+          ],
+          "question": "Thuật toán Banker's algorithm được dùng để làm gì?",
+          "options": {
+            "A": "Lập lịch CPU",
+            "B": "Tránh deadlock (deadlock avoidance) bằng cách kiểm tra trạng thái an toàn trước khi cấp tài nguyên cho tiến trình",
+            "C": "Quản lý bộ nhớ ảo",
+            "D": "Mã hóa dữ liệu hệ thống file"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Banker's algorithm mô phỏng việc cấp tài nguyên trước khi thực sự cấp, chỉ chấp thuận yêu cầu nếu hệ thống vẫn còn ở trạng thái an toàn (có thể hoàn thành mọi tiến trình theo một thứ tự nào đó).",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_024",
+          "topics": [
+            "deadlock"
+          ],
+          "question": "Trong đồ thị cấp phát tài nguyên (resource allocation graph) với mỗi tài nguyên chỉ có một instance, sự tồn tại của một chu trình (cycle) cho biết điều gì?",
+          "options": {
+            "A": "Hệ thống chắc chắn không có deadlock",
+            "B": "Hệ thống đang ở trạng thái deadlock",
+            "C": "Tiến trình đang chạy rất hiệu quả",
+            "D": "Không liên quan gì đến deadlock"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Với tài nguyên chỉ có một instance mỗi loại, một chu trình trong resource allocation graph là điều kiện cần và đủ để khẳng định deadlock đang xảy ra.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_025",
+          "topics": [
+            "deadlock"
+          ],
+          "question": "Deadlock khác starvation (đói tài nguyên) như thế nào?",
+          "options": {
+            "A": "Hai khái niệm hoàn toàn giống nhau",
+            "B": "Deadlock là các tiến trình chờ lẫn nhau vĩnh viễn theo chu trình; starvation là một tiến trình bị trì hoãn vô hạn (có thể không có chu trình chờ) do bị các tiến trình khác liên tục 'chen' trước",
+            "C": "Starvation chỉ xảy ra khi có deadlock",
+            "D": "Deadlock chỉ xảy ra với một tiến trình duy nhất"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Deadlock liên quan đến một chu trình chờ vòng tròn không lối thoát giữa các tiến trình; starvation là một tiến trình cụ thể mãi không được cấp tài nguyên/CPU dù không nhất thiết có deadlock.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_026",
+          "topics": [
+            "deadlock"
+          ],
+          "question": "Khi đã phát hiện deadlock, một phương pháp khắc phục (recovery) phổ biến là gì?",
+          "options": {
+            "A": "Chờ đợi vô thời hạn để hệ thống tự giải quyết",
+            "B": "Hủy (terminate) một hoặc nhiều tiến trình trong chu trình, hoặc thu hồi (preempt) tài nguyên từ một số tiến trình",
+            "C": "Khởi động lại toàn bộ hệ điều hành là cách duy nhất",
+            "D": "Tăng số lượng CPU"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Hai hướng khắc phục chính: chấm dứt một số tiến trình liên quan để phá vỡ chu trình chờ, hoặc thu hồi tài nguyên từ một số tiến trình (preemption) rồi cấp lại cho tiến trình khác.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_027",
+          "topics": [
+            "memory_management"
+          ],
+          "question": "Phân trang (paging) trong quản lý bộ nhớ là gì?",
+          "options": {
+            "A": "Chia bộ nhớ vật lý và logic thành các khối có kích thước cố định gọi là page/frame",
+            "B": "Chia bộ nhớ thành các đoạn có kích thước thay đổi tùy theo chương trình",
+            "C": "Xóa toàn bộ bộ nhớ khi hết dung lượng",
+            "D": "Một loại thuật toán mã hóa"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Paging chia không gian địa chỉ logic thành các page và bộ nhớ vật lý thành các frame có kích thước cố định bằng nhau, giúp cấp phát linh hoạt và giảm phân mảnh ngoài.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_028",
+          "topics": [
+            "memory_management"
+          ],
+          "question": "Phân đoạn (segmentation) khác phân trang (paging) ở điểm nào?",
+          "options": {
+            "A": "Segmentation chia bộ nhớ theo các đơn vị logic (segment) có kích thước thay đổi (như code, data, stack); paging chia theo khối kích thước cố định không quan tâm ý nghĩa logic",
+            "B": "Hai kỹ thuật hoàn toàn giống nhau",
+            "C": "Segmentation không thể kết hợp với paging",
+            "D": "Paging luôn gây phân mảnh ngoài nghiêm trọng hơn segmentation"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Segmentation phản ánh cấu trúc logic của chương trình (mỗi segment có thể có kích thước khác nhau), còn paging chia theo các khối kích thước cố định thuần kỹ thuật, không theo ý nghĩa chương trình.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_029",
+          "topics": [
+            "memory_management"
+          ],
+          "question": "Phân mảnh ngoài (external fragmentation) khác phân mảnh trong (internal fragmentation) như thế nào?",
+          "options": {
+            "A": "External fragmentation là các khoảng trống nhỏ rải rác giữa các vùng đã cấp phát không đủ lớn để dùng; internal fragmentation là khoảng trống dư trong chính một khối đã cấp phát do kích thước khối cố định",
+            "B": "Hai loại này hoàn toàn giống nhau",
+            "C": "Internal fragmentation chỉ xảy ra với segmentation",
+            "D": "External fragmentation chỉ xảy ra với paging"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "External fragmentation: tổng bộ nhớ trống đủ nhưng bị chia nhỏ rải rác không liền khối; internal fragmentation: bộ nhớ cấp dư bên trong một block/page cố định mà tiến trình không dùng hết.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_030",
+          "topics": [
+            "memory_management"
+          ],
+          "question": "Cặp thanh ghi base và limit dùng để làm gì trong bảo vệ bộ nhớ?",
+          "options": {
+            "A": "Mã hóa dữ liệu trong bộ nhớ",
+            "B": "Xác định vùng địa chỉ hợp lệ (từ base đến base+limit) mà một tiến trình được phép truy cập, ngăn truy cập ngoài vùng cho phép",
+            "C": "Tăng tốc độ CPU",
+            "D": "Lưu trữ mật khẩu hệ thống"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Base register chỉ địa chỉ bắt đầu, limit register chỉ độ dài vùng nhớ hợp lệ của tiến trình; CPU kiểm tra mọi truy cập có nằm trong khoảng này để bảo vệ tiến trình khác.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_031",
+          "topics": [
+            "memory_management"
+          ],
+          "question": "Phân vùng cố định (fixed partitioning) khác phân vùng động (dynamic partitioning) như thế nào?",
+          "options": {
+            "A": "Fixed partitioning chia bộ nhớ thành các vùng kích thước cố định định trước; dynamic partitioning cấp phát vùng nhớ vừa đủ theo kích thước thực tế của tiến trình",
+            "B": "Hai phương pháp hoàn toàn giống nhau",
+            "C": "Dynamic partitioning không gây ra phân mảnh",
+            "D": "Fixed partitioning luôn hiệu quả hơn dynamic"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Fixed partitioning định sẵn số lượng và kích thước các vùng nhớ (dễ gây internal fragmentation); dynamic partitioning cấp phát đúng kích thước cần thiết (dễ gây external fragmentation).",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_032",
+          "topics": [
+            "memory_management"
+          ],
+          "question": "Vì sao paging giúp giảm phân mảnh ngoài nhưng có thể gây phân mảnh trong?",
+          "options": {
+            "A": "Vì paging cấp phát theo các page/frame kích thước cố định, không còn các khoảng trống rải rác lớn, nhưng page cuối của tiến trình có thể không dùng hết nên dư thừa bên trong",
+            "B": "Vì paging không cấp phát bộ nhớ liên tục",
+            "C": "Vì paging không sử dụng frame",
+            "D": "Vì paging chỉ áp dụng cho bộ nhớ ảo"
+          },
+          "correct_answer": "A",
+          "difficulty": "hard",
+          "explanation": "Do các frame có kích thước bằng nhau và cố định, dữ liệu được xếp khít vào các frame (không còn khoảng trống rải rác giữa các block — hết external fragmentation), nhưng page cuối cùng của một tiến trình thường không lấp đầy hoàn toàn, gây internal fragmentation.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_033",
+          "topics": [
+            "virtual_memory"
+          ],
+          "question": "Mục đích chính của bộ nhớ ảo (virtual memory) là gì?",
+          "options": {
+            "A": "Tăng tốc độ CPU vật lý",
+            "B": "Cho phép chạy các tiến trình có kích thước lớn hơn bộ nhớ vật lý sẵn có, bằng cách dùng đĩa làm phần mở rộng cho RAM",
+            "C": "Mã hóa dữ liệu trong RAM",
+            "D": "Xóa bỏ hoàn toàn nhu cầu RAM"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Virtual memory tạo ảo giác về một không gian địa chỉ lớn hơn RAM thực tế, bằng cách hoán đổi (swap) các phần ít dùng ra đĩa và chỉ giữ phần cần thiết trong RAM.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_034",
+          "topics": [
+            "virtual_memory"
+          ],
+          "question": "Demand paging là gì?",
+          "options": {
+            "A": "Nạp toàn bộ tiến trình vào RAM ngay khi khởi động",
+            "B": "Chỉ nạp một page vào bộ nhớ vật lý khi nó thực sự được truy cập (theo nhu cầu), không nạp trước toàn bộ",
+            "C": "Xóa toàn bộ page không dùng ngay lập tức",
+            "D": "Một thuật toán mã hóa bộ nhớ"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Demand paging trì hoãn việc nạp page cho đến khi chương trình thực sự truy cập đến page đó, giúp tiết kiệm bộ nhớ và thời gian khởi động.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_035",
+          "topics": [
+            "virtual_memory"
+          ],
+          "question": "Page fault xảy ra khi nào?",
+          "options": {
+            "A": "Khi CPU truy cập một page không nằm trong bộ nhớ vật lý (RAM) hiện tại, cần nạp từ đĩa",
+            "B": "Khi CPU thực hiện phép cộng sai",
+            "C": "Khi tiến trình kết thúc bình thường",
+            "D": "Khi ổ cứng bị hỏng vật lý"
+          },
+          "correct_answer": "A",
+          "difficulty": "very_hard",
+          "explanation": "Page fault là một ngắt (interrupt) xảy ra khi tiến trình truy cập một địa chỉ ảo mà page tương ứng chưa được nạp vào RAM, buộc hệ điều hành phải nạp nó từ đĩa.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_036",
+          "topics": [
+            "virtual_memory"
+          ],
+          "question": "Thuật toán thay thế trang (page replacement) LRU (Least Recently Used) chọn page nào để loại bỏ?",
+          "options": {
+            "A": "Page được nạp vào đầu tiên",
+            "B": "Page ít được sử dụng gần đây nhất (lâu nhất chưa được truy cập)",
+            "C": "Page có kích thước lớn nhất",
+            "D": "Page được truy cập gần đây nhất"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "LRU dựa trên giả định page nào lâu nhất chưa được dùng tới thì khả năng cần dùng lại trong tương lai gần là thấp nhất, nên chọn loại bỏ page đó.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_037",
+          "topics": [
+            "virtual_memory"
+          ],
+          "question": "Hiện tượng thrashing trong quản lý bộ nhớ ảo là gì?",
+          "options": {
+            "A": "CPU hoạt động ở hiệu suất cao nhất",
+            "B": "Hệ thống dành quá nhiều thời gian hoán đổi (swap in/out) page giữa RAM và đĩa, khiến hiệu suất xử lý thực tế giảm mạnh",
+            "C": "Một kỹ thuật tăng tốc truy xuất bộ nhớ",
+            "D": "Hiện tượng chỉ xảy ra khi RAM còn rất nhiều dung lượng trống"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Thrashing xảy ra khi quá nhiều tiến trình cùng cạnh tranh bộ nhớ hạn chế, dẫn đến liên tục page fault và swap, CPU dành phần lớn thời gian xử lý page fault thay vì công việc thực sự.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_038",
+          "topics": [
+            "virtual_memory"
+          ],
+          "question": "TLB (Translation Lookaside Buffer) có vai trò gì trong quản lý bộ nhớ ảo?",
+          "options": {
+            "A": "Lưu trữ toàn bộ nội dung file trên đĩa",
+            "B": "Là bộ nhớ cache nhỏ, tốc độ cao lưu các ánh xạ địa chỉ ảo sang địa chỉ vật lý gần đây để tránh phải tra bảng trang đầy đủ mỗi lần truy cập",
+            "C": "Một thuật toán mã hóa dữ liệu",
+            "D": "Bộ điều khiển ổ cứng"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "TLB cache các ánh xạ (virtual page → physical frame) đã tra cứu gần đây, giúp tăng tốc đáng kể việc dịch địa chỉ so với việc luôn phải truy cập page table đầy đủ trong RAM.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_039",
+          "topics": [
+            "file_system"
+          ],
+          "question": "Hệ thống file (file system) có chức năng chính nào?",
+          "options": {
+            "A": "Quản lý CPU scheduling",
+            "B": "Tổ chức, lưu trữ, đặt tên và quản lý quyền truy cập dữ liệu trên thiết bị lưu trữ",
+            "C": "Quản lý kết nối mạng",
+            "D": "Biên dịch mã nguồn"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "File system cung cấp cách tổ chức dữ liệu thành file/thư mục, quản lý không gian lưu trữ, tên file, và kiểm soát quyền truy cập.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_040",
+          "topics": [
+            "file_system"
+          ],
+          "question": "Phương pháp cấp phát file liên tục (contiguous allocation) có nhược điểm chính nào?",
+          "options": {
+            "A": "Không có nhược điểm",
+            "B": "Dễ gây phân mảnh ngoài và khó mở rộng kích thước file sau khi đã cấp phát",
+            "C": "Truy cập tuần tự rất chậm",
+            "D": "Không thể truy cập ngẫu nhiên"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Cấp phát liên tục yêu cầu các block của file nằm liền kề nhau trên đĩa; theo thời gian dễ gây phân mảnh và khó mở rộng file mà không di chuyển dữ liệu.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_041",
+          "topics": [
+            "file_system"
+          ],
+          "question": "Cấp phát file theo chỉ mục (indexed allocation) hoạt động như thế nào?",
+          "options": {
+            "A": "Dùng một block chỉ mục (index block) chứa con trỏ tới tất cả các block dữ liệu thực sự của file",
+            "B": "Yêu cầu toàn bộ file phải liên tục trên đĩa",
+            "C": "Mỗi block dữ liệu tự liên kết tới block tiếp theo bằng con trỏ trong chính nó",
+            "D": "Không cần cấu trúc dữ liệu nào quản lý"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Indexed allocation dùng một block riêng (index block) lưu danh sách con trỏ đến tất cả các block dữ liệu của file, hỗ trợ truy cập ngẫu nhiên tốt hơn linked allocation.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_042",
+          "topics": [
+            "file_system"
+          ],
+          "question": "Inode trong các hệ thống file kiểu Unix lưu trữ thông tin gì?",
+          "options": {
+            "A": "Nội dung văn bản của file",
+            "B": "Metadata của file (quyền truy cập, owner, kích thước, con trỏ tới các block dữ liệu...), không lưu tên file",
+            "C": "Mật khẩu đăng nhập hệ thống",
+            "D": "Lịch sử trình duyệt"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Inode lưu các thuộc tính và con trỏ block dữ liệu của file; tên file thực ra được lưu riêng trong thư mục, trỏ tới số inode tương ứng.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_043",
+          "topics": [
+            "file_system"
+          ],
+          "question": "Journaling trong hệ thống file (ví dụ ext4, NTFS) có mục đích gì?",
+          "options": {
+            "A": "Tăng dung lượng đĩa cứng",
+            "B": "Ghi lại (log) các thay đổi trước khi áp dụng thật, giúp khôi phục nhanh và tránh hỏng dữ liệu khi mất điện/crash",
+            "C": "Mã hóa toàn bộ đĩa",
+            "D": "Xóa file tự động theo thời gian"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Journaling ghi nhật ký các thao tác sắp thực hiện trước khi commit thật vào hệ thống file, giúp phục hồi nhất quán nhanh hơn nếu hệ thống gặp sự cố giữa lúc ghi.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_044",
+          "topics": [
+            "file_system"
+          ],
+          "question": "Quyền truy cập file (file permission) như read/write/execute trong hệ thống kiểu Unix dùng để làm gì?",
+          "options": {
+            "A": "Tăng tốc độ đọc/ghi file",
+            "B": "Kiểm soát ai (owner, group, others) được phép đọc, ghi, hoặc thực thi một file/thư mục",
+            "C": "Mã hóa nội dung file",
+            "D": "Không có tác dụng thực tế"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Hệ thống quyền rwx cho owner/group/others kiểm soát chi tiết những hành động nào (đọc, ghi, thực thi) mà từng nhóm người dùng được phép thực hiện trên file/thư mục.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_045",
+          "topics": [
+            "synchronization"
+          ],
+          "question": "Race condition trong đồng bộ hóa tiến trình/luồng là gì?",
+          "options": {
+            "A": "Kết quả chương trình phụ thuộc vào thứ tự thực thi không xác định của các tiến trình/luồng truy cập dữ liệu chia sẻ",
+            "B": "Một tiến trình chạy nhanh hơn các tiến trình khác",
+            "C": "Lỗi cú pháp trong chương trình",
+            "D": "Hiện tượng chỉ xảy ra trên hệ thống một CPU"
+          },
+          "correct_answer": "A",
+          "difficulty": "very_hard",
+          "explanation": "Khi nhiều tiến trình/luồng cùng truy cập, sửa đổi dữ liệu chia sẻ mà không đồng bộ, kết quả cuối cùng phụ thuộc vào thứ tự thực thi ngẫu nhiên — đây chính là race condition.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_046",
+          "topics": [
+            "synchronization"
+          ],
+          "question": "Critical section (đoạn tương tranh) là gì?",
+          "options": {
+            "A": "Đoạn code chạy nhanh nhất trong chương trình",
+            "B": "Đoạn code truy cập tài nguyên/dữ liệu chia sẻ, cần được thực thi có kiểm soát để chỉ một tiến trình/luồng vào tại một thời điểm",
+            "C": "Đoạn code không bao giờ được thực thi",
+            "D": "Đoạn code xử lý lỗi"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Critical section là phần code thao tác trên tài nguyên chung; để tránh race condition, cần đảm bảo tại một thời điểm chỉ một tiến trình/luồng được thực thi trong đoạn này (mutual exclusion).",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_047",
+          "topics": [
+            "synchronization"
+          ],
+          "question": "Mutex khác semaphore đếm (counting semaphore) như thế nào?",
+          "options": {
+            "A": "Mutex chỉ có hai trạng thái khóa/mở và thường gắn với một chủ sở hữu cụ thể; semaphore đếm có thể quản lý nhiều instance tài nguyên cùng loại",
+            "B": "Hai khái niệm hoàn toàn giống nhau",
+            "C": "Semaphore chỉ dùng được trong một tiến trình duy nhất",
+            "D": "Mutex không thể dùng để bảo vệ critical section"
+          },
+          "correct_answer": "A",
+          "difficulty": "very_hard",
+          "explanation": "Mutex (mutual exclusion lock) thường biểu diễn quyền truy cập độc quyền (binary, có chủ sở hữu); semaphore đếm theo dõi số lượng tài nguyên khả dụng, cho phép nhiều tiến trình truy cập đồng thời tới giới hạn đó.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_048",
+          "topics": [
+            "synchronization"
+          ],
+          "question": "Đồng bộ hóa kém (thiếu cơ chế bảo vệ critical section hợp lý) có thể dẫn tới hiện tượng nào?",
+          "options": {
+            "A": "Tăng tốc chương trình",
+            "B": "Deadlock hoặc race condition do nhiều tiến trình/luồng giành quyền truy cập tài nguyên chung không kiểm soát",
+            "C": "Giảm dung lượng RAM sử dụng",
+            "D": "Không có ảnh hưởng nào"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Thiếu đồng bộ hợp lý có thể dẫn đến race condition (dữ liệu sai do tranh chấp) hoặc deadlock (nếu cơ chế lock dùng sai cách, ví dụ giữ lock chờ lẫn nhau).",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_049",
+          "topics": [
+            "synchronization"
+          ],
+          "question": "Bài toán producer-consumer (sản xuất - tiêu thụ) kinh điển minh họa vấn đề gì trong đồng bộ hóa?",
+          "options": {
+            "A": "Vấn đề định tuyến mạng",
+            "B": "Đồng bộ giữa các tiến trình sản xuất và tiêu thụ dữ liệu qua một buffer chung có kích thước hữu hạn, tránh ghi đè khi đầy hoặc đọc khi trống",
+            "C": "Vấn đề cấp phát bộ nhớ ảo",
+            "D": "Vấn đề định tuyến CPU"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Producer-consumer minh họa việc đồng bộ giữa bên tạo dữ liệu (producer) và bên xử lý dữ liệu (consumer) qua buffer chung, cần cơ chế (như semaphore) để producer chờ khi buffer đầy và consumer chờ khi buffer trống.",
+          "subject": "hdh"
+        },
+        {
+          "id": "hdh_050",
+          "topics": [
+            "synchronization"
+          ],
+          "question": "Semaphore nhị phân (binary semaphore) khác gì so với mutex về mặt khái niệm sử dụng?",
+          "options": {
+            "A": "Hoàn toàn không có sự khác biệt nào trong mọi tài liệu",
+            "B": "Binary semaphore có giá trị 0/1 dùng cho đồng bộ hóa nói chung (có thể được signal bởi tiến trình khác); mutex thường gắn chặt với khái niệm sở hữu và chỉ được mở khóa bởi chính tiến trình đã khóa nó",
+            "C": "Mutex chỉ dùng cho mạng máy tính",
+            "D": "Binary semaphore không thể dùng để bảo vệ critical section"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Tuy về giá trị cả hai có thể chỉ là 0/1, nhưng theo quy ước, mutex gắn với quyền sở hữu (ai khóa thì người đó phải mở), còn semaphore nhị phân thường dùng linh hoạt hơn cho tín hiệu giữa các tiến trình khác nhau.",
+          "subject": "hdh"
+        }
+      ]
+    },
+    "oop": {
+      "name": "Lập trình hướng đối tượng",
+      "questions": [
+        {
+          "id": "oop_001",
+          "subject": "oop",
+          "topics": [
+            "encapsulation"
+          ],
+          "question": "Encapsulation (đóng gói) trong OOP là gì?",
+          "options": {
+            "A": "Cho phép một lớp con kế thừa lớp cha",
+            "B": "Gói dữ liệu và phương thức xử lý dữ liệu đó vào cùng một đơn vị (class), giới hạn truy cập trực tiếp từ bên ngoài",
+            "C": "Cho phép nhiều lớp có cùng tên phương thức",
+            "D": "Ẩn toàn bộ phương thức của một lớp"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "Encapsulation gói thuộc tính và hành vi liên quan vào một class, kiểm soát quyền truy cập (thường qua private + getter/setter) để bảo vệ tính toàn vẹn dữ liệu."
+        },
+        {
+          "id": "oop_002",
+          "subject": "oop",
+          "topics": [
+            "encapsulation"
+          ],
+          "question": "Lợi ích chính của việc khai báo thuộc tính là `private` và truy cập qua getter/setter là gì?",
+          "options": {
+            "A": "Tăng tốc độ chạy chương trình",
+            "B": "Kiểm soát và xác thực (validate) giá trị trước khi gán, ẩn chi tiết cài đặt bên trong",
+            "C": "Giảm số dòng code cần viết",
+            "D": "Cho phép đa kế thừa"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "Getter/setter cho phép thêm logic kiểm tra (validate) khi đọc/ghi giá trị, đồng thời class có thể đổi cách lưu trữ bên trong mà không ảnh hưởng code dùng nó."
+        },
+        {
+          "id": "oop_003",
+          "subject": "oop",
+          "topics": [
+            "encapsulation"
+          ],
+          "question": "Access modifier nào giới hạn truy cập chỉ trong cùng một class?",
+          "options": {
+            "A": "public",
+            "B": "protected",
+            "C": "private",
+            "D": "default (package-private)"
+          },
+          "correct_answer": "C",
+          "difficulty": "easy",
+          "explanation": "`private` là mức truy cập hẹp nhất, chỉ cho phép các thành viên trong cùng class đó truy cập trực tiếp."
+        },
+        {
+          "id": "oop_004",
+          "subject": "oop",
+          "topics": [
+            "encapsulation"
+          ],
+          "question": "Vì sao không nên để các thuộc tính (field) của một class ở dạng `public` một cách tùy tiện?",
+          "options": {
+            "A": "Vì public luôn chạy chậm hơn private",
+            "B": "Vì cho phép code bên ngoài thay đổi trực tiếp trạng thái nội bộ, dễ gây dữ liệu không hợp lệ và khó kiểm soát thay đổi",
+            "C": "Vì Java không cho phép field public",
+            "D": "Vì public field tốn nhiều bộ nhớ hơn"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "Field public cho phép bất kỳ đoạn code nào gán giá trị bất hợp lệ mà không qua kiểm tra, phá vỡ tính toàn vẹn (invariant) mà class muốn đảm bảo."
+        },
+        {
+          "id": "oop_005",
+          "subject": "oop",
+          "topics": [
+            "encapsulation"
+          ],
+          "question": "`protected` trong Java cho phép truy cập từ đâu?",
+          "options": {
+            "A": "Chỉ trong chính class đó",
+            "B": "Trong cùng package và từ các lớp con (subclass) ở package khác",
+            "C": "Từ bất kỳ đâu trong chương trình",
+            "D": "Không cho phép truy cập từ bất kỳ đâu"
+          },
+          "correct_answer": "B",
+          "difficulty": "easy",
+          "explanation": "`protected` rộng hơn `private`: cho phép truy cập trong cùng package, và các subclass ở package khác cũng truy cập được qua kế thừa."
+        },
+        {
+          "id": "oop_006",
+          "subject": "oop",
+          "topics": [
+            "encapsulation"
+          ],
+          "question": "Một setter có kiểm tra điều kiện (ví dụ tuổi phải >= 0) trước khi gán giá trị thể hiện nguyên lý nào rõ nhất?",
+          "options": {
+            "A": "Inheritance",
+            "B": "Polymorphism",
+            "C": "Encapsulation — kiểm soát truy cập và đảm bảo dữ liệu hợp lệ",
+            "D": "Abstraction"
+          },
+          "correct_answer": "C",
+          "difficulty": "easy",
+          "explanation": "Đây chính là mục đích cốt lõi của encapsulation: kiểm soát cách dữ liệu được đọc/ghi để đảm bảo tính hợp lệ, không cho gán giá trị tùy ý từ bên ngoài."
+        },
+        {
+          "id": "oop_007",
+          "subject": "oop",
+          "topics": [
+            "inheritance"
+          ],
+          "question": "Kế thừa (inheritance) trong OOP cho phép điều gì?",
+          "options": {
+            "A": "Một class lấy lại (tái sử dụng) thuộc tính và phương thức của một class khác (lớp cha)",
+            "B": "Ẩn toàn bộ dữ liệu của một class",
+            "C": "Tạo nhiều instance của cùng một class",
+            "D": "Chuyển đổi kiểu dữ liệu tự động"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Kế thừa cho phép lớp con (subclass) tái sử dụng thuộc tính/phương thức của lớp cha (superclass), đồng thời có thể mở rộng hoặc ghi đè hành vi."
+        },
+        {
+          "id": "oop_008",
+          "subject": "oop",
+          "topics": [
+            "inheritance"
+          ],
+          "question": "Quan hệ kế thừa giữa lớp con và lớp cha thường được mô tả là quan hệ gì?",
+          "options": {
+            "A": "\"has-a\" (có một)",
+            "B": "\"is-a\" (là một)",
+            "C": "\"uses-a\" (sử dụng một)",
+            "D": "Không có quan hệ ngữ nghĩa nào"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Ví dụ: Dog kế thừa Animal thể hiện quan hệ \"Dog is-a Animal\" — lớp con là một dạng cụ thể hơn của lớp cha."
+        },
+        {
+          "id": "oop_009",
+          "subject": "oop",
+          "topics": [
+            "inheritance"
+          ],
+          "question": "Java có hỗ trợ một class kế thừa trực tiếp từ nhiều class (multiple inheritance) không?",
+          "options": {
+            "A": "Có, không giới hạn số class cha",
+            "B": "Không, một class chỉ extends được một class cha; đa kế thừa hành vi được thực hiện qua interface",
+            "C": "Có, nhưng tối đa 2 class cha",
+            "D": "Java không có khái niệm kế thừa"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Java cố tình không cho phép đa kế thừa class (tránh vấn đề \"kim cương\"/diamond problem), nhưng một class có thể implements nhiều interface."
+        },
+        {
+          "id": "oop_010",
+          "subject": "oop",
+          "topics": [
+            "inheritance"
+          ],
+          "question": "Từ khóa `super` trong Java thường được dùng để làm gì?",
+          "options": {
+            "A": "Tạo một class mới",
+            "B": "Gọi constructor hoặc phương thức của lớp cha từ lớp con",
+            "C": "Khai báo một phương thức trừu tượng",
+            "D": "Ngăn không cho class bị kế thừa thêm"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "`super(...)` gọi constructor lớp cha, còn `super.method()` gọi lại phiên bản phương thức của lớp cha khi đã bị override ở lớp con."
+        },
+        {
+          "id": "oop_011",
+          "subject": "oop",
+          "topics": [
+            "inheritance"
+          ],
+          "question": "Method overriding khác method overloading như thế nào?",
+          "options": {
+            "A": "Hai khái niệm hoàn toàn giống nhau",
+            "B": "Overriding là lớp con định nghĩa lại phương thức cùng chữ ký với lớp cha; overloading là nhiều phương thức cùng tên nhưng khác danh sách tham số trong cùng một class",
+            "C": "Overloading chỉ xảy ra giữa lớp cha và lớp con",
+            "D": "Overriding chỉ áp dụng cho constructor"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Overriding (đa hình runtime) cung cấp cài đặt riêng cho phương thức kế thừa; overloading (đa hình compile-time) định nghĩa nhiều phương thức cùng tên với tham số khác nhau."
+        },
+        {
+          "id": "oop_012",
+          "subject": "oop",
+          "topics": [
+            "inheritance"
+          ],
+          "question": "Constructor của lớp cha có được tự động kế thừa nguyên trạng bởi lớp con không?",
+          "options": {
+            "A": "Có, lớp con tự động có constructor giống hệt lớp cha",
+            "B": "Không, constructor không được kế thừa; lớp con phải định nghĩa constructor riêng (có thể gọi `super(...)` để chạy constructor cha)",
+            "C": "Có, nhưng chỉ với constructor không tham số",
+            "D": "Constructor luôn bị xóa khi kế thừa"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Constructor không phải là thành viên được kế thừa như field/method thường; lớp con cần constructor riêng và có thể chủ động gọi `super(...)` để khởi tạo phần của lớp cha."
+        },
+        {
+          "id": "oop_013",
+          "subject": "oop",
+          "topics": [
+            "inheritance"
+          ],
+          "question": "Khi lớp con override một phương thức, lớp con có thể thu hẹp (giảm) phạm vi truy cập (access modifier) của phương thức đó so với lớp cha không?",
+          "options": {
+            "A": "Được, miễn là tên phương thức giữ nguyên",
+            "B": "Không được — phương thức override phải có phạm vi truy cập rộng hơn hoặc bằng phương thức gốc ở lớp cha",
+            "C": "Luôn phải private",
+            "D": "Không có quy tắc nào về access modifier khi override"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Quy tắc override yêu cầu không được thu hẹp quyền truy cập (ví dụ không thể đổi từ public ở lớp cha thành private ở lớp con), để đảm bảo nguyên lý thay thế (Liskov Substitution)."
+        },
+        {
+          "id": "oop_014",
+          "subject": "oop",
+          "topics": [
+            "polymorphism"
+          ],
+          "question": "Đa hình (polymorphism) trong OOP nghĩa là gì?",
+          "options": {
+            "A": "Một class chỉ có thể có một instance",
+            "B": "Một interface/phương thức có thể có nhiều cách hiện thực khác nhau, được quyết định tùy theo đối tượng cụ thể",
+            "C": "Ẩn toàn bộ thuộc tính của class",
+            "D": "Không cho phép kế thừa"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Đa hình cho phép gọi cùng một phương thức trên các đối tượng thuộc các lớp khác nhau (cùng kế thừa một lớp cha/interface) nhưng cho ra hành vi riêng của từng lớp."
+        },
+        {
+          "id": "oop_015",
+          "subject": "oop",
+          "topics": [
+            "polymorphism"
+          ],
+          "question": "Đa hình tại thời điểm biên dịch (compile-time polymorphism) thường được thực hiện qua kỹ thuật nào?",
+          "options": {
+            "A": "Method overriding",
+            "B": "Method overloading",
+            "C": "Inheritance nhiều cấp",
+            "D": "Interface default method"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Overloading được trình biên dịch quyết định gọi phiên bản phương thức nào dựa trên kiểu/số lượng tham số ngay tại thời điểm biên dịch, nên gọi là đa hình tĩnh."
+        },
+        {
+          "id": "oop_016",
+          "subject": "oop",
+          "topics": [
+            "polymorphism"
+          ],
+          "question": "Đa hình tại thời điểm chạy (runtime polymorphism) trong Java dựa trên cơ chế nào?",
+          "options": {
+            "A": "Compile-time type checking",
+            "B": "Dynamic method dispatch — JVM xác định phiên bản phương thức thực thi dựa trên kiểu thực sự (runtime type) của đối tượng",
+            "C": "Static binding cố định lúc biên dịch",
+            "D": "Garbage collection"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Khi gọi một phương thức đã bị override qua một tham chiếu kiểu lớp cha, JVM tra cứu kiểu thực sự của đối tượng tại runtime để quyết định phiên bản nào được thực thi."
+        },
+        {
+          "id": "oop_017",
+          "subject": "oop",
+          "topics": [
+            "polymorphism"
+          ],
+          "question": "Upcasting (gán đối tượng lớp con cho biến kiểu lớp cha) hỗ trợ đa hình như thế nào?",
+          "options": {
+            "A": "Không liên quan gì đến đa hình",
+            "B": "Cho phép viết code xử lý chung dựa trên kiểu lớp cha/interface, nhưng khi gọi phương thức đã override, hành vi cụ thể của đối tượng con vẫn được thực thi",
+            "C": "Luôn gây lỗi runtime",
+            "D": "Biến mất khả năng gọi phương thức của lớp con"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Upcasting cho phép một mảng/danh sách kiểu Animal chứa cả Dog, Cat..., và khi gọi `animal.speak()`, dynamic dispatch vẫn chạy đúng phiên bản của Dog hoặc Cat tương ứng."
+        },
+        {
+          "id": "oop_018",
+          "subject": "oop",
+          "topics": [
+            "polymorphism"
+          ],
+          "question": "Cho lớp Animal có phương thức `speak()`, và Dog, Cat override `speak()` theo cách riêng. Đây là ví dụ minh họa nguyên lý nào?",
+          "options": {
+            "A": "Encapsulation",
+            "B": "Polymorphism",
+            "C": "Abstraction thuần túy không liên quan kế thừa",
+            "D": "Composition"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Việc gọi `speak()` trên các đối tượng Dog/Cat (đều là Animal) cho ra hành vi khác nhau tùy theo lớp cụ thể chính là minh họa kinh điển của polymorphism."
+        },
+        {
+          "id": "oop_019",
+          "subject": "oop",
+          "topics": [
+            "polymorphism"
+          ],
+          "question": "Polymorphism giúp hỗ trợ nguyên lý Open/Closed (trong SOLID) như thế nào?",
+          "options": {
+            "A": "Không liên quan đến nhau",
+            "B": "Cho phép thêm hành vi mới (lớp con override phương thức) mà không cần sửa code đang dùng tham chiếu kiểu lớp cha/interface",
+            "C": "Buộc phải sửa lại toàn bộ code cũ mỗi khi thêm lớp con mới",
+            "D": "Loại bỏ hoàn toàn nhu cầu kế thừa"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Nhờ đa hình, code xử lý qua interface/lớp cha không cần thay đổi khi có thêm lớp con mới — hệ thống \"mở để mở rộng nhưng đóng để sửa đổi\"."
+        },
+        {
+          "id": "oop_020",
+          "subject": "oop",
+          "topics": [
+            "polymorphism"
+          ],
+          "question": "Khi override một phương thức, kiểu trả về (return type) của phương thức ghi đè có bắt buộc giống chính xác kiểu trả về gốc không?",
+          "options": {
+            "A": "Bắt buộc giống chính xác trong mọi trường hợp",
+            "B": "Không bắt buộc giống chính xác — được phép là kiểu con (covariant return type) của kiểu trả về gốc",
+            "C": "Phương thức override không được có kiểu trả về",
+            "D": "Chỉ áp dụng được với kiểu void"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "Java cho phép \"covariant return type\": phương thức override có thể trả về một kiểu là subtype của kiểu trả về ở phương thức gốc trong lớp cha."
+        },
+        {
+          "id": "oop_021",
+          "subject": "oop",
+          "topics": [
+            "abstraction"
+          ],
+          "question": "Trừu tượng hóa (abstraction) trong OOP nhằm mục đích gì?",
+          "options": {
+            "A": "Tăng số lượng class trong chương trình",
+            "B": "Ẩn chi tiết cài đặt phức tạp, chỉ hiển thị những đặc điểm/hành vi cần thiết cho người dùng class đó",
+            "C": "Cho phép một class có nhiều instance cùng lúc",
+            "D": "Ngăn không cho kế thừa"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Abstraction tập trung vào \"cái gì\" một đối tượng làm được thay vì \"làm như thế nào\", giúp người dùng class không cần quan tâm chi tiết cài đặt bên trong."
+        },
+        {
+          "id": "oop_022",
+          "subject": "oop",
+          "topics": [
+            "abstraction"
+          ],
+          "question": "Một abstract class trong Java có thể chứa phương thức đã có cài đặt cụ thể (không chỉ abstract method) không?",
+          "options": {
+            "A": "Không, abstract class chỉ chứa abstract method",
+            "B": "Có, abstract class có thể có cả phương thức cụ thể và abstract method",
+            "C": "Chỉ được chứa constructor",
+            "D": "Abstract class không thể có phương thức nào"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Khác với interface truyền thống, abstract class có thể vừa cung cấp cài đặt mặc định cho một số phương thức, vừa khai báo abstract method buộc lớp con phải tự cài đặt."
+        },
+        {
+          "id": "oop_023",
+          "subject": "oop",
+          "topics": [
+            "abstraction"
+          ],
+          "question": "Có thể tạo trực tiếp một instance (dùng `new`) từ một abstract class không?",
+          "options": {
+            "A": "Có, không có hạn chế nào",
+            "B": "Không — abstract class không thể được khởi tạo trực tiếp, chỉ có thể khởi tạo qua lớp con cụ thể (concrete subclass)",
+            "C": "Chỉ được nếu abstract class không có abstract method nào",
+            "D": "Chỉ được trong constructor của lớp khác"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Abstract class đại diện cho một khái niệm chưa hoàn chỉnh (còn abstract method chưa cài đặt), nên Java cấm khởi tạo trực tiếp; phải qua một lớp con đã cài đặt đầy đủ."
+        },
+        {
+          "id": "oop_024",
+          "subject": "oop",
+          "topics": [
+            "abstraction"
+          ],
+          "question": "Một abstract method trong lớp con cụ thể (concrete subclass) có bắt buộc phải được cài đặt (override) không?",
+          "options": {
+            "A": "Không bắt buộc",
+            "B": "Bắt buộc — nếu lớp con không phải là abstract class, nó phải override toàn bộ abstract method còn lại để trở thành lớp cụ thể",
+            "C": "Chỉ bắt buộc với phương thức private",
+            "D": "Chỉ áp dụng cho interface, không áp dụng cho abstract class"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Nếu một lớp con không cài đặt đủ abstract method được kế thừa, nó vẫn phải là abstract class; chỉ lớp cụ thể (concrete) mới buộc phải hoàn thiện toàn bộ abstract method."
+        },
+        {
+          "id": "oop_025",
+          "subject": "oop",
+          "topics": [
+            "abstraction"
+          ],
+          "question": "Abstraction khác Encapsulation chủ yếu ở điểm nào?",
+          "options": {
+            "A": "Hai khái niệm hoàn toàn giống nhau, chỉ khác tên gọi",
+            "B": "Abstraction tập trung ẩn độ phức tạp ở mức thiết kế (cái gì cần lộ ra), còn Encapsulation tập trung bảo vệ/ kiểm soát truy cập dữ liệu ở mức cài đặt (làm sao để giấu)",
+            "C": "Encapsulation chỉ áp dụng cho interface",
+            "D": "Abstraction chỉ áp dụng được với kiểu dữ liệu nguyên thủy"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Abstraction là việc thiết kế \"giao diện\" cần thiết và che đi sự phức tạp không liên quan; encapsulation là kỹ thuật cụ thể (access modifier, getter/setter) để thực hiện việc che giấu đó."
+        },
+        {
+          "id": "oop_026",
+          "subject": "oop",
+          "topics": [
+            "abstraction"
+          ],
+          "question": "Lớp `Shape` khai báo abstract method `area()`, còn `Circle`/`Rectangle` cài đặt `area()` theo công thức riêng. Đây minh họa rõ nhất nguyên lý nào?",
+          "options": {
+            "A": "Encapsulation",
+            "B": "Abstraction",
+            "C": "Chỉ là ví dụ overloading",
+            "D": "Không liên quan nguyên lý OOP nào"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "`Shape` định nghĩa một \"hợp đồng\" trừu tượng (phải có area()) mà không quan tâm công thức cụ thể — đúng bản chất của abstraction, dù cũng tận dụng kế thừa/đa hình để hiện thực."
+        },
+        {
+          "id": "oop_027",
+          "subject": "oop",
+          "topics": [
+            "interface"
+          ],
+          "question": "Interface trong Java về cơ bản định nghĩa điều gì?",
+          "options": {
+            "A": "Một tập hợp các thuộc tính private",
+            "B": "Một \"hợp đồng\" gồm các phương thức mà class implement nó phải cung cấp cài đặt",
+            "C": "Một class không thể bị kế thừa",
+            "D": "Một loại biến toàn cục"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Interface khai báo các phương thức (mặc định không có cài đặt, trừ default/static method) mà bất kỳ class nào implement nó đều phải cung cấp cài đặt cụ thể."
+        },
+        {
+          "id": "oop_028",
+          "subject": "oop",
+          "topics": [
+            "interface"
+          ],
+          "question": "Một class trong Java có thể implements bao nhiêu interface?",
+          "options": {
+            "A": "Chỉ 1",
+            "B": "Tối đa 2",
+            "C": "Nhiều interface cùng lúc (không giới hạn như extends class)",
+            "D": "0, interface không thể implement"
+          },
+          "correct_answer": "C",
+          "difficulty": "medium",
+          "explanation": "Khác với kế thừa class (chỉ 1 lớp cha), một class có thể implements nhiều interface, đây là cách Java hỗ trợ \"đa kế thừa hành vi\" một cách an toàn."
+        },
+        {
+          "id": "oop_029",
+          "subject": "oop",
+          "topics": [
+            "interface"
+          ],
+          "question": "Default method (Java 8+) trong interface có đặc điểm gì khác với phương thức interface truyền thống?",
+          "options": {
+            "A": "Default method có sẵn cài đặt cụ thể trong interface, class implement có thể dùng luôn hoặc override lại",
+            "B": "Default method không thể được gọi",
+            "C": "Default method chỉ tồn tại trong abstract class",
+            "D": "Default method bắt buộc phải là static"
+          },
+          "correct_answer": "A",
+          "difficulty": "medium",
+          "explanation": "Default method cho phép interface cung cấp cài đặt mặc định, giúp thêm phương thức mới vào interface mà không phá vỡ các class đã implement từ trước."
+        },
+        {
+          "id": "oop_030",
+          "subject": "oop",
+          "topics": [
+            "interface"
+          ],
+          "question": "Các field khai báo trong interface Java (nếu có) mặc định mang tính chất gì?",
+          "options": {
+            "A": "private và có thể thay đổi giá trị",
+            "B": "public static final — tức là hằng số dùng chung, không thể thay đổi",
+            "C": "protected và chỉ đọc trong package",
+            "D": "Không thể khai báo field trong interface"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Field trong interface Java tự động là `public static final`, nghĩa là hằng số toàn cục gắn với interface, không lưu trạng thái thay đổi được như field thông thường của object."
+        },
+        {
+          "id": "oop_031",
+          "subject": "oop",
+          "topics": [
+            "interface"
+          ],
+          "question": "Sử dụng interface để giao tiếp giữa các thành phần (thay vì phụ thuộc trực tiếp vào class cụ thể) hỗ trợ nguyên lý thiết kế nào?",
+          "options": {
+            "A": "Hard-coding trực tiếp implementation",
+            "B": "Loose coupling / Dependency Inversion — các thành phần phụ thuộc vào abstraction thay vì chi tiết cài đặt cụ thể",
+            "C": "Tăng sự phụ thuộc chặt (tight coupling) giữa các class",
+            "D": "Không có lợi ích thiết kế nào"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Khi code phụ thuộc vào interface, có thể thay đổi/thêm cài đặt cụ thể (implementation) khác nhau mà không ảnh hưởng code gọi — giảm sự phụ thuộc chặt giữa các module."
+        },
+        {
+          "id": "oop_032",
+          "subject": "oop",
+          "topics": [
+            "interface"
+          ],
+          "question": "Functional interface (dùng cho lambda expression trong Java) được định nghĩa là gì?",
+          "options": {
+            "A": "Interface có nhiều abstract method",
+            "B": "Interface chỉ có đúng một abstract method (có thể có thêm default/static method)",
+            "C": "Interface không có method nào",
+            "D": "Một abstract class đặc biệt"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Functional interface (ví dụ Runnable, Comparator) chỉ có một abstract method duy nhất, cho phép biểu diễn ngắn gọn bằng lambda expression."
+        },
+        {
+          "id": "oop_033",
+          "subject": "oop",
+          "topics": [
+            "solid_principles"
+          ],
+          "question": "Nguyên lý Single Responsibility Principle (SRP) trong SOLID phát biểu điều gì?",
+          "options": {
+            "A": "Một class nên xử lý càng nhiều việc càng tốt",
+            "B": "Một class chỉ nên có một lý do duy nhất để thay đổi (chỉ nên chịu trách nhiệm cho một nhiệm vụ)",
+            "C": "Một class chỉ được có một phương thức",
+            "D": "Một class không nên có thuộc tính nào"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "SRP khuyến nghị tách trách nhiệm rõ ràng: mỗi class chỉ tập trung giải quyết một vấn đề/nhiệm vụ cụ thể, giúp dễ bảo trì và kiểm thử."
+        },
+        {
+          "id": "oop_034",
+          "subject": "oop",
+          "topics": [
+            "solid_principles"
+          ],
+          "question": "Open/Closed Principle (OCP) khuyến nghị điều gì khi mở rộng hành vi của hệ thống?",
+          "options": {
+            "A": "Sửa trực tiếp code đã có sẵn mỗi khi cần thêm tính năng",
+            "B": "Hệ thống nên \"mở\" để mở rộng (thêm class/hành vi mới) nhưng \"đóng\" với việc sửa đổi code đã hoạt động ổn định",
+            "C": "Không bao giờ cho phép thêm class mới",
+            "D": "Chỉ áp dụng cho interface, không áp dụng cho class"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "OCP khuyến khích thiết kế qua abstraction (interface/abstract class) để thêm hành vi mới bằng cách viết thêm lớp con, thay vì sửa lại code đang chạy ổn định."
+        },
+        {
+          "id": "oop_035",
+          "subject": "oop",
+          "topics": [
+            "solid_principles"
+          ],
+          "question": "Liskov Substitution Principle (LSP) yêu cầu điều gì?",
+          "options": {
+            "A": "Lớp con phải có nhiều phương thức hơn lớp cha",
+            "B": "Đối tượng của lớp con phải có thể thay thế đối tượng của lớp cha mà không làm thay đổi hành vi đúng đắn của chương trình",
+            "C": "Lớp con không được override bất kỳ phương thức nào",
+            "D": "Mỗi lớp chỉ được có một lớp con duy nhất"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "LSP đảm bảo tính đúng đắn khi dùng đa hình: nếu code hoạt động đúng với đối tượng lớp cha, nó cũng phải hoạt động đúng khi thay bằng đối tượng lớp con bất kỳ."
+        },
+        {
+          "id": "oop_036",
+          "subject": "oop",
+          "topics": [
+            "solid_principles"
+          ],
+          "question": "Interface Segregation Principle (ISP) khuyến nghị điều gì?",
+          "options": {
+            "A": "Nên gộp tất cả phương thức vào một interface lớn duy nhất cho tiện quản lý",
+            "B": "Nên chia thành nhiều interface nhỏ, chuyên biệt, thay vì một interface lớn buộc class phải cài đặt cả những phương thức không liên quan đến nó",
+            "C": "Interface không nên có phương thức nào",
+            "D": "Chỉ nên dùng abstract class, không dùng interface"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "ISP tránh \"fat interface\" (interface cồng kềnh) — class implement không nên bị buộc phụ thuộc vào các phương thức mà nó không thực sự cần dùng."
+        },
+        {
+          "id": "oop_037",
+          "subject": "oop",
+          "topics": [
+            "solid_principles"
+          ],
+          "question": "Dependency Inversion Principle (DIP) khuyến nghị các module cấp cao nên phụ thuộc vào điều gì?",
+          "options": {
+            "A": "Phụ thuộc trực tiếp vào các class cụ thể (concrete class) ở cấp thấp",
+            "B": "Phụ thuộc vào abstraction (interface/abstract class) thay vì chi tiết cài đặt cụ thể",
+            "C": "Không nên có bất kỳ sự phụ thuộc nào giữa các module",
+            "D": "Luôn dùng biến static toàn cục để chia sẻ dữ liệu"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "DIP đề xuất cả module cấp cao và cấp thấp nên phụ thuộc vào abstraction chung, giúp dễ thay đổi implementation cụ thể mà không ảnh hưởng lẫn nhau."
+        },
+        {
+          "id": "oop_038",
+          "subject": "oop",
+          "topics": [
+            "solid_principles"
+          ],
+          "question": "Áp dụng các nguyên lý SOLID mang lại lợi ích chính nào cho codebase?",
+          "options": {
+            "A": "Giảm số lượng file trong project",
+            "B": "Tăng khả năng bảo trì, mở rộng và kiểm thử (testability) của hệ thống về lâu dài",
+            "C": "Luôn làm chương trình chạy nhanh hơn về tốc độ xử lý",
+            "D": "Loại bỏ hoàn toàn nhu cầu viết tài liệu"
+          },
+          "correct_answer": "B",
+          "difficulty": "hard",
+          "explanation": "SOLID không trực tiếp tối ưu tốc độ runtime, mà tập trung vào chất lượng thiết kế: code dễ thay đổi, dễ mở rộng, dễ test và ít lỗi phát sinh khi sửa đổi."
+        },
+        {
+          "id": "oop_039",
+          "subject": "oop",
+          "topics": [
+            "design_patterns"
+          ],
+          "question": "Singleton Pattern đảm bảo điều gì?",
+          "options": {
+            "A": "Một class có thể tạo vô số instance",
+            "B": "Một class chỉ có duy nhất một instance trong toàn bộ ứng dụng, kèm một điểm truy cập toàn cục đến instance đó",
+            "C": "Một class không thể được khởi tạo",
+            "D": "Hai class chia sẻ chung một interface"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Singleton giới hạn một class chỉ tạo được một instance (thường qua constructor private + phương thức static trả về instance dùng chung)."
+        },
+        {
+          "id": "oop_040",
+          "subject": "oop",
+          "topics": [
+            "design_patterns"
+          ],
+          "question": "Factory Pattern giải quyết vấn đề gì?",
+          "options": {
+            "A": "Đảm bảo một class chỉ có một instance",
+            "B": "Ủy quyền việc tạo đối tượng cho một phương thức/class riêng, giúp code gọi không cần biết chi tiết class cụ thể nào sẽ được khởi tạo",
+            "C": "Theo dõi sự thay đổi trạng thái và thông báo cho các đối tượng khác",
+            "D": "Thêm hành vi mới cho một đối tượng tại runtime"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Factory tách logic khởi tạo đối tượng ra khỏi code sử dụng, cho phép thay đổi/mở rộng loại đối tượng được tạo mà không cần sửa code gọi factory."
+        },
+        {
+          "id": "oop_041",
+          "subject": "oop",
+          "topics": [
+            "design_patterns"
+          ],
+          "question": "Observer Pattern dùng để giải quyết bài toán nào?",
+          "options": {
+            "A": "Giới hạn số instance của một class",
+            "B": "Định nghĩa cơ chế \"đăng ký - thông báo\": khi trạng thái một đối tượng (subject) thay đổi, mọi đối tượng quan sát (observer) đã đăng ký đều được thông báo tự động",
+            "C": "Tạo các đối tượng phức tạp theo từng bước",
+            "D": "Chuyển đổi interface không tương thích thành interface mong muốn"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Observer thiết lập quan hệ một-nhiều: subject duy trì danh sách observer, và tự động gọi lại (notify) các observer mỗi khi có thay đổi trạng thái — nền tảng của event-driven programming."
+        },
+        {
+          "id": "oop_042",
+          "subject": "oop",
+          "topics": [
+            "design_patterns"
+          ],
+          "question": "Strategy Pattern cho phép điều gì?",
+          "options": {
+            "A": "Chỉ cho phép một thuật toán duy nhất tồn tại trong toàn hệ thống",
+            "B": "Định nghĩa một họ thuật toán/hành vi có thể hoán đổi (interchangeable) cho nhau tại runtime, thông qua cùng một interface chung",
+            "C": "Đảm bảo một class chỉ có một instance",
+            "D": "Sao chép một đối tượng phức tạp"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Strategy đóng gói từng thuật toán/hành vi cụ thể thành các class riêng cùng implement một interface, cho phép đối tượng client chọn/đổi thuật toán linh hoạt mà không cần sửa code."
+        },
+        {
+          "id": "oop_043",
+          "subject": "oop",
+          "topics": [
+            "design_patterns"
+          ],
+          "question": "Decorator Pattern cho phép điều gì với một đối tượng?",
+          "options": {
+            "A": "Xóa bỏ hoàn toàn hành vi gốc của đối tượng",
+            "B": "Thêm hành vi/chức năng mới cho một đối tượng tại runtime bằng cách \"bọc\" (wrap) nó trong một đối tượng decorator khác, không cần sửa class gốc",
+            "C": "Giới hạn một class chỉ có một instance",
+            "D": "Chuyển một interface thành abstract class"
+          },
+          "correct_answer": "B",
+          "difficulty": "very_hard",
+          "explanation": "Decorator bọc đối tượng gốc bằng một lớp wrapper cùng implement interface chung, cho phép thêm/kết hợp linh hoạt nhiều hành vi bổ sung mà không cần sửa hoặc kế thừa cứng class gốc."
+        },
+        {
+          "id": "oop_044",
+          "subject": "oop",
+          "topics": [
+            "design_patterns"
+          ],
+          "question": "Design pattern thường được phân loại theo 3 nhóm chính nào?",
+          "options": {
+            "A": "Creational, Structural, Behavioral",
+            "B": "Public, Private, Protected",
+            "C": "Easy, Medium, Hard",
+            "D": "Frontend, Backend, Database"
+          },
+          "correct_answer": "A",
+          "difficulty": "very_hard",
+          "explanation": "Creational (liên quan tạo đối tượng, ví dụ Singleton/Factory), Structural (liên quan cấu trúc/kết hợp class, ví dụ Decorator/Adapter), và Behavioral (liên quan hành vi/giao tiếp giữa đối tượng, ví dụ Observer/Strategy)."
+        },
+        {
+          "id": "oop_045",
+          "subject": "oop",
+          "topics": [
+            "object_lifecycle"
+          ],
+          "question": "Constructor của một class được gọi khi nào?",
+          "options": {
+            "A": "Mỗi khi gọi một phương thức bất kỳ của class",
+            "B": "Khi một đối tượng (instance) mới của class được tạo ra bằng từ khóa `new`",
+            "C": "Chỉ khi chương trình kết thúc",
+            "D": "Không bao giờ được gọi tự động"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Constructor chạy đúng một lần tại thời điểm khởi tạo đối tượng, dùng để thiết lập trạng thái ban đầu (gán giá trị cho field) cho instance mới."
+        },
+        {
+          "id": "oop_046",
+          "subject": "oop",
+          "topics": [
+            "object_lifecycle"
+          ],
+          "question": "Default constructor (constructor mặc định) là gì?",
+          "options": {
+            "A": "Constructor có nhiều tham số nhất",
+            "B": "Constructor không có tham số mà compiler tự động sinh ra nếu class không định nghĩa constructor nào",
+            "C": "Constructor chỉ dùng để hủy đối tượng",
+            "D": "Một loại phương thức static đặc biệt"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Nếu một class không khai báo constructor nào, Java tự động cung cấp một constructor mặc định không tham số, không làm gì ngoài gọi `super()`."
+        },
+        {
+          "id": "oop_047",
+          "subject": "oop",
+          "topics": [
+            "object_lifecycle"
+          ],
+          "question": "Java có destructor giống C++ để dọn dẹp tài nguyên ngay khi đối tượng bị xóa không?",
+          "options": {
+            "A": "Có, dùng từ khóa `destructor`",
+            "B": "Không có destructor tường minh; việc giải phóng bộ nhớ được Garbage Collector (GC) tự động xử lý khi đối tượng không còn được tham chiếu",
+            "C": "Có, nhưng chỉ áp dụng cho abstract class",
+            "D": "Java không bao giờ giải phóng bộ nhớ"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Java quản lý bộ nhớ tự động qua Garbage Collector; lập trình viên không cần (và không có) destructor tường minh như trong C++, dù vẫn có thể override `finalize()` (không khuyến khích) hoặc dùng try-with-resources/AutoCloseable."
+        },
+        {
+          "id": "oop_048",
+          "subject": "oop",
+          "topics": [
+            "object_lifecycle"
+          ],
+          "question": "Field hoặc method khai báo `static` trong một class có đặc điểm gì?",
+          "options": {
+            "A": "Thuộc về từng instance riêng biệt, mỗi object có giá trị khác nhau",
+            "B": "Thuộc về class nói chung (chia sẻ chung giữa mọi instance), truy cập được mà không cần tạo object",
+            "C": "Không thể truy cập từ bên trong class đó",
+            "D": "Bắt buộc phải là private"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "`static` gắn với class chứ không gắn với từng đối tượng cụ thể — mọi instance của class chia sẻ chung một bản duy nhất của field/method static đó."
+        },
+        {
+          "id": "oop_049",
+          "subject": "oop",
+          "topics": [
+            "object_lifecycle"
+          ],
+          "question": "Từ khóa `this` trong một phương thức instance dùng để làm gì?",
+          "options": {
+            "A": "Tham chiếu đến lớp cha",
+            "B": "Tham chiếu đến đối tượng (instance) hiện tại đang gọi phương thức đó",
+            "C": "Tạo một interface mới",
+            "D": "Khai báo một biến static"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "`this` trỏ đến chính instance hiện tại, thường dùng để phân biệt field của object với tham số/biến cục bộ cùng tên, hoặc để gọi constructor khác trong cùng class."
+        },
+        {
+          "id": "oop_050",
+          "subject": "oop",
+          "topics": [
+            "object_lifecycle"
+          ],
+          "question": "Toán tử `==` so sánh hai object trong Java khác `.equals()` như thế nào?",
+          "options": {
+            "A": "Hoàn toàn giống nhau trong mọi trường hợp",
+            "B": "`==` so sánh hai tham chiếu có cùng trỏ đến một vùng nhớ (cùng object) hay không; `.equals()` (nếu được override) so sánh nội dung/giá trị logic của hai object",
+            "C": "`.equals()` luôn nhanh hơn `==`",
+            "D": "`==` chỉ dùng được với kiểu nguyên thủy (primitive)"
+          },
+          "correct_answer": "B",
+          "difficulty": "medium",
+          "explanation": "Với object, `==` kiểm tra tính đồng nhất tham chiếu (identity), còn `.equals()` (khi được override hợp lý, ví dụ trong String hay các class do người dùng định nghĩa) kiểm tra sự bằng nhau về nội dung/giá trị."
+        }
+      ]
+    }
+  }
+}

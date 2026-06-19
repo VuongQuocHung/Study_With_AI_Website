@@ -4,14 +4,16 @@
 # ═══════════════════════════════════════════════════════════════════════
 
 # ── Web Framework ─────────────────────────────────────────────────────
-fastapi>=0.115.0,<0.116
+fastapi>=0.116.0,<0.121               # >=0.116 để kéo starlette>=0.40 (tương thích streamlit trong env chung)
+starlette>=0.40.0,<0.49               # ép tối thiểu cho tương thích streamlit
 uvicorn[standard]>=0.34.0,<0.35
 pydantic>=2.11.0,<3
 pydantic-settings>=2.9.0,<3
 
 # ── LLM Clients ──────────────────────────────────────────────────────
-anthropic>=0.52.0,<1                  # Claude API (core/llm_client.py)
-google-genai>=1.0.0,<2                # Gemini SDK (embedding/gemini_embedder.py)
+openai>=1.50.0,<3                     # OpenAI SDK (chat + embeddings)
+# anthropic>=0.52.0,<1                 # Claude API (không dùng, giữ lại để chuyển đổi sau)
+# google-genai>=1.0.0,<2               # Gemini SDK (không dùng, giữ lại để chuyển đổi sau)
 
 # ── LangChain Core ───────────────────────────────────────────────────
 langchain>=0.3.25,<0.4
@@ -37,6 +39,9 @@ weaviate-client>=4.14.0,<5           # Weaviate client
 # ── BM25 Sparse Retrieval ───────────────────────────────────────────
 rank-bm25>=0.2.2,<0.3                # BM25 scoring (indexing/bm25_index.py)
 
+# ── Reranker (retrieval/reranker.py) ─────────────────────────────────
+cohere>=5.0.0,<6                     # Cohere rerank API (reranker_provider="cohere")
+
 # ── Document Loader (ingestion/loader.py) ────────────────────────────
 docling>=2.0.0,<3                     # Convert PDF/DOCX/HTML → Markdown (IBM Research)
 
@@ -50,3 +55,6 @@ torch>=2.7.0                         # PyTorch (HuggingFace models, CLIP, etc.)
 # ── ML / Scientific ─────────────────────────────────────────────────
 numpy>=1.26.0,<3                     # Numerical computing
 scipy>=1.14.0,<2                     # BKT fitting (optimize, stats)
+
+# ── System utils ─────────────────────────────────────────────────────
+psutil>=6.1.1,<7                     # ép tối thiểu cho tương thích crawl4ai trong env chung

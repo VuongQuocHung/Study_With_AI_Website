@@ -21,7 +21,34 @@ def evaluate_quiz(quiz: Quiz, answers: list[int]) -> AssessmentResult:
     Raises:
         ValueError: Nếu số lượng answers không khớp với số câu hỏi trong quiz.
     """
-    pass
+    if len(answers) != len(quiz.questions):
+        raise ValueError(
+            f"Số lượng answers ({len(answers)}) không khớp với số câu hỏi "
+            f"trong quiz ({len(quiz.questions)})"
+        )
+
+    topic_correct: dict[str, int] = {}
+    topic_total: dict[str, int] = {}
+    correct_count = 0
+
+    for question, answer_index in zip(quiz.questions, answers):
+        topic_total[question.topic] = topic_total.get(question.topic, 0) + 1
+        if answer_index == question.correct_index:
+            correct_count += 1
+            topic_correct[question.topic] = topic_correct.get(question.topic, 0) + 1
+
+    total_score = correct_count / len(quiz.questions) if quiz.questions else 0.0
+    topic_scores = {
+        topic: topic_correct.get(topic, 0) / total
+        for topic, total in topic_total.items()
+    }
+
+    return AssessmentResult(
+        total_score=total_score,
+        topic_scores=topic_scores,
+        ability_level=determine_ability_level(total_score),
+        weak_topics=identify_weak_topics(topic_scores),
+    )
 
 
 def determine_ability_level(total_score: float) -> str:
@@ -41,7 +68,16 @@ def determine_ability_level(total_score: float) -> str:
     Raises:
         ValueError: Nếu total_score nằm ngoài khoảng [0.0, 1.0].
     """
-    pass
+    if not 0.0 <= total_score <= 1.0:
+        raise ValueError(
+            f"total_score phải trong khoảng [0.0, 1.0], nhận được {total_score}"
+        )
+
+    if total_score < 0.5:
+        return "beginner"
+    if total_score <= 0.8:
+        return "intermediate"
+    return "advanced"
 
 
 def identify_weak_topics(
@@ -60,4 +96,8 @@ def identify_weak_topics(
     Returns:
         Danh sách tên topic cần ôn tập thêm, sắp xếp theo điểm tăng dần.
     """
-    pass
+    weak = [
+        (topic, score) for topic, score in topic_scores.items() if score < threshold
+    ]
+    weak.sort(key=lambda item: item[1])
+    return [topic for topic, _ in weak]

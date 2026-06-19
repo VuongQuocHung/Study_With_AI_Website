@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://user:pass@localhost:5432/ai_service"
 
     # ── LLM API Keys ──
-    ANTHROPIC_API_KEY: str = ""
+    # ANTHROPIC_API_KEY: str = ""    # không dùng, giữ lại để chuyển đổi sau
     OPENAI_API_KEY: str = ""
 
     # ── CORS ──
@@ -31,11 +31,11 @@ class Settings(BaseSettings):
     FSRS_MAXIMUM_INTERVAL: int = 365     # Max days between reviews
 
     # ── Content ──
-    CONTENT_LLM_MODEL: str = "claude-sonnet-4-20250514"
+    CONTENT_LLM_MODEL: str = "gpt-4o-mini"  # "claude-sonnet-4-20250514"
     CONTENT_MAX_TOKENS: int = 2048
 
     # ── Exam ──
-    EXAM_LLM_MODEL: str = "claude-sonnet-4-20250514"
+    EXAM_LLM_MODEL: str = "gpt-4o-mini"  # "claude-sonnet-4-20250514"
     EXAM_MAX_QUESTIONS_PER_REQUEST: int = 20
 
     model_config = {"env_file": ".env", "extra": "ignore"}

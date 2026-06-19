@@ -1,7 +1,7 @@
 """Hybrid Searcher — kết hợp semantic search (Qdrant) và keyword search (BM25).
 
 Luồng xử lý:
-    1. Embed query bằng GeminiEmbedder  → vector
+    1. Embed query bằng OpenAIEmbedder  → vector
     2. Semantic search trên Qdrant       → semantic_results
     3. BM25 keyword search               → bm25_results
     4. RRF fusion gộp hai danh sách      → merged_results
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from core.config import get_settings
 from core.logger import get_logger
-from embedding.gemini_embedder import GeminiEmbedder
+from embedding.openai_embedder import OpenAIEmbedder
 from indexing.bm25_index import BM25Index
 from models.schemas import SearchResult
 from retrieval.rrf_fusion import rrf_fusion
@@ -28,25 +28,25 @@ class HybridSearcher:
     """Chạy semantic search và BM25 search song song, sau đó gộp kết quả.
 
     Luồng xử lý:
-        1. Embed query bằng GeminiEmbedder
+        1. Embed query bằng OpenAIEmbedder
         2. Chạy semantic search trên Qdrant
         3. Chạy BM25 search
         4. Gộp kết quả bằng rrf_fusion()
         5. Áp dụng metadata filter nếu có
 
-    Class này giữ reference đến GeminiEmbedder, QdrantDB, và BM25Index.
+    Class này giữ reference đến OpenAIEmbedder, QdrantDB, và BM25Index.
     """
 
     def __init__(self) -> None:
         """Khởi tạo HybridSearcher.
 
-        Lấy các singleton instance: GeminiEmbedder, QdrantDB.
+        Lấy các singleton instance: OpenAIEmbedder, QdrantDB.
         Tạo BM25Index và thử load từ đĩa nếu có file index sẵn.
         """
         settings = get_settings()
 
         # Singleton instances
-        self._embedder = GeminiEmbedder()
+        self._embedder = OpenAIEmbedder()
         self._qdrant = QdrantDB()
 
         # BM25 — thử load từ đĩa, nếu không có thì giữ trạng thái chưa build

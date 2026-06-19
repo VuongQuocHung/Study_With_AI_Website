@@ -75,6 +75,20 @@
                 "file_system":        {"preset": "medium"},
                 "synchronization":    {"preset": "very_hard", "p_init": 0.05, "p_learn": 0.12}
             }
+        },
+
+        "oop": {
+            "name": "Lập trình hướng đối tượng",
+            "topics": {
+                "encapsulation":       {"preset": "easy", "p_init": 0.15},
+                "inheritance":         {"preset": "medium"},
+                "polymorphism":        {"preset": "hard"},
+                "abstraction":         {"preset": "medium", "p_init": 0.12},
+                "interface":           {"preset": "medium", "p_learn": 0.18},
+                "solid_principles":    {"preset": "hard", "p_init": 0.08},
+                "design_patterns":     {"preset": "very_hard", "p_init": 0.05},
+                "object_lifecycle":    {"preset": "medium"}
+            }
         }
     }
 }
