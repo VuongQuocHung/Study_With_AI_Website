@@ -6,13 +6,17 @@ Two dataset modes are supported:
                 Source:  data/documents/01_raw
                 Output:  data/documents/02_standardized
 
-    exams       Full three-stage pipeline.
+    exams       Full five-stage pipeline.
                 Stage 1  01_pdf_to_md.py + 02_postprocess_md.py + 03_download_images.py
                          01_raw → 02_standardized
                 Stage 2  04_build_qa_dataset.ipynb
                          02_standardized → 03_aggregated
                 Stage 3  05_clean_split.py
                          03_aggregated → 04_curated
+                Stage 4  06_classify_difficulty.py
+                         04_curated (unlabeled.json) → 05_llm_labeled
+                Stage 5  07_filter_confident.py
+                         05_llm_labeled → 06_confident
 
 Usage:
     python scripts/run.py                          # interactive dataset + folder/stage picker
@@ -22,7 +26,7 @@ Usage:
 
 Common flags:
     --dataset {documents,exams}   which dataset to process (skips the dataset menu)
-    --stages N [N ...]      exams only: stages to run (1, 2, 3, or "all")
+    --stages N [N ...]      exams only: stages to run (1, 2, 3, 4, 5, or "all")
     --folder NAME           stage 1: process this subfolder only (skips folder menu)
     --all                   stage 1: process all subfolders
     --force                 re-do existing outputs / re-download images
@@ -33,7 +37,8 @@ Common flags:
     --no-diagrams           stage 1: skip the PyMuPDF figure crop
     --no-images             stage 1: skip the remote-image download
     --no-zip                stage 1: don't build the intermediate zip
-    --keep-rejected         stage 3 (exams): also write rejected.json
+    --keep-rejected         stage 3 & 5 (exams): also write the discarded records
+    --min-confidence FLOAT  stage 5: minimum difficulty_confidence to keep a record (default: 0.8)
 """
 
 import argparse
@@ -55,6 +60,8 @@ _EXAMS_RAW       = _EXAMS_ROOT / "01_raw"
 _EXAMS_PROCESSED = _EXAMS_ROOT / "02_standardized"
 _EXAMS_AGGR      = _EXAMS_ROOT / "03_aggregated"
 _EXAMS_CURATED   = _EXAMS_ROOT / "04_curated"
+_EXAMS_LLM_LABELED = _EXAMS_ROOT / "05_llm_labeled"
+_EXAMS_CONFIDENT   = _EXAMS_ROOT / "06_confident"
 
 # Documents dataset — lives under data/documents/
 _DOCS_ROOT       = ROOT / "data" / "documents"
@@ -66,22 +73,33 @@ RAW_DIR        = _EXAMS_RAW
 PROCESSED_DIR  = _EXAMS_PROCESSED
 AGGREGATED_DIR = _EXAMS_AGGR
 CURATED_DIR    = _EXAMS_CURATED
+LLM_LABELED_DIR = _EXAMS_LLM_LABELED
+CONFIDENT_DIR   = _EXAMS_CONFIDENT
 
 # Stage 1 sub-scripts (run in order)
 _S1_PDF    = SCRIPTS_DIR / "01_pdf_to_md.py"
 _S1_POST   = SCRIPTS_DIR / "02_postprocess_md.py"
 _S1_IMAGES = SCRIPTS_DIR / "03_download_images.py"
 
-# Stage 2 & 3 (exams only)
+# Stage 2 - 5 (exams only)
 STAGE2_NOTEBOOK = SCRIPTS_DIR / "04_build_qa_dataset.ipynb"
 STAGE3_SCRIPT   = SCRIPTS_DIR / "05_clean_split.py"
+STAGE4_SCRIPT   = SCRIPTS_DIR / "06_classify_difficulty.py"
+# 06_classify_difficulty.ipynb still exists for Kaggle's GPU bootstrap / interactive
+# use, but run.py drives the .py twin directly so progress streams live to the
+# terminal — nbconvert only writes cell output once the whole notebook finishes.
+STAGE5_SCRIPT   = SCRIPTS_DIR / "07_filter_confident.py"
 
-QA_JSON = _EXAMS_AGGR / "dataset_qa_all.json"
+QA_JSON          = _EXAMS_AGGR / "dataset_qa_all.json"
+UNLABELED_JSON   = _EXAMS_CURATED / "unlabeled.json"
+LLM_LABELED_JSON = _EXAMS_LLM_LABELED / "labeled_llm.json"
 
 STAGE_LABELS = {
-    1: ("Standardize",      "01_raw → 02_standardized"),
-    2: ("Build Q&A dataset","02_standardized → 03_aggregated"),
-    3: ("Clean & split",    "03_aggregated → 04_curated"),
+    1: ("Standardize",         "01_raw → 02_standardized"),
+    2: ("Build Q&A dataset",   "02_standardized → 03_aggregated"),
+    3: ("Clean & split",       "03_aggregated → 04_curated"),
+    4: ("Classify difficulty", "04_curated → 05_llm_labeled"),
+    5: ("Filter by confidence", "05_llm_labeled → 06_confident"),
 }
 
 
@@ -252,6 +270,39 @@ def run_stage3(args: argparse.Namespace) -> None:
     _run(cmd)
 
 
+def run_stage4(args: argparse.Namespace) -> None:
+    _header("Stage 4 — Classify difficulty  (04_curated → 05_llm_labeled)")
+    if not UNLABELED_JSON.exists():
+        sys.exit(
+            f"\n✗ Stage 4 requires {UNLABELED_JSON}\n"
+            "  Run Stage 3 first to generate the unlabeled-records JSON."
+        )
+    LLM_LABELED_DIR.mkdir(parents=True, exist_ok=True)
+    # -u: unbuffered stdout, so progress prints live even if this run is piped/redirected
+    # (e.g. `| tee log.txt`) rather than only when stdout happens to be an interactive TTY.
+    cmd = [sys.executable, "-u", str(STAGE4_SCRIPT),
+           "--input", str(UNLABELED_JSON), "--outdir", str(LLM_LABELED_DIR)]
+    if args.force:
+        cmd.append("--force")
+    _run(cmd)
+
+
+def run_stage5(args: argparse.Namespace) -> None:
+    _header("Stage 5 — Filter by confidence  (05_llm_labeled → 06_confident)")
+    if not LLM_LABELED_JSON.exists():
+        sys.exit(
+            f"\n✗ Stage 5 requires {LLM_LABELED_JSON}\n"
+            "  Run Stage 4 first to generate the LLM-classified records."
+        )
+    CONFIDENT_DIR.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, str(STAGE5_SCRIPT), str(LLM_LABELED_JSON), "--outdir", str(CONFIDENT_DIR)]
+    if args.keep_rejected:
+        cmd.append("--keep-rejected")
+    if args.min_confidence is not None:
+        cmd += ["--min-confidence", str(args.min_confidence)]
+    _run(cmd)
+
+
 def _create_zip(folder: str | None, processed_dir: Path = _EXAMS_PROCESSED) -> None:
     scope = processed_dir / folder if folder else processed_dir
     zip_name = f"processed_md_{folder}.zip" if folder else "processed_md.zip"
@@ -328,7 +379,7 @@ def main() -> None:
     ap.add_argument("--dataset", choices=["documents", "exams"], default=None,
                     help="Which dataset to process (skips the dataset menu).")
     ap.add_argument("--stages", nargs="+", metavar="N",
-                    help='Exams only — stages to run: 1, 2, 3, or "all". Skips the interactive menu.')
+                    help='Exams only — stages to run: 1, 2, 3, 4, 5, or "all". Skips the interactive menu.')
     # Stage 1 options (apply to both datasets)
     ap.add_argument("--folder", default=None, help="Stage 1: process this subfolder (skips folder prompt).")
     ap.add_argument("--all", action="store_true", help="Stage 1: process all subfolders.")
@@ -343,8 +394,11 @@ def main() -> None:
     ap.add_argument("--no-diagrams", action="store_true", help="Stage 1: skip PyMuPDF figure crop.")
     ap.add_argument("--no-images", action="store_true", help="Stage 1: skip remote-image download.")
     ap.add_argument("--no-zip", action="store_true", help="Stage 1: skip the intermediate zip.")
-    # Stage 3 options (exams only)
-    ap.add_argument("--keep-rejected", action="store_true", help="Stage 3 (exams): also write rejected.json.")
+    # Stage 3 & 5 options (exams only)
+    ap.add_argument("--keep-rejected", action="store_true",
+                     help="Stage 3 & 5 (exams): also write the discarded records.")
+    ap.add_argument("--min-confidence", type=float, default=None,
+                     help="Stage 5 (exams): minimum difficulty_confidence to keep a record (default: 0.8).")
     args = ap.parse_args()
 
     # ------------------------------------------------------------------ #
@@ -372,7 +426,7 @@ def main() -> None:
                     if s.isdigit() and int(s) in STAGE_LABELS:
                         stages.append(int(s))
                     else:
-                        ap.error(f"Unknown stage '{s}'. Valid values: 1, 2, 3, all.")
+                        ap.error(f"Unknown stage '{s}'. Valid values: 1, 2, 3, 4, 5, all.")
                 stages = sorted(set(stages))
         else:
             stages = choose_stages()
@@ -397,6 +451,10 @@ def main() -> None:
                 run_stage2()
             elif stage == 3:
                 run_stage3(args)
+            elif stage == 4:
+                run_stage4(args)
+            elif stage == 5:
+                run_stage5(args)
 
     print("\n✅ Pipeline complete.")
 

@@ -17,7 +17,19 @@
       "Read(//proc/30598/**)",
       "Read(//proc/30601/**)",
       "Bash(ps -o pid,etimes -p 30601)",
-      "Bash(ps -o pid,etimes,stat -p 30601)"
+      "Bash(ps -o pid,etimes,stat -p 30601)",
+      "Bash(python3 -c ' *)",
+      "Bash(curl -s -m 2 http://localhost:11434)",
+      "Bash(echo \"exit code: $?\")",
+      "Bash(ollama list *)",
+      "Bash(curl -s -m 5 http://localhost:11434/api/chat -d '{\"model\":\"deepseek-r1:14b\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"stream\":false}')",
+      "Bash(curl -s -m 30 http://localhost:11434/api/chat -d '{\"model\":\"deepseek-r1:8b\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with only: ok\"}],\"stream\":false}')",
+      "Bash(timeout 60 python3 -c ' *)",
+      "Bash(timeout 30 python3 -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=60 scripts/06_classify_difficulty.ipynb)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(echo \"actual nbconvert exit code: $?\")",
+      "Bash(pkill -f \"jupyter.*06_classify_difficulty\")",
+      "Bash(pkill -f \"ipykernel.*06_classify\")"
     ]
   },
   "hooks": {
