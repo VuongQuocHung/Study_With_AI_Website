@@ -1,5 +1,11 @@
 """Pipeline runner — one command for the whole PDF/MD → curated dataset flow.
 
+Stage 0 (optional, either dataset) discovers and downloads source PDFs:
+
+    Stage 0     00_scrape_mit_ocw.py
+                Search MIT OCW → data/{documents,exams}/01_raw/<course_slug>/
+                (routes each course section to documents or exams by keyword)
+
 Two dataset modes are supported:
 
     documents   Runs scripts 01–03 only (pdf → md → postprocess → images).
@@ -23,13 +29,16 @@ Usage:
     python scripts/run.py --dataset documents      # documents mode, skips dataset menu
     python scripts/run.py --dataset exams          # exams mode, skips dataset menu
     python scripts/run.py --dataset exams --stages 1 --folder deep_learning --llm ollama --force
+    python scripts/run.py --scrape --keyword "deep learning" --dataset exams --stages 1
 
 Common flags:
     --dataset {documents,exams}   which dataset to process (skips the dataset menu)
     --stages N [N ...]      exams only: stages to run (1, 2, 3, 4, 5, or "all")
+    --scrape                stage 0: search & download MIT OCW PDFs before processing (either dataset)
+    --keyword KEYWORD       stage 0: MIT OCW search keyword or course URL (skips the prompt; implies --scrape)
     --folder NAME           stage 1: process this subfolder only (skips folder menu)
     --all                   stage 1: process all subfolders
-    --force                 re-do existing outputs / re-download images
+    --force                 re-do existing outputs / re-download images / re-download PDFs (stage 0)
     --llm {gemini,ollama,openai,none}   stage 1: LLM backend for math repair
     --ollama-model MODEL    stage 1: Ollama model (when --llm ollama)
     --openai-base-url URL   stage 1: base URL of OpenAI-compatible server (when --llm openai)
@@ -75,6 +84,9 @@ AGGREGATED_DIR = _EXAMS_AGGR
 CURATED_DIR    = _EXAMS_CURATED
 LLM_LABELED_DIR = _EXAMS_LLM_LABELED
 CONFIDENT_DIR   = _EXAMS_CONFIDENT
+
+# Stage 0 (optional, either dataset — routes downloads by section keyword)
+_S0_SCRAPE = SCRIPTS_DIR / "00_scrape_mit_ocw.py"
 
 # Stage 1 sub-scripts (run in order)
 _S1_PDF    = SCRIPTS_DIR / "01_pdf_to_md.py"
@@ -198,6 +210,16 @@ def _run(cmd: list[str], cwd: Path | None = None) -> None:
 
 def _header(label: str) -> None:
     print(f"\n{'=' * 64}\n▶  {label}\n{'=' * 64}")
+
+
+def run_stage0(args: argparse.Namespace) -> None:
+    _header("Stage 0 — Scrape MIT OCW  (MIT OCW search → 01_raw)")
+    cmd = [sys.executable, str(_S0_SCRAPE)]
+    if args.keyword:
+        cmd += ["--keyword", args.keyword]
+    if args.force:
+        cmd.append("--force")
+    _run(cmd)
 
 
 def run_stage1(folder: str | None, args: argparse.Namespace,
@@ -380,6 +402,11 @@ def main() -> None:
                     help="Which dataset to process (skips the dataset menu).")
     ap.add_argument("--stages", nargs="+", metavar="N",
                     help='Exams only — stages to run: 1, 2, 3, 4, 5, or "all". Skips the interactive menu.')
+    # Stage 0 options (apply to both datasets, runs before the dataset menu)
+    ap.add_argument("--scrape", action="store_true",
+                    help="Stage 0: search & download MIT OCW PDFs into 01_raw before processing.")
+    ap.add_argument("--keyword", default=None,
+                    help="Stage 0: MIT OCW search keyword or course URL (skips the prompt; implies --scrape).")
     # Stage 1 options (apply to both datasets)
     ap.add_argument("--folder", default=None, help="Stage 1: process this subfolder (skips folder prompt).")
     ap.add_argument("--all", action="store_true", help="Stage 1: process all subfolders.")
@@ -400,6 +427,12 @@ def main() -> None:
     ap.add_argument("--min-confidence", type=float, default=None,
                      help="Stage 5 (exams): minimum difficulty_confidence to keep a record (default: 0.8).")
     args = ap.parse_args()
+
+    # ------------------------------------------------------------------ #
+    # Step 0 — scrape MIT OCW (optional, feeds either dataset's 01_raw)  #
+    # ------------------------------------------------------------------ #
+    if args.scrape or args.keyword:
+        run_stage0(args)
 
     # ------------------------------------------------------------------ #
     # Step 1 — choose dataset                                             #

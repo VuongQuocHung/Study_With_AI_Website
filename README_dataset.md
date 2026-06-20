@@ -94,9 +94,13 @@ Each record in `dataset_qa_all.json` follows this structure:
 
 ## Pipeline
 
-Raw PDF and Markdown sources for the exams dataset are processed through five stages:
+Source PDFs can be discovered automatically (Stage 0) and are then processed through
+five stages for the exams dataset:
 
 ```
+MIT OCW search →  data/{exams,documents}/01_raw/
+   (Stage 0)
+
 data/exams/01_raw/   →  02_standardized/  →  03_aggregated/      →  04_curated/         →  05_llm_labeled/     →  06_confident/
   PDFs + .md             clean Markdown        dataset_qa_all.json     labeled.json            labeled_llm.json       confident_llm.json
                          + local images                                unlabeled.json
@@ -105,6 +109,7 @@ data/exams/01_raw/   →  02_standardized/  →  03_aggregated/      →  04_cur
 
 | Stage | Script | What it does |
 |-------|--------|--------------|
+| 0  | `scripts/00_scrape_mit_ocw.py` | Search MIT OpenCourseWare, pick a course, scrape its sidebar for resource sections, and download PDFs — routed by section keyword into `data/documents/01_raw/<course_slug>/` (lecture notes, readings, ...) or `data/exams/01_raw/<course_slug>/` (exams, quizzes, assignments, ...) |
 | 1a | `scripts/01_pdf_to_md.py` | Convert PDFs → Markdown via Marker (with optional LLM math repair); move stray `.md` files |
 | 1b | `scripts/02_postprocess_md.py` | Fix Marker artifacts: code block fences, inline math, table formatting |
 | 1c | `scripts/03_download_images.py` | Download remote images and rewrite links to local paths |
@@ -150,6 +155,12 @@ ollama pull deepseek-r1:8b   # or a larger size if you have the GPU headroom
 # Interactive — prompts you to pick dataset, stage(s), and folder
 python scripts/run.py
 
+# Stage 0 — search MIT OCW interactively, download PDFs, then carry on as usual
+python scripts/run.py --scrape
+
+# Stage 0 non-interactive (keyword or a pasted course URL), straight into exams stage 1
+python scripts/run.py --keyword "deep learning" --dataset exams --stages 1 --folder deep_learning
+
 # Exams dataset, all stages, specific folder
 python scripts/run.py --dataset exams --stages all --folder deep_learning
 
@@ -169,9 +180,11 @@ python scripts/run.py --dataset exams --stages 4 5 --keep-rejected --min-confide
 |------|-----------|-------------|
 | `--dataset documents\|exams` | — | Which dataset to process (skips the dataset menu) |
 | `--stages 1 2 3 4 5` or `all` | — | Which stages to run (skips interactive menu) |
+| `--scrape` | Stage 0 | Search & download MIT OCW PDFs into `01_raw` before processing (either dataset) |
+| `--keyword KEYWORD` | Stage 0 | MIT OCW search keyword or course URL (skips the prompt; implies `--scrape`) |
 | `--folder NAME` | Stage 1 | Process one subfolder of `data/exams/01_raw` |
 | `--all` | Stage 1 | Process all subfolders |
-| `--force` | Stage 1 & 4 | Re-do existing outputs / reclassify every record |
+| `--force` | Stage 0, 1 & 4 | Re-download PDFs / re-do existing outputs / reclassify every record |
 | `--llm gemini\|ollama\|openai\|none` | Stage 1 | LLM backend for math repair |
 | `--no-images` | Stage 1 | Skip remote image download |
 | `--no-zip` | Stage 1 | Skip intermediate zip |
@@ -219,6 +232,7 @@ your own confidence cutoff and merge deliberately.
 ```
 scripts/
 ├── run.py                                     # pipeline orchestrator
+├── 00_scrape_mit_ocw.py                       # stage 0: search MIT OCW, download PDFs into 01_raw
 ├── 01_pdf_to_md.py / 01_pdf_to_md.ipynb       # stage 1a: PDF → Markdown (local / Kaggle vllm)
 ├── 02_postprocess_md.py                       # stage 1b: fix Marker artifacts
 ├── 03_download_images.py                      # stage 1c: localise images
