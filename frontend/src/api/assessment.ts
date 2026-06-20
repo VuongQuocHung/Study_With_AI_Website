@@ -75,6 +75,34 @@ export async function submitAssessment(
   return res.json();
 }
 
+// ── Cập nhật BKT từ một lượt luyện tập (mini quiz do AI sinh trong LessonPage,
+//    hoặc bất kỳ nơi nào khác cần ghi nhận đúng/sai theo skill_id) ──
+export interface SkillResponseInput {
+  skill_id: string;
+  is_correct: boolean;
+  question_id?: string;
+}
+
+export interface BktUpdateResponse {
+  student_id: string;
+  updated_skills: SkillMastery[];
+  weak_skills: string[];
+}
+
+export async function submitBktResponses(
+  responses: SkillResponseInput[],
+  studentId?: string,
+): Promise<BktUpdateResponse> {
+  const id = studentId || getOrCreateStudentId();
+  const res = await fetch(`${API_BASE}/api/v1/bkt/update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ student_id: id, responses }),
+  });
+  if (!res.ok) throw new Error(`Không cập nhật được mức thành thạo (${res.status})`);
+  return res.json();
+}
+
 // ── BKT dashboard (khớp BKTDashboardResponse trong ai-service) ──
 export interface BktPriorityItem {
   skill_id: string;

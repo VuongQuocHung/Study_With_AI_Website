@@ -17,7 +17,13 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
 
     # ── CORS ──
-    ALLOWED_ORIGINS: List[str] = ["http://localhost:5173", "http://localhost:3000"]
+    # Vite tự tăng cổng (5173 -> 5174 -> 5175...) nếu cổng trước đã bị chiếm
+    # (ví dụ chạy `npm run dev` 2 lần). Khai báo sẵn vài cổng kế tiếp để
+    # tránh lỗi CORS âm thầm khi frontend vô tình chạy ở cổng khác 5173.
+    ALLOWED_ORIGINS: List[str] = [
+        "http://localhost:5173", "http://localhost:5174", "http://localhost:5175",
+        "http://localhost:3000",
+    ]
 
     # ── BKT ──
     BKT_MASTERY_THRESHOLD: float = 0.95  # P(L) threshold for mastery

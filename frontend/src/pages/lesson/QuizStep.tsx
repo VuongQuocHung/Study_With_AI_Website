@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, Badge } from '../../components/ui';
 import type { QuizQuestion } from '../../data/lessonData';
-import { CheckCircle2, XCircle, RotateCcw, ArrowRight } from 'lucide-react';
+import { submitBktResponses } from '../../api/assessment';
+import type { SkillMastery } from '../../api/assessment';
+import { CheckCircle2, XCircle, RotateCcw, ArrowRight, Loader2, TrendingUp } from 'lucide-react';
 
 interface Props {
   questions: QuizQuestion[];
-  subjectId: string;
+  topicId: string;
 }
 
 // ── Confetti CSS (keyframes injected via style tag) ──
@@ -60,13 +62,19 @@ function ConfettiEffect() {
   );
 }
 
-export default function QuizStep({ questions, subjectId }: Props) {
+export default function QuizStep({ questions, topicId }: Props) {
   const navigate = useNavigate();
   const [currentQ, setCurrentQ] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [finished, setFinished] = useState(false);
+
+  // Cập nhật mastery BKT cho topicId ngay khi làm xong quiz (gắn skill_id = topicId
+  // vì cả bài học chỉ xoay quanh đúng 1 topic BKT) — đóng vòng lặp BKT/FSRS.
+  const [submittingMastery, setSubmittingMastery] = useState(false);
+  const [updatedMastery, setUpdatedMastery] = useState<SkillMastery | null>(null);
+  const submittedRef = useRef(false);
 
   const q = questions[currentQ];
   const isCorrect = checked && selected === q?.correctAnswer;
@@ -91,6 +99,31 @@ export default function QuizStep({ questions, subjectId }: Props) {
       setChecked(false);
     }
   }
+
+  useEffect(() => {
+    if (!finished || submittedRef.current) return;
+    submittedRef.current = true;
+
+    const responses = Object.entries(answers).map(([questionId, selectedLabel]) => ({
+      skill_id: topicId,
+      question_id: questionId,
+      is_correct: questions.find((qq) => qq.id === questionId)?.correctAnswer === selectedLabel,
+    }));
+    if (responses.length === 0) return;
+
+    setSubmittingMastery(true);
+    submitBktResponses(responses)
+      .then((res) => {
+        // updated_skills có 1 phần tử cho MỖI response (không gộp theo skill_id),
+        // theo đúng thứ tự xử lý — lấy phần tử cuối cùng để có P(L) sau cùng,
+        // không phải sau câu đầu tiên.
+        const skills = res.updated_skills.filter((s) => s.skill_id === topicId);
+        const skill = skills[skills.length - 1];
+        if (skill) setUpdatedMastery(skill);
+      })
+      .catch(() => { /* cập nhật ngầm — không chặn UX nếu lỗi */ })
+      .finally(() => setSubmittingMastery(false));
+  }, [finished, answers, questions, topicId]);
 
   // ── Finished screen ──
   if (finished) {
@@ -123,8 +156,26 @@ export default function QuizStep({ questions, subjectId }: Props) {
           </div>
         </Card>
 
+        {/* Mastery BKT cập nhật sau quiz này */}
+        {submittingMastery ? (
+          <div className="mb-6 flex items-center justify-center gap-2 text-sm text-text-secondary">
+            <Loader2 className="h-4 w-4 animate-spin" /> Đang cập nhật mức thành thạo...
+          </div>
+        ) : updatedMastery ? (
+          <Card padding="md" className="mb-6 border-primary/20 bg-primary/5">
+            <div className="flex items-center justify-center gap-2 text-sm">
+              <TrendingUp className="h-4 w-4 text-primary" />
+              <span className="text-text-secondary">Mức thành thạo chủ đề này:</span>
+              <span className="font-bold text-primary">{Math.round(updatedMastery.p_mastery * 100)}%</span>
+              <Badge variant={updatedMastery.level === 'Yếu' ? 'danger' : updatedMastery.level === 'Trung bình' ? 'warning' : 'success'}>
+                {updatedMastery.level}
+              </Badge>
+            </div>
+          </Card>
+        ) : null}
+
         <div className="flex gap-3 justify-center">
-          <Button variant="outline" size="md" onClick={() => navigate(`/lesson/${subjectId}`)} icon={<RotateCcw className="h-4 w-4" />}>
+          <Button variant="outline" size="md" onClick={() => navigate(`/lesson/${topicId}`)} icon={<RotateCcw className="h-4 w-4" />}>
             Xem lại bài học
           </Button>
           <Button size="md" onClick={() => navigate('/study-plan')} icon={<ArrowRight className="h-4 w-4" />}>

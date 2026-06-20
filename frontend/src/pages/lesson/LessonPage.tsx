@@ -1,7 +1,11 @@
-import { useState } from 'react';
-import { lessonData } from '../../data/lessonData';
-import { Tag } from '../../components/ui';
-import { CheckCircle2 } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Tag, Button } from '../../components/ui';
+import { CheckCircle2, Loader2, AlertCircle, ArrowLeft } from 'lucide-react';
+import { generateStudyPackage, saveStudyPackage, loadStudyPackage } from '../../api/content';
+import type { StudyPackage } from '../../api/content';
+import { adaptStudyPackage } from '../../data/lessonData';
+import { TOPIC_META } from '../../data/bktTopics';
 import TheoryStep from './TheoryStep';
 import FlashcardStep from './FlashcardStep';
 import QuizStep from './QuizStep';
@@ -12,8 +16,6 @@ const STEPS = [
   { key: 'flashcard', label: 'Flashcard', icon: '🃏' },
   { key: 'quiz', label: 'Mini Quiz', icon: '📝' },
 ] as const;
-
-type StepKey = (typeof STEPS)[number]['key'];
 
 // ── Stepper component ──
 function Stepper({ current, completed }: { current: number; completed: Set<number> }) {
@@ -26,7 +28,6 @@ function Stepper({ current, completed }: { current: number; completed: Set<numbe
 
         return (
           <div key={step.key} className="flex items-center">
-            {/* Step circle */}
             <div className="flex flex-col items-center">
               <div
                 className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold transition-all duration-300 ${
@@ -48,7 +49,6 @@ function Stepper({ current, completed }: { current: number; completed: Set<numbe
               </span>
             </div>
 
-            {/* Connector line */}
             {idx < STEPS.length - 1 && (
               <div
                 className={`h-0.5 w-16 sm:w-24 mx-2 rounded-full transition-colors duration-300 ${
@@ -65,9 +65,40 @@ function Stepper({ current, completed }: { current: number; completed: Set<numbe
 
 // ── Main Lesson Page ──
 export default function LessonPage() {
+  const { topicId } = useParams<{ topicId: string }>();
+  const navigate = useNavigate();
+
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
-  const lesson = lessonData;
+
+  const [pkg, setPkg] = useState<StudyPackage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!topicId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    const cached = loadStudyPackage(topicId);
+    if (cached) {
+      setPkg(cached);
+      setLoading(false);
+      return;
+    }
+
+    generateStudyPackage(topicId)
+      .then((res) => {
+        if (cancelled) return;
+        saveStudyPackage(topicId, res);
+        setPkg(res);
+      })
+      .catch((err: Error) => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+
+    return () => { cancelled = true; };
+  }, [topicId]);
 
   function goToStep(nextStep: number) {
     setCompletedSteps((prev) => new Set(prev).add(step));
@@ -75,30 +106,49 @@ export default function LessonPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  if (!topicId) return null;
+
+  const topicName = TOPIC_META[topicId]?.name ?? topicId;
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
+        <p className="text-sm font-semibold text-text-primary mb-1">Đang sinh bài học cho "{topicName}"...</p>
+        <p className="text-xs text-text-secondary">AI đang soạn nội dung + flashcard + quiz, có thể mất 30-90s.</p>
+      </div>
+    );
+  }
+
+  if (error || !pkg) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center">
+        <AlertCircle className="h-10 w-10 text-danger mb-3" />
+        <p className="text-sm font-semibold text-text-primary mb-1">Không sinh được bài học</p>
+        <p className="text-xs text-text-secondary mb-4">{error ?? 'Lỗi không xác định'}</p>
+        <Button variant="primary" onClick={() => navigate('/study-plan')}>
+          <ArrowLeft className="h-4 w-4" /> Quay lại lộ trình
+        </Button>
+      </div>
+    );
+  }
+
+  const lesson = adaptStudyPackage(pkg);
+
   return (
     <div className="pb-8">
       {/* Page header */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="text-2xl">{lesson.icon}</span>
-        <h1 className="text-xl font-bold tracking-tight text-text-primary">
-          {lesson.subjectName} — {lesson.topicName}
-        </h1>
-        <Tag label="Bài học" color="secondary" />
+        <span className="text-2xl">📘</span>
+        <h1 className="text-xl font-bold tracking-tight text-text-primary">{topicName}</h1>
+        <Tag label="Bài học AI sinh" color="secondary" />
       </div>
 
-      {/* Stepper */}
       <Stepper current={step} completed={completedSteps} />
 
-      {/* Step content */}
-      {step === 0 && (
-        <TheoryStep sections={lesson.theorySections} onNext={() => goToStep(1)} />
-      )}
-      {step === 1 && (
-        <FlashcardStep flashcards={lesson.flashcards} onNext={() => goToStep(2)} />
-      )}
-      {step === 2 && (
-        <QuizStep questions={lesson.quizQuestions} subjectId={lesson.subjectId} />
-      )}
+      {step === 0 && <TheoryStep content={lesson.theoryContent} onNext={() => goToStep(1)} />}
+      {step === 1 && <FlashcardStep flashcards={lesson.flashcards} onNext={() => goToStep(2)} />}
+      {step === 2 && <QuizStep questions={lesson.quizQuestions} topicId={topicId} />}
     </div>
   );
 }

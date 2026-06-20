@@ -1,91 +1,115 @@
 # AI Service — Hệ thống AI học tập
 
-FastAPI-based AI microservice cho hệ thống học tập sinh viên PTIT.
+FastAPI-based AI microservice cho hệ thống học tập sinh viên PTIT. Xem
+[`docs/bkt-fsrs-pipeline.md`](../docs/bkt-fsrs-pipeline.md) ở root repo để biết
+chi tiết luồng BKT → FSRS kèm các case cụ thể.
 
-## Kiến trúc 4 Module AI
+## Cấu trúc
 
 ```
 ai-service/
 ├── src/
-│   ├── api/                    # FastAPI routers
-│   │   ├── bkt_router.py       # BKT endpoints
-│   │   ├── fsrs_router.py      # FSRS scheduling endpoints
-│   │   ├── content_router.py   # Content generation + Q&A endpoints
-│   │   └── exam_router.py      # Exam generation endpoints
+│   ├── api/                          # FastAPI routers
+│   │   ├── assessment_router.py      # Đề đánh giá năng lực đầu vào + chấm điểm
+│   │   ├── bkt_router.py             # Cập nhật/đọc mức thành thạo (BKT)
+│   │   ├── fsrs_router.py            # Lịch ôn flashcard + lộ trình ôn tập (BKT→FSRS)
+│   │   ├── content_router.py         # Sinh content/quiz/flashcard (RAG) + chatbot Q&A
+│   │   └── exam_router.py            # Sinh đề thi bằng LLM
 │   │
-│   ├── modules/                # 4 AI modules chính
-│   │   ├── bkt/                # Module 1: Bayesian Knowledge Tracing
-│   │   │   ├── model.py        # BKT model (Bayesian update)
-│   │   │   ├── tracker.py      # Multi-skill student tracker
-│   │   │   └── fitting.py      # EM parameter fitting
+│   ├── modules/
+│   │   ├── bkt/                      # Bayesian Knowledge Tracing
+│   │   │   ├── model.py              # BKTParams, SkillState, BKTModel (Bayesian update)
+│   │   │   ├── tracker.py            # StudentTracker — nhiều skill/student, đọc bkt_topics.json
+│   │   │   ├── bkt_topics.json       # Taxonomy topic theo môn + tham số BKT từng topic
+│   │   │   ├── topic_labels.py       # topic_id → tên tiếng Việt (dùng làm query cho RAG)
+│   │   │   ├── registry.py           # In-memory tracker store theo student_id
+│   │   │   └── fitting.py            # EM parameter fitting
 │   │   │
-│   │   ├── fsrs/               # Module 2: Free Spaced Repetition
-│   │   │   ├── scheduler.py    # FSRS v4 algorithm core
-│   │   │   ├── optimizer.py    # Parameter optimization
-│   │   │   └── models.py       # Card, ReviewLog data models
+│   │   ├── fsrs/                     # Free Spaced Repetition Scheduler
+│   │   │   ├── scheduler.py          # FSRS v4 algorithm core
+│   │   │   ├── models.py             # Card, ReviewLog
+│   │   │   ├── bkt_bridge.py         # Map kết quả BKT → lịch FSRS (chỉ topic Yếu/Trung bình)
+│   │   │   ├── registry.py           # In-memory card store theo student_id
+│   │   │   └── optimizer.py          # Parameter optimization
 │   │   │
-│   │   ├── content/            # Module 3: Content Generation + Q&A
-│   │   │   ├── generator.py    # Lesson content generation
-│   │   │   ├── qa_engine.py    # Student Q&A with RAG
-│   │   │   ├── summarizer.py   # Curriculum summarization
-│   │   │   └── prompts.py      # System prompts & templates
+│   │   ├── content/                  # RAG: retrieval + generation
+│   │   │   ├── rag_engine.py         # Facade: answer(), create_study_package()
+│   │   │   ├── ingestion/            # Load + chunk tài liệu giáo trình (PDF/Markdown)
+│   │   │   ├── embedding/            # OpenAI/Gemini embedder
+│   │   │   ├── indexing/             # BM25 sparse index
+│   │   │   ├── vectordb/             # Qdrant client
+│   │   │   ├── retrieval/            # Hybrid search (semantic + BM25) + rerank (Cohere/Jina)
+│   │   │   ├── generation/           # OpenAI client, prompt builder, generation pipeline
+│   │   │   ├── output/               # quiz_generator, flashcard_generator, content_generator
+│   │   │   ├── student/              # StudentProfile (ability_level, weak_topics)
+│   │   │   └── models/schemas.py     # StudyPackage, Quiz, Question, Flashcard, ReviewSession
 │   │   │
-│   │   └── exam/               # Module 4: Exam Generation
-│   │       ├── generator.py    # Question generation from curriculum
-│   │       ├── difficulty.py   # Difficulty calibration
-│   │       └── validator.py    # Generated question validation
+│   │   └── exam/                     # Sinh đề thi
+│   │       ├── generator.py          # Gọi LLM sinh câu hỏi theo môn/độ khó
+│   │       ├── question_bank.py      # Đọc ngân hàng câu hỏi đánh giá năng lực (assessment_bank.json)
+│   │       ├── difficulty.py         # Difficulty calibration (TODO)
+│   │       └── validator.py          # Validate câu hỏi sinh ra (TODO)
 │   │
-│   ├── core/                   # Shared utilities
-│   │   ├── config.py           # App configuration
-│   │   ├── database.py         # Database connection
-│   │   ├── llm_client.py       # LLM API client (Anthropic)
-│   │   └── schemas.py          # Shared Pydantic schemas
+│   ├── core/                         # Shared utilities
+│   │   ├── config.py                 # App configuration (CORS, BKT/FSRS defaults...)
+│   │   ├── llm_client.py             # OpenAI client wrapper dùng chung
+│   │   ├── database.py
+│   │   └── schemas.py                # Pydantic schemas dùng chung giữa các router
 │   │
-│   └── main.py                 # FastAPI app entry point
+│   └── main.py                       # FastAPI app entry point
 │
 ├── data/
-│   ├── curricula/              # Giáo trình các môn (PDF/markdown)
-│   ├── question_bank/          # Ngân hàng câu hỏi hiện có
-│   └── models/                 # Trained model artifacts
+│   ├── question_bank/assessment_bank.json   # 250 câu (5 môn × 50 câu), gắn topic_id theo bkt_topics.json
+│   ├── bm25_index/                          # BM25 index đã build từ tài liệu giáo trình
+│   └── profiles/                            # StudentProfile lưu theo student_id (JSON)
 │
-├── tests/
-│   ├── test_bkt.py             # 17 tests
-│   ├── test_fsrs.py
-│   ├── test_content.py
-│   └── test_exam.py
-│
+├── tests/                # test_bkt.py, test_fsrs.py, test_content.py, test_exam.py
 ├── requirements.txt
-├── Dockerfile
-├── .env.example
-└── README.md
+└── .env.example
 ```
 
-## 4 Module AI
+> **Lưu ý lưu trữ**: `StudentTracker` (BKT) và `Card` (FSRS) hiện lưu **in-memory**
+> theo `student_id` (xem `bkt/registry.py`, `fsrs/registry.py`) — mất khi restart
+> service. Cần chuyển sang DB thật trước khi lên production.
+
+## Luồng nghiệp vụ chính: BKT → FSRS → RAG content
+
+1. **`POST /api/v1/assessment/submit`** — chấm bài đánh giá năng lực, gọi
+   `StudentTracker.record_response()` cho từng topic, đồng thời đồng bộ lịch
+   FSRS ngay cho các topic Yếu/Trung bình (`fsrs/bkt_bridge.sync_reviewed_skills`).
+2. **`GET /api/v1/fsrs/study-plan/{student_id}`** — trả về lộ trình ôn tập:
+   `scheduled` (Yếu/Trung bình, có `next_review` từ FSRS) và `optional`
+   (Tốt/Thành thạo, gắn cờ `is_stale` nếu quá 60 ngày không ôn tới).
+3. **`POST /api/v1/content/generate`** — nhận `topic_id`, resolve sang tên hiển
+   thị (`bkt/topic_labels.py`), gọi `RAGEngine.create_study_package()`: retrieve
+   tài liệu liên quan rồi dùng LLM sinh `study_notes` (Markdown) + 10 flashcard
+   + 1 quiz 10 câu (có giải thích từng câu).
+4. **`POST /api/v1/bkt/update`** — ghi nhận kết quả mini quiz sinh viên vừa làm
+   (gắn `skill_id = topic_id`), khép lại vòng lặp: mastery mới → lịch FSRS mới
+   → lộ trình ở bước 2 tự cập nhật.
+
+## 4 nhóm chức năng AI
 
 ### 1. 🧠 BKT (Bayesian Knowledge Tracing) — Theo dõi kiến thức
-- **Mục đích**: Theo dõi xác suất thành thạo P(L) cho từng kỹ năng theo thời gian
-- **4 tham số**: P(L₀) init, P(T) learn rate, P(G) guess, P(S) slip
-- **Cập nhật**: Bayesian posterior update sau mỗi câu trả lời
-- **Input**: Lịch sử trả lời câu hỏi (đúng/sai) per skill
-- **Output**: P(mastery) per skill, mastery level, weak skills, priority review list
+- **Mục đích**: Theo dõi xác suất thành thạo P(L) cho từng topic theo thời gian
+- **4 tham số/topic** (khai báo trong `bkt_topics.json`): P(L₀) init, P(T) learn rate, P(G) guess, P(S) slip
+- **Cập nhật**: Bayesian posterior update sau mỗi câu trả lời (assessment hoặc quiz thường)
+- **Output**: P(mastery) per topic, nhãn Yếu/Trung bình/Tốt/Thành thạo, danh sách topic cần ôn ưu tiên
 
 ### 2. 📅 FSRS (Free Spaced Repetition Scheduler) — Lập lịch ôn tập
-- **Mục đích**: Tối ưu thời điểm ôn tập để tối đa hóa retention
-- **Algorithm**: FSRS v4 (state-of-the-art spaced repetition)
-- **Input**: Review history (rating, interval, review date)
-- **Output**: Next review date, stability, difficulty, retrievability
+- **Mục đích**: Tính thời điểm ôn tiếp theo cho topic còn yếu, tối đa hóa retention
+- **Algorithm**: FSRS v4
+- **Phạm vi áp dụng**: chỉ topic Yếu/Trung bình (xem `fsrs/bkt_bridge.py`) — topic đã chắc không bị ép lịch
+- **Output**: next_review, stability, difficulty, retrievability
 
-### 3. 📖 Content Generation + Q&A — Sinh nội dung & Trợ lý
-- **Mục đích**: Sinh nội dung ôn tập từ giáo trình + trả lời thắc mắc
-- **Approach**: RAG (Retrieval-Augmented Generation) with LLM
-- **Input**: Curriculum documents, student question
-- **Output**: Lesson summaries, explanations, Q&A responses
+### 3. 📖 Content Generation + Q&A — Sinh nội dung & Trợ lý (RAG)
+- **Mục đích**: Sinh bài ôn tập + quiz + flashcard theo đúng topic sinh viên cần, và trả lời câu hỏi tự do
+- **Approach**: Hybrid retrieval (semantic + BM25) → rerank (Cohere/Jina) → generation (OpenAI)
+- **Output**: `StudyPackage` (study_notes, flashcards, quiz, spaced_repetition_plan) hoặc câu trả lời Q&A kèm nguồn
 
 ### 4. 📝 Exam Generation — Sinh đề thi
-- **Mục đích**: Tự động sinh câu hỏi trắc nghiệm khi ngân hàng đề thiếu
-- **Approach**: LLM + difficulty calibration
-- **Input**: Topic, difficulty level, question type
-- **Output**: Questions with options, correct answer, explanation
+- **Mục đích**: Tự động sinh câu hỏi trắc nghiệm theo môn/độ khó khi ngân hàng đề không đủ
+- **Output**: Câu hỏi kèm 4 lựa chọn, đáp án đúng, giải thích, bloom_level
 
 ## BKT Algorithm
 
@@ -101,6 +125,22 @@ Bayesian Update sau mỗi câu trả lời:
 3. Transition (learning):
    P(L_{t+1}) = P(L|obs) + (1 - P(L|obs)) × P(T)
 ```
+
+## API chính
+
+| Method | Endpoint | Mô tả |
+|---|---|---|
+| GET | `/api/v1/assessment/subjects` | Danh sách môn có đề đánh giá năng lực |
+| GET | `/api/v1/assessment/{subject}` | Lấy đề (không lộ đáp án đúng) |
+| POST | `/api/v1/assessment/submit` | Chấm bài + cập nhật BKT + đồng bộ FSRS |
+| POST | `/api/v1/bkt/update` | Cập nhật BKT từ một lượt luyện tập (quiz thường, mini quiz AI sinh...) |
+| GET | `/api/v1/bkt/dashboard/{student_id}` | Toàn bộ mastery hiện tại của sinh viên |
+| GET | `/api/v1/fsrs/study-plan/{student_id}` | Lộ trình ôn tập: scheduled + optional |
+| POST | `/api/v1/content/generate` | Sinh study_notes + flashcard + quiz cho 1 topic_id |
+| POST | `/api/v1/content/ask` | Chatbot Q&A dựa trên RAG |
+| POST | `/api/v1/exam/generate` | Sinh đề thi bằng LLM |
+
+Đầy đủ + schema request/response: xem Swagger UI khi chạy server.
 
 ## Quick Start
 
