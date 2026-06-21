@@ -1,6 +1,8 @@
 # Deep Learning Q&A Dataset
 
-A curated dataset of **282 question-answer pairs** covering deep learning topics, built from Stanford CS230 exam papers and GitHub interview question repositories.
+A curated dataset of **312 question-answer pairs** spanning deep learning, linear
+algebra, and other STEM exam topics, built from Stanford CS230 exam papers, MIT
+18.06 Linear Algebra exam papers, and GitHub interview question repositories.
 
 ---
 
@@ -8,10 +10,10 @@ A curated dataset of **282 question-answer pairs** covering deep learning topics
 
 | | Count |
 |---|---|
-| Total Q&A pairs | 282 |
-| With answers | 268 |
-| With images | 26 |
-| Labeled (gold difficulty) | 238 |
+| Total Q&A pairs | 312 |
+| With answers | 298 |
+| With images | 24 |
+| Labeled (gold difficulty) | 268 |
 | Unlabeled (needs classification) | 30 |
 | Rejected (no usable question/answer) | 14 |
 
@@ -19,7 +21,7 @@ A curated dataset of **282 question-answer pairs** covering deep learning topics
 
 | Easy | Medium | Hard |
 |------|--------|------|
-| 41   | 150    | 47   |
+| 37   | 141    | 90   |
 
 The 30 unlabeled records (GitHub source, no source-provided difficulty) go through
 an additional LLM-classification + confidence-filtering pass — see Stages 4 and 5
@@ -31,13 +33,23 @@ below — before they're safe to treat as labels.
 
 | Source | Type | Records |
 |--------|------|---------|
-| Stanford CS230 — Fall 2018 exam | `stanford_exam` | 54 |
-| Stanford CS230 — Winter 2019 exam | `stanford_exam` | 52 |
+| Stanford CS230 — Fall 2018 exam | `stanford_exam` | 48 |
+| Stanford CS230 — Winter 2019 exam | `stanford_exam` | 50 |
 | Stanford CS230 — Fall 2019 exam | `stanford_exam` | 37 |
-| Stanford CS230 — Winter 2020 exam | `stanford_exam` | 38 |
-| Stanford CS230 — Fall 2020 exam | `stanford_exam` | 33 |
-| Stanford CS230 — Winter 2021 exam | `stanford_exam` | 24 |
+| Stanford CS230 — Winter 2020 exam | `stanford_exam` | 35 |
+| Stanford CS230 — Fall 2020 exam | `stanford_exam` | 29 |
+| Stanford CS230 — Winter 2021 exam | `stanford_exam` | 23 |
+| MIT 18.06 Linear Algebra — Midterm 1 solutions | `stanford_exam` | 6 |
+| MIT 18.06 Linear Algebra — Midterm 2 solutions | `stanford_exam` | 8 |
+| MIT 18.06 Linear Algebra — Midterm 3 solutions | `stanford_exam` | 4 |
+| MIT 18.06 Linear Algebra — Final exam answer key | `stanford_exam` | 28 |
 | [youssefHosni/Data-Science-Interview-Questions-Answers](https://github.com/youssefHosni/Data-Science-Interview-Questions-Answers) | `github` | 44 |
+
+The MIT 18.06 rows cover only 4 of the 8 raw exam PDFs for that course — the
+remaining 4 are question-only papers whose answers live in a separate sibling file,
+which the current per-file parser doesn't cross-link. `source_type` says
+`stanford_exam` for these too; that field name predates this second exam-paper
+source and just means "exam paper parsed by `parse_exam`," not literally Stanford.
 
 ---
 
@@ -62,6 +74,8 @@ Each record in `dataset_qa_all.json` follows this structure:
   "question_format": "short_answer",
   "points": 5,
   "difficulty": "Medium",
+  "difficulty_confidence": 1.0,
+  "difficulty_votes": {"Easy": 0.0, "Medium": 1.0, "Hard": 0.0},
   "question": "...",
   "answer": "...",
   "images": [
@@ -72,22 +86,20 @@ Each record in `dataset_qa_all.json` follows this structure:
       "kind": "local",
       "resolved": "..."
     }
-  ],
-  "has_answer": true,
-  "source_type": "stanford_exam"
+  ]
 }
 ```
 
 **Field notes:**
+- `source_origin.source_type` — `"stanford_exam"` | `"github"`
 - `difficulty` — `"Easy"` / `"Medium"` / `"Hard"` for exam records; `null` for GitHub records until Stage 4 classifies them
+- `difficulty_confidence` — `1.0` for a gold (source-provided) label, since it's not a guess; `null` until Stage 4 classifies an unlabeled record; then the self-consistency vote-share (0–1) across `k` resampled classifications — this is what Stage 5 filters on, not a verbalized model confidence
+- `difficulty_votes` — full per-class vote-share breakdown (`{"Easy": ..., "Medium": ..., "Hard": ...}`); `1.0`/`0.0` one-hot for gold labels, `null` until classified, vote shares after Stage 4
 - `images[].role` — `"question"` | `"answer"` | `"context"`
 - `images[].kind` — `"local"` (downloaded, relative path) | `"url"` (remote)
 - `label_source` — `"gold"` for human-labeled records, `"llm"` once Stage 4 has classified a record, `null` if still unclassified
 
-**Additional fields on Stage 4/5 output** (`labeled_llm.json`, `confident_llm.json`) — not present on gold records:
-- `label_model` — the Ollama model that produced the label, e.g. `"deepseek-r1:8b"`
-- `difficulty_confidence` — self-consistency vote-share (0–1) across `k` resampled classifications; this is what Stage 5 filters on, not a verbalized model confidence
-- `difficulty_votes` — full per-class vote-share breakdown (`{"Easy": ..., "Medium": ..., "Hard": ...}`), in case you want more than the top label
+**Additional field on Stage 4/5 output** (`labeled_llm.json`, `confident_llm.json`) — not present on gold records:
 - `_classify_failed` / `_error` — present only when every sample for a record failed to produce a usable label (e.g. the configured model wasn't pulled); surfaces the actual cause instead of a silent `null`
 
 ---
@@ -212,10 +224,10 @@ you're pushing into place first. Both notebooks auto-detect the environment
 
 | File | Description |
 |------|--------------|
-| `data/exams/02_standardized/deep_learning/*.md` | Clean Markdown, one file per source |
-| `data/exams/02_standardized/deep_learning/*_images/` | Downloaded figures |
-| `data/exams/03_aggregated/dataset_qa_all.json` | All 282 records, unified schema |
-| `data/exams/04_curated/labeled.json` | 238 records with gold difficulty labels → fine-tuning |
+| `data/exams/02_standardized/<course_slug>/*.md` | Clean Markdown, one file per source |
+| `data/exams/02_standardized/<course_slug>/*_images/` | Downloaded figures |
+| `data/exams/03_aggregated/dataset_qa_all.json` | All 312 records, unified schema |
+| `data/exams/04_curated/labeled.json` | 268 records with gold difficulty labels → fine-tuning |
 | `data/exams/04_curated/unlabeled.json` | 30 records without labels → Stage 4 input |
 | `data/exams/04_curated/rejected.json` | 14 records too broken to use → inspection only |
 | `data/exams/05_llm_labeled/labeled_llm.json` | Stage 4 output — every unlabeled record, with `difficulty` + `difficulty_confidence` |
@@ -247,7 +259,6 @@ scripts/
 
 lib/
 ├── qa_ingest.py              # multi-source Markdown parser (exam + GitHub adapters)
-├── enrich.py                 # enrichment helpers (domain/topic/tags)
 └── classify_difficulty.py    # Stage 4's self-consistency Ollama classifier
 
 data/exams/

@@ -120,7 +120,6 @@ def classify_difficulty(question: str, answer: str, k: int = 5, backend="ollama"
         return {
             "difficulty": None,
             "label_source": None,
-            "label_model": None,
             "difficulty_confidence": 0.0,
             "difficulty_votes": {d: 0.0 for d in DIFFICULTIES},
             "_classify_failed": True,
@@ -131,7 +130,6 @@ def classify_difficulty(question: str, answer: str, k: int = 5, backend="ollama"
     return {
         "difficulty": best,
         "label_source": "llm",
-        "label_model": model,
         "difficulty_confidence": round(best_count / k, 3),
         "difficulty_votes": {d: round(votes.get(d, 0) / k, 3) for d in DIFFICULTIES},
     }

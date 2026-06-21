@@ -26,8 +26,8 @@ DIFFICULTY_MAP = {
 }
 
 # Fields we expect; missing ones are filled with sensible defaults during cleaning.
-STRING_FIELDS = ["domain", "topic", "subtopic", "question_type", "question", "answer"]
-LIST_FIELDS = ["tags", "keywords", "images"]
+STRING_FIELDS = ["topic", "question", "answer"]
+LIST_FIELDS = ["images"]
 
 
 def normalize_difficulty(value):
@@ -81,13 +81,6 @@ def clean_record(rec):
     for f in LIST_FIELDS:
         v = out.get(f)
         out[f] = v if isinstance(v, list) else []
-
-    # source is a nested object; trim its sub-fields if present
-    src = out.get("source")
-    if isinstance(src, dict):
-        out["source"] = {k: clean_str(v) for k, v in src.items()}
-    else:
-        out["source"] = {"title": None, "repo": None, "url": None}
 
     out["difficulty"] = normalize_difficulty(rec.get("difficulty"))
     out["requires_figure"] = bool(out.get("requires_figure", False))
@@ -168,6 +161,8 @@ def main():
         else:
             rec["difficulty"] = None
             rec["label_source"] = None     # to be filled by the classifier later
+            rec["difficulty_confidence"] = None
+            rec["difficulty_votes"] = None
             unlabeled.append(rec)
             stats["unlabeled"] += 1
 

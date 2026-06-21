@@ -11,8 +11,9 @@ Adapters
   - parse_with_llm    stub for genuinely unstructured prose (wire in your LLM)
 
 Record schema (top-level keys, identical across sources):
-  id, uid, source_origin{...}, topic, sub_label, question_format,
-  points, difficulty, question, answer, images[...], has_answer, source_type
+  id, uid, source_origin{..., source_type}, topic, sub_label, question_format,
+  points, difficulty, difficulty_confidence, difficulty_votes, question, answer,
+  images[...]
 
 Each image: {role: question|answer|context, alt, src, kind: local|url, resolved}
   - local images: resolved = local_image_base + src  (so your chatbot can serve them)
@@ -69,7 +70,9 @@ def clean(text: str) -> str:
 def _uid(filename, question):
     return hashlib.md5(f"{filename}:{question}".encode()).hexdigest()[:12]
 
-def _common(record, *, source_type, has_answer):
+_DIFFICULTIES = ("Easy", "Medium", "Hard")
+
+def _common(record):
     record.setdefault("points", None)
     record.setdefault("difficulty", None)
     record.setdefault("context", "")
@@ -78,8 +81,15 @@ def _common(record, *, source_type, has_answer):
     record.setdefault("multi_select", False)
     record.setdefault("requires_figure", False)
     record.setdefault("images", [])
-    record["has_answer"] = has_answer
-    record["source_type"] = source_type
+    # A source-provided (gold) difficulty is maximally confident by definition;
+    # records with no difficulty yet stay null until Stage 4 classifies them.
+    if record["difficulty"] in _DIFFICULTIES:
+        record["difficulty_confidence"] = 1.0
+        record["difficulty_votes"] = {d: (1.0 if d == record["difficulty"] else 0.0)
+                                       for d in _DIFFICULTIES}
+    else:
+        record["difficulty_confidence"] = None
+        record["difficulty_votes"] = None
     return record
 
 def looks_mcq(question_text):
@@ -141,7 +151,14 @@ _SUBQ_RE     = re.compile(
     re.IGNORECASE,
 )
 _SECTION_RE  = re.compile(r"^#+\s*Question\s+(\d+)\s*\((.+?)\)\s*$", re.IGNORECASE)
-_SOLUTION_RE = re.compile(r"^\s*(?:#+\s*)?(?:\*+\s*)?Solution\s*:?\s*\**\s*", re.IGNORECASE)
+_SOLUTION_RE = re.compile(r"^\s*(?:#+\s*)?(?:\*+\s*)?(?:Solution|Answer)\s*:?\s*\**\s*", re.IGNORECASE)
+
+# Some sources (e.g. MIT 18.06) only put points on the top-level numbered problem
+# ("1. (30 points)") and leave lettered subparts bare ("(a) Find the matrix...").
+# These two patterns are a fallback used only when _SUBQ_RE finds no openers at all,
+# so Stanford-style parsing (points glued to the subpart label) is never affected.
+_PROBLEM_PTS_RE = re.compile(r"^\s*\d+\.\s*\(\s*(\d+)\s*points?\s*\)", re.IGNORECASE)
+_BARE_OPENER_RE = re.compile(r"^\s*\(([a-z]{1,2}|[ivxl]{1,4})\)\s+\S", re.IGNORECASE)
 
 def difficulty_from_points(points):
     if points <= 1:
@@ -190,6 +207,21 @@ def parse_exam(md_text, filename, local_image_base=None):
         return cur
 
     openers = [i for i, ln in enumerate(lines) if _SUBQ_RE.match(ln)]
+    # Fallback for sources with no per-subpart points (e.g. MIT 18.06): treat bare
+    # "(a) ..." lines as openers, and look up each one's points from the nearest
+    # preceding top-level "N. (M points)" header instead of from the block itself.
+    if not openers:
+        openers = [i for i, ln in enumerate(lines) if _BARE_OPENER_RE.match(ln)]
+    problem_pts = [(i, int(m.group(1))) for i, ln in enumerate(lines)
+                   if (m := _PROBLEM_PTS_RE.match(ln))]
+    def points_for_line(idx):
+        pts = None
+        for pi, p in problem_pts:
+            if pi <= idx:
+                pts = p
+            else:
+                break
+        return pts
     opener_set = set(openers)
     section_starts = [s[0] for s in sections]
     boundaries = sorted(set(openers + section_starts + [len(lines)]))
@@ -219,9 +251,9 @@ def parse_exam(md_text, filename, local_image_base=None):
         block = "\n".join(lines[start:end])
 
         pm = _POINTS_RE.search(block)
-        if not pm:
+        points = int(pm.group(1)) if pm else points_for_line(start)
+        if points is None:
             continue
-        points = int(pm.group(1))
         lbl = _LABEL_RE.search(block)
         sub_label = lbl.group(1) if lbl else ""
 
@@ -267,7 +299,7 @@ def parse_exam(md_text, filename, local_image_base=None):
                   + extract_images(a_raw, "answer", local_image_base))
 
         question = re.sub(
-            r"^\s*(?:[-*]\s*)?\(([a-z]{1,2}|[ivxl]{1,4})\)\s*\(\s*\d+\s*points?\s*\)\s*",
+            r"^\s*(?:[-*]\s*)?\(([a-z]{1,2}|[ivxl]{1,4})\)\s*(?:\(\s*\d+\s*points?\s*\)\s*)?",
             "", clean(q_raw), flags=re.IGNORECASE).strip()
         answer = clean(a_raw)
         if not question or not answer:
@@ -287,6 +319,7 @@ def parse_exam(md_text, filename, local_image_base=None):
             "source_origin": {
                 "course": course, "exam": exam, "term": term,
                 "institution": institution, "section": section_label,
+                "source_type": "stanford_exam",
                 "display": " — ".join(p for p in [
                     course, ", ".join(x for x in [exam, term, institution] if x)] if p),
             },
@@ -304,7 +337,7 @@ def parse_exam(md_text, filename, local_image_base=None):
             "requires_figure": needs_figure(question + " " + ctx_text, images),
             "images": images,
         }
-        records.append(_common(rec, source_type="stanford_exam", has_answer=True))
+        records.append(_common(rec))
         if carry_after is not None:
             carry = carry_after
     return records
@@ -373,7 +406,7 @@ def parse_qa_headings(md_text, filename, local_image_base=None):
             "answer": ans,
             "images": images,
         }
-        records.append(_common(rec, source_type="github", has_answer=bool(ans)))
+        records.append(_common(rec))
     return records
 
 # ======================================================= LLM fallback ========
@@ -393,7 +426,8 @@ def parse_with_llm(md_text, filename, local_image_base=None):
 # ============================================================== router ========
 
 def detect_format(md_text):
-    if re.search(r"\(\d+\s*points?\)", md_text, re.IGNORECASE) and "Solution" in md_text:
+    if re.search(r"\(\d+\s*points?\)", md_text, re.IGNORECASE) and \
+            ("Solution" in md_text or "Answer" in md_text):
         return "exam"
     if _ANCHOR_RE.search(md_text) or _QA_SPLIT_RE.search(md_text):
         return "qa_headings"
@@ -434,7 +468,7 @@ def ingest_dir(root_dir, local_image_base=None, verbose=True):
                 if verbose:
                     print(f"{f[:44]:44s} [SKIPPED]    {e}")
     if verbose:
-        answered = sum(r["has_answer"] for r in all_pairs)
+        answered = sum(bool(r.get("answer")) for r in all_pairs)
         with_img = sum(bool(r["images"]) for r in all_pairs)
         print(f"\nTotal: {len(all_pairs)} pairs "
               f"({answered} with answers, {len(all_pairs)-answered} empty, {with_img} with images)")
