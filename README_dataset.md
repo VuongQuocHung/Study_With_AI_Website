@@ -123,7 +123,7 @@ data/exams/01_raw/   →  02_standardized/  →  03_aggregated/      →  04_cur
 |-------|--------|--------------|
 | 0  | `scripts/00_scrape_mit_ocw.py` | Search MIT OpenCourseWare, pick a course, scrape its sidebar for resource sections, and download PDFs — routed by section keyword into `data/documents/01_raw/<course_slug>/` (lecture notes, readings, ...) or `data/exams/01_raw/<course_slug>/` (exams, quizzes, assignments, ...) |
 | 1a | `scripts/01_pdf_to_md.py` | Convert PDFs → Markdown via Marker (with optional LLM math repair); move stray `.md` files |
-| 1b | `scripts/02_postprocess_md.py` | Fix Marker artifacts: code block fences, inline math, table formatting |
+| 1b | `scripts/02_postprocess_md.py` | Fix Marker artifacts: code-block fences, inline math, encoding mojibake, **spaced-out LaTeX** (`X _ { \mathrm { t r a i n } }` → `X_{\mathrm{train}}`), **raw `<html><table>` → Markdown tables**, and stripping **exam page-break/footer boilerplate** (`# Extra Page … # END OF PAPER`) before it concatenates onto answers |
 | 1c | `scripts/03_download_images.py` | Download remote images and rewrite links to local paths |
 | 2  | `scripts/04_build_qa_dataset.ipynb` | Parse all Markdown files → unified JSON schema (auto-detects exam vs GitHub format) |
 | 3  | `scripts/05_clean_split.py` | Clean records, deduplicate, split into labeled / unlabeled / rejected |

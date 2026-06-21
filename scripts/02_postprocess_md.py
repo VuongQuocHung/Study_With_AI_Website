@@ -1,11 +1,22 @@
-"""Stage 2 — Post-process converted Markdown (MinerU output).
+r"""Stage 2 — Post-process converted Markdown (MinerU output).
 
 MinerU produces much cleaner LaTeX than marker-pdf, but edge cases still
-slip through on complex exam PDFs. This stage applies four defensive fixes:
+slip through on complex exam PDFs. This stage applies these defensive fixes:
 
 1. **Inline-math / HTML artifacts** — backtick-wrapped tags (`<br>` → <br>),
    OCR rendering of ≠ as "6=", bold **R** → ℝ.
    (Less common with MinerU, but still seen on scanned pages.)
+
+1b. **Spaced-out LaTeX** — Marker OCRs math character-by-character and scatters
+   spaces through it (X _ { \mathrm { t r a i n } }). Inside math delimiters we
+   tighten sub/superscript binders and collapse text-mode command bodies back to
+   X_{\mathrm{train}} so it renders.
+
+1c. **Raw HTML tables** — Marker sometimes emits <html><body><table>…</table>
+   blobs instead of Markdown; these are converted to GFM tables.
+
+1d. **Exam page-break / footer junk** — trailing "# Extra Page 1/3 … # END OF
+   PAPER" boilerplate is stripped before it concatenates onto the last answer.
 
 2. **Encoding mojibake** — UTF-8 characters decoded as Latin-1 produce
    sequences like Î© → Ω, â¤ → ≤, â¢ → •, Â· → ·.
@@ -228,6 +239,120 @@ def fix_latex_artifacts(text: str) -> tuple[str, int]:
     return text, n
 
 
+# ── spaced-out LaTeX repair (inside math spans only) ─────────────────────────
+# Marker's OCR scatters spaces through math it digitises character-by-character,
+# e.g.  X _ { \mathrm { t r a i n } }  for  X_{\mathrm{train}} . The stray spaces
+# are insignificant in math mode *except* inside text-mode commands (\mathrm,
+# \text, ...), where "t r a i n" literally renders with gaps. We only touch
+# content between math delimiters so prose underscores/carets are never affected.
+
+# Text-mode commands whose braces render their contents verbatim — spaces there
+# are visible, so they must be collapsed (genuine word breaks survive as `~`).
+_TEXT_CMD = (r"mathrm|text|textrm|textbf|textit|textsf|texttt|mathbf|mathbb|"
+             r"mathcal|mathsf|mathit|mathfrak|operatorname|boldsymbol|hbox|mbox")
+_TEXTCMD_RE = re.compile(r"\\(" + _TEXT_CMD + r")\s*\{([^{}]*)\}")
+# A math span: display $$...$$ first (may span lines), then inline $...$.
+_DISPLAY_MATH_RE = re.compile(r"\$\$(.+?)\$\$", re.DOTALL)
+_INLINE_MATH_RE  = re.compile(r"\$([^$\n]+?)\$")
+
+
+def _collapse_text_cmd(m: re.Match) -> str:
+    # Drop the OCR's intra-word spaces; `~` (and \,) carry real spacing.
+    body = re.sub(r"\s+", "", m.group(2))
+    return f"\\{m.group(1)}{{{body}}}"
+
+
+def _tidy_math(span: str) -> str:
+    """Tighten OCR spacing inside a single math span (delimiters stripped)."""
+    # \mathrm { t r a i n }  ->  \mathrm{train}
+    span = _TEXTCMD_RE.sub(_collapse_text_cmd, span)
+    # X _ { ... }  /  a ^ { ... }  ->  X_{...} / a^{...}  (sub/superscript binders)
+    span = re.sub(r"\s*([_^])\s*", r"\1", span)
+    # tidy the inner edges of braces:  { CE }  ->  {CE}
+    span = re.sub(r"\{[ \t]+", "{", span)
+    span = re.sub(r"[ \t]+\}", "}", span)
+    return span
+
+
+def fix_spaced_latex(text: str) -> tuple[str, int]:
+    """Repair Marker's space-scattered LaTeX inside `$...$` / `$$...$$` spans."""
+    count = 0
+
+    def _repl(delim: str):
+        def _inner(m: re.Match) -> str:
+            nonlocal count
+            fixed = _tidy_math(m.group(1))
+            if fixed != m.group(1):
+                count += 1
+            return f"{delim}{fixed}{delim}"
+        return _inner
+
+    text = _DISPLAY_MATH_RE.sub(_repl("$$"), text)
+    text = _INLINE_MATH_RE.sub(_repl("$"), text)
+    return text, count
+
+
+# ── raw-HTML table → Markdown table ──────────────────────────────────────────
+# Marker sometimes emits a scoresheet/architecture grid as a one-line
+# <html><body><table>...</table></body></html> blob instead of a Markdown table,
+# which then flows verbatim into the dataset. Normalise it to a GFM table.
+_TABLE_RE = re.compile(r"<table[^>]*>(.*?)</table>", re.DOTALL | re.IGNORECASE)
+_ROW_RE   = re.compile(r"<tr[^>]*>(.*?)</tr>", re.DOTALL | re.IGNORECASE)
+_CELL_RE  = re.compile(r"<t[hd][^>]*>(.*?)</t[hd]>", re.DOTALL | re.IGNORECASE)
+
+
+def _cell_text(raw: str) -> str:
+    raw = re.sub(r"<[^>]+>", " ", raw)          # drop nested tags (<br>, <p>, ...)
+    return re.sub(r"\s+", " ", raw).strip().replace("|", r"\|")
+
+
+def html_tables_to_markdown(text: str) -> tuple[str, int]:
+    # Drop the html/body wrappers Marker puts around the raw table.
+    text = re.sub(r"</?(?:html|body)>", "", text, flags=re.IGNORECASE)
+    count = 0
+
+    def _repl(m: re.Match) -> str:
+        nonlocal count
+        rows = [[_cell_text(c) for c in _CELL_RE.findall(r)]
+                for r in _ROW_RE.findall(m.group(1))]
+        rows = [r for r in rows if r]
+        if not rows:
+            return m.group(0)
+        ncol = max(len(r) for r in rows)
+        rows = [r + [""] * (ncol - len(r)) for r in rows]   # pad ragged rows
+        header = "| " + " | ".join(rows[0]) + " |"
+        sep    = "| " + " | ".join(["---"] * ncol) + " |"
+        body   = "\n".join("| " + " | ".join(r) + " |" for r in rows[1:])
+        count += 1
+        return "\n" + "\n".join(p for p in (header, sep, body) if p) + "\n"
+
+    return _TABLE_RE.sub(_repl, text), count
+
+
+# ── exam page-break / footer boilerplate stripping ───────────────────────────
+# Scanned exam PDFs leak trailing scratch-page and end-of-paper markers
+# (# Extra Page 1/3 ... # END OF PAPER) that Marker keeps as headings; left in,
+# they concatenate onto the last answer. These lines never carry real content.
+_BOILERPLATE_RE = re.compile(
+    r"^[ \t]*#{1,6}[ \t]*(?:"
+    r"extra\s+(?:question\s+)?page(?:s)?(?:\s*\d+\s*/\s*\d+)?"
+    r"|end\s+of\s+(?:paper|exam|test)"
+    r"|additional\s+(?:space|page|work)[^\n]*"
+    r"|scratch\s+(?:page|paper|space|work)[^\n]*"
+    r"|this\s+page\s+(?:is\s+)?(?:intentionally\s+)?(?:left\s+)?blank"
+    r")[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def strip_exam_boilerplate(text: str) -> tuple[str, int]:
+    """Drop page-break / end-of-paper heading lines leaked from the source PDF."""
+    new, n = _BOILERPLATE_RE.subn("", text)
+    if n:
+        new = re.sub(r"\n{3,}", "\n\n", new)
+    return new, n
+
+
 def fix_encoding_artifacts(text: str) -> tuple[str, int]:
     """Repair UTF-8 characters that were decoded as Latin-1/Win-1252 (mojibake).
 
@@ -345,6 +470,9 @@ def postprocess_file(path: Path) -> None:
     original = path.read_text(encoding='utf-8')
     text, n_enc    = fix_encoding_artifacts(original)  # mojibake first
     text, n_tex    = fix_latex_artifacts(text)
+    text, n_math   = fix_spaced_latex(text)
+    text, n_tbl    = html_tables_to_markdown(text)
+    text, n_boil   = strip_exam_boilerplate(text)
     text, n_ln     = strip_code_line_numbers(text)
     text, n_code   = fix_oneliner_solutions(text)
     if text == original:
@@ -356,6 +484,12 @@ def postprocess_file(path: Path) -> None:
         parts.append(f'{n_enc} encoding artifact(s)')
     if n_tex:
         parts.append(f'{n_tex} latex artifact(s)')
+    if n_math:
+        parts.append(f'{n_math} math span(s) de-spaced')
+    if n_tbl:
+        parts.append(f'{n_tbl} HTML table(s) → Markdown')
+    if n_boil:
+        parts.append(f'{n_boil} boilerplate line(s) stripped')
     if n_ln:
         parts.append(f'{n_ln} code block(s) de-numbered')
     if n_code:
