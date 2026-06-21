@@ -337,6 +337,8 @@ Tạo đúng {n_questions} câu hỏi trắc nghiệm cho chủ đề: **{topic}
 (trừ thuật ngữ kỹ thuật giữ tiếng Anh).
 6. Mỗi câu phải ghi rõ bloom_level tương ứng.
 7. Trường topic là topic con cụ thể (VD: "Cây AVL", "Độ phức tạp").
+8. Trường explanation giải thích ngắn gọn vì sao đáp án đúng là đúng,
+dựa trên ngữ cảnh tài liệu ở trên.
 
 ## Định dạng đầu ra:
 Chỉ trả về JSON array, KHÔNG kèm text giải thích, KHÔNG markdown.
@@ -352,7 +354,8 @@ Chỉ trả về JSON array, KHÔNG kèm text giải thích, KHÔNG markdown.
         ],
         "correct_index": 0,
         "topic": "Tên topic con",
-        "bloom_level": "hiểu"
+        "bloom_level": "hiểu",
+        "explanation": "Vì sao đáp án đúng là đúng."
     }},
     ...
 ]

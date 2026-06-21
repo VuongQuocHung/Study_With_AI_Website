@@ -119,6 +119,7 @@ class Question(BaseModel):
         correct_index: Index (0-based) của đáp án đúng trong list options.
         topic: Topic liên quan đến câu hỏi.
         bloom_level: Cấp độ Bloom của câu hỏi.
+        explanation: Giải thích vì sao đáp án đúng là đúng.
     """
 
     text: str
@@ -126,6 +127,7 @@ class Question(BaseModel):
     correct_index: int
     topic: str
     bloom_level: str
+    explanation: str = ""
 
 
 class Quiz(BaseModel):

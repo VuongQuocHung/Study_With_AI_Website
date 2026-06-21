@@ -1,73 +1,68 @@
-# React + TypeScript + Vite
+# Frontend — AI Learning Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript + Vite. Giao diện cho sinh viên: làm bài đánh giá năng lực,
+xem lộ trình ôn tập do BKT/FSRS đề xuất, học bài/flashcard/quiz do AI sinh theo
+từng chủ đề, và chatbot hỏi-đáp. Backend tương ứng: [`../ai-service`](../ai-service).
 
-Currently, two official plugins are available:
+## Cấu trúc chính
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```
+src/
+├── pages/
+│   ├── HomePage.tsx                # Trang chủ
+│   ├── SubjectListPage.tsx         # Chọn môn để làm bài đánh giá năng lực
+│   ├── QuizPage.tsx                # Làm bài đánh giá năng lực (50 câu/môn)
+│   ├── ResultPage.tsx              # Kết quả sau khi nộp bài (mastery theo topic)
+│   ├── StudyPlanPage.tsx           # Lộ trình ôn tập — fetch /fsrs/study-plan
+│   ├── DashboardPage.tsx           # Tổng quan học tập + topic cần ôn (BKT)
+│   └── lesson/
+│       ├── LessonPage.tsx          # Gọi /content/generate sinh bài học theo topic_id
+│       ├── TheoryStep.tsx          # Hiển thị study_notes (Markdown) do AI sinh
+│       ├── FlashcardStep.tsx       # Flashcard AI sinh, lật thẻ + tự đánh giá
+│       └── QuizStep.tsx            # Mini quiz AI sinh — nộp kết quả lại vào BKT
+│
+├── api/
+│   ├── assessment.ts                # Gọi /assessment/*, /bkt/*, /fsrs/study-plan
+│   └── content.ts                   # Gọi /content/generate (RAG), cache theo session
+│
+├── data/                             # Types + hàm chuyển response API → shape hiển thị
+│   ├── quizData.ts, bktTopics.ts, resultData.ts, studyPlanData.ts, lessonData.ts
+│
+└── components/
+    ├── layout/ChatbotWidget.tsx      # Chatbot Q&A (RAG), gọi /content/ask
+    └── ui/Markdown.tsx               # Render Markdown do LLM sinh (chat & bài học)
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Cấu hình
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+cp .env.example .env
 ```
+
+| Biến | Mô tả |
+|---|---|
+| `VITE_API_BASE_URL` | Base URL của `ai-service` (mặc định `http://localhost:8000`) |
+
+`student_id` được tự sinh và lưu ở `localStorage` (xem `getOrCreateStudentId()`
+trong `api/assessment.ts`) — chưa có hệ thống đăng nhập thật.
+
+## Chạy dự án
+
+```bash
+npm install
+npm run dev       # http://localhost:5173, cần ai-service chạy ở :8000
+npm run build     # tsc -b && vite build
+npm run lint
+```
+
+> Backend giới hạn CORS theo whitelist cổng cố định (5173-5175). Nếu Vite tự
+> đổi sang cổng khác do chạy nhiều instance, sửa `ALLOWED_ORIGINS` trong
+> `ai-service/src/core/config.py`.
+
+## Lưu ý khi phát triển tiếp
+
+- Các trang `lesson/*` và `StudyPlanPage` gọi LLM ở backend (`/content/generate`
+  mất ~30-90s/lần vì sinh cả content + flashcard + quiz) — có cache theo
+  `sessionStorage` (`api/content.ts`) để không sinh lại khi quay lại 1 topic.
+- `components/ui/Markdown.tsx` có 2 variant (`chat`, `article`) — dùng chung
+  giữa chatbot và bài học, sửa style ở một nơi cho cả hai.

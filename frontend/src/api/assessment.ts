@@ -1,0 +1,187 @@
+// ============================================================
+// API Client — Assessment & BKT (ai-service backend)
+// ============================================================
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const STUDENT_ID_KEY = 'student_id';
+
+export function getOrCreateStudentId(): string {
+  let id = localStorage.getItem(STUDENT_ID_KEY);
+  if (!id) {
+    id = `sv_${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(STUDENT_ID_KEY, id);
+  }
+  return id;
+}
+
+// ── Assessment types (khớp schema AssessmentXxx trong ai-service/src/core/schemas.py) ──
+export interface AssessmentQuestion {
+  id: string;
+  subject: string;
+  topics: string[];
+  question: string;
+  options: Record<string, string>; // {A: '...', B: '...', C: '...', D: '...'}
+  difficulty: string;
+}
+
+export interface AssessmentResponse {
+  subject: string;
+  questions: AssessmentQuestion[];
+}
+
+export interface AssessmentResultItem {
+  question_id: string;
+  topics: string[];
+  is_correct: boolean;
+  correct_answer: string;
+  explanation: string;
+}
+
+export interface SkillMastery {
+  skill_id: string;
+  p_mastery: number;
+  level: string;
+  is_mastered: boolean;
+  attempts: number;
+  accuracy: number;
+  predict_correct: number;
+}
+
+export interface AssessmentSubmitResponse {
+  student_id: string;
+  subject: string;
+  score: number;
+  results: AssessmentResultItem[];
+  updated_skills: SkillMastery[];
+  weak_skills: string[];
+}
+
+export async function fetchAssessment(subject: string): Promise<AssessmentResponse> {
+  const res = await fetch(`${API_BASE}/api/v1/assessment/${subject}`);
+  if (!res.ok) throw new Error(`Không tải được đề (${res.status})`);
+  return res.json();
+}
+
+export async function submitAssessment(
+  subject: string,
+  answers: { question_id: string; selected: string }[],
+): Promise<AssessmentSubmitResponse> {
+  const res = await fetch(`${API_BASE}/api/v1/assessment/submit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ student_id: getOrCreateStudentId(), subject, answers }),
+  });
+  if (!res.ok) throw new Error(`Không nộp được bài (${res.status})`);
+  return res.json();
+}
+
+// ── Cập nhật BKT từ một lượt luyện tập (mini quiz do AI sinh trong LessonPage,
+//    hoặc bất kỳ nơi nào khác cần ghi nhận đúng/sai theo skill_id) ──
+export interface SkillResponseInput {
+  skill_id: string;
+  is_correct: boolean;
+  question_id?: string;
+}
+
+export interface BktUpdateResponse {
+  student_id: string;
+  updated_skills: SkillMastery[];
+  weak_skills: string[];
+}
+
+export async function submitBktResponses(
+  responses: SkillResponseInput[],
+  studentId?: string,
+): Promise<BktUpdateResponse> {
+  const id = studentId || getOrCreateStudentId();
+  const res = await fetch(`${API_BASE}/api/v1/bkt/update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ student_id: id, responses }),
+  });
+  if (!res.ok) throw new Error(`Không cập nhật được mức thành thạo (${res.status})`);
+  return res.json();
+}
+
+// ── BKT dashboard (khớp BKTDashboardResponse trong ai-service) ──
+export interface BktPriorityItem {
+  skill_id: string;
+  p_mastery: number;
+  level: string;
+  attempts: number;
+  subject: string | null;
+}
+
+export interface BktDashboardResponse {
+  student_id: string;
+  skills: SkillMastery[];
+  priority_review: BktPriorityItem[];
+  overall_mastery: number;
+}
+
+export async function fetchBktDashboard(studentId?: string): Promise<BktDashboardResponse> {
+  const id = studentId || getOrCreateStudentId();
+  const res = await fetch(`${API_BASE}/api/v1/bkt/dashboard/${id}`);
+  if (!res.ok) throw new Error(`Không tải được dữ liệu BKT (${res.status})`);
+  return res.json();
+}
+
+// ── Study plan (BKT → FSRS bridge, khớp StudyPlanResponse trong ai-service) ──
+export interface ScheduledReviewItem {
+  skill_id: string;
+  subject: string | null;
+  level: string;
+  p_mastery: number;
+  next_review: string; // ISO datetime
+  interval_days: number;
+  stability: number;
+  difficulty: number;
+}
+
+export interface OptionalReviewItem {
+  skill_id: string;
+  subject: string | null;
+  level: string;
+  p_mastery: number;
+  last_reviewed_at: string | null; // ISO datetime
+  is_stale: boolean;
+}
+
+export interface StudyPlanResponse {
+  student_id: string;
+  subject: string | null;
+  scheduled: ScheduledReviewItem[];
+  optional: OptionalReviewItem[];
+  generated_at: string;
+}
+
+export async function fetchStudyPlan(studentId?: string, subject?: string): Promise<StudyPlanResponse> {
+  const id = studentId || getOrCreateStudentId();
+  const qs = subject ? `?subject=${encodeURIComponent(subject)}` : '';
+  const res = await fetch(`${API_BASE}/api/v1/fsrs/study-plan/${id}${qs}`);
+  if (!res.ok) throw new Error(`Không tải được lộ trình ôn tập (${res.status})`);
+  return res.json();
+}
+
+// ── Lưu tạm kết quả 1 lần nộp bài để ResultPage đọc lại (sống qua reload trong session) ──
+export interface StoredAssessmentResult {
+  submitResponse: AssessmentSubmitResponse;
+  totalQuestionsAssigned: number;
+  timeMinutes: number;
+}
+
+const RESULT_KEY_PREFIX = 'assessment_result:';
+
+export function saveAssessmentResult(subjectId: string, data: StoredAssessmentResult) {
+  sessionStorage.setItem(RESULT_KEY_PREFIX + subjectId, JSON.stringify(data));
+}
+
+export function loadAssessmentResult(subjectId: string): StoredAssessmentResult | null {
+  const raw = sessionStorage.getItem(RESULT_KEY_PREFIX + subjectId);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as StoredAssessmentResult;
+  } catch {
+    return null;
+  }
+}

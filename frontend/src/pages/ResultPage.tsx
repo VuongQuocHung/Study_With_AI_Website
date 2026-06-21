@@ -5,8 +5,9 @@ import {
   ResponsiveContainer, Tooltip,
 } from 'recharts';
 import { Card, Badge, Button, Tag } from '../components/ui';
-import { getResultBySubjectId } from '../data/resultData';
+import { getResultBySubjectId, buildResultFromAssessment } from '../data/resultData';
 import type { SkillResult } from '../data/resultData';
+import { loadAssessmentResult } from '../api/assessment';
 import {
   Clock, CheckCircle2, XCircle, MinusCircle,
   ArrowRight, Download, TrendingUp, Sparkles, RotateCcw,
@@ -40,10 +41,10 @@ function useCountUp(target: number, duration = 1200) {
 // Helpers
 // ============================================================
 const levelVariant: Record<string, 'success' | 'warning' | 'danger'> = {
-  'Tốt': 'success', 'Trung bình': 'warning', 'Yếu': 'danger',
+  'Thành thạo': 'success', 'Tốt': 'success', 'Trung bình': 'warning', 'Yếu': 'danger',
 };
 const levelColor: Record<string, string> = {
-  'Tốt': 'bg-success', 'Trung bình': 'bg-warning', 'Yếu': 'bg-danger',
+  'Thành thạo': 'bg-success', 'Tốt': 'bg-success', 'Trung bình': 'bg-warning', 'Yếu': 'bg-danger',
 };
 const difficultyColor: Record<string, string> = {
   'Cơ bản': 'success', 'Trung bình': 'warning', 'Nâng cao': 'danger',
@@ -62,7 +63,13 @@ function groupByDifficulty(skills: SkillResult[]) {
 export default function ResultPage() {
   const { subjectId } = useParams<{ subjectId: string }>();
   const navigate = useNavigate();
-  const result = getResultBySubjectId(subjectId || '');
+
+  // Ưu tiên kết quả thật (đã chấm qua ngân hàng câu hỏi + BKT) lưu từ QuizPage;
+  // nếu chưa làm bài (hoặc môn dùng mock như OOP) thì rơi về dữ liệu mock cũ.
+  const stored = subjectId ? loadAssessmentResult(subjectId) : null;
+  const result = stored
+    ? buildResultFromAssessment(subjectId!, stored)
+    : getResultBySubjectId(subjectId || '');
 
   const [barsVisible, setBarsVisible] = useState(false);
 

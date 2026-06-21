@@ -5,7 +5,7 @@ Cung cấp ba chiến lược transform:
     - hyde: Sinh hypothetical answer → embed đoạn văn thay vì câu hỏi.
     - step_back: Tổng quát hóa câu hỏi → retrieve ngữ cảnh rộng hơn.
 
-Sử dụng Gemini API (google-genai SDK) để thực hiện transform.
+Sử dụng OpenAI API (openai SDK) để thực hiện transform.
 """
 
 from __future__ import annotations
@@ -13,20 +13,19 @@ from __future__ import annotations
 import json
 import logging
 
-from google import genai
-from google.genai import types
+from openai import OpenAI
 
 from core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Gemini client — khởi tạo một lần, dùng chung cho cả module
+# OpenAI client — khởi tạo một lần, dùng chung cho cả module
 # ---------------------------------------------------------------------------
 
 _settings = get_settings()
-_client = genai.Client(api_key=_settings.gemini_api_key)
-_model = _settings.gemini_model
+_client = OpenAI(api_key=_settings.openai_api_key)
+_model = _settings.openai_model
 
 # ---------------------------------------------------------------------------
 # System prompts cho từng chiến lược
@@ -94,16 +93,16 @@ Output: "Các cơ chế đồng bộ hóa trong hệ điều hành là gì?"
 
 
 # ---------------------------------------------------------------------------
-# Hàm gọi Gemini dùng chung
+# Hàm gọi OpenAI dùng chung
 # ---------------------------------------------------------------------------
 
-def _call_gemini(
+def _call_llm(
     user_prompt: str,
     system_prompt: str,
     temperature: float = 0.3,
     max_tokens: int = 512,
 ) -> str:
-    """Gọi Gemini API với system prompt và user prompt cho trước.
+    """Gọi OpenAI API với system prompt và user prompt cho trước.
 
     Args:
         user_prompt: Nội dung user prompt.
@@ -118,20 +117,20 @@ def _call_gemini(
         RuntimeError: Nếu API call thất bại.
     """
     try:
-        response = _client.models.generate_content(
+        response = _client.chat.completions.create(
             model=_model,
-            contents=user_prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                temperature=temperature,
-                max_output_tokens=max_tokens,
-            ),
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            temperature=temperature,
+            max_tokens=max_tokens,
         )
-        return response.text.strip()
+        return response.choices[0].message.content.strip()
     except Exception as exc:
-        logger.error("Gemini API call failed | error=%s", exc)
+        logger.error("OpenAI API call failed | error=%s", exc)
         raise RuntimeError(
-            f"Gemini API call failed trong query transform: {exc}"
+            f"OpenAI API call failed trong query transform: {exc}"
         ) from exc
 
 
@@ -140,7 +139,7 @@ def _call_gemini(
 # ---------------------------------------------------------------------------
 
 def decompose_query(query: str) -> list[str]:
-    """Tách một câu hỏi phức tạp thành nhiều câu hỏi nhỏ hơn bằng Gemini.
+    """Tách một câu hỏi phức tạp thành nhiều câu hỏi nhỏ hơn bằng OpenAI.
 
     VD: "Cây nhị phân là gì và cách duyệt nó như thế nào?"
     → ["Cây nhị phân là gì?", "Các cách duyệt cây nhị phân?"]
@@ -155,7 +154,7 @@ def decompose_query(query: str) -> list[str]:
         Danh sách các câu hỏi nhỏ hơn đã được tách ra.
         Nếu câu hỏi đã đơn giản, trả về list chỉ chứa câu hỏi gốc.
     """
-    raw = _call_gemini(
+    raw = _call_llm(
         user_prompt=query,
         system_prompt=_DECOMPOSE_SYSTEM_PROMPT,
         temperature=0.2,
@@ -187,7 +186,7 @@ def decompose_query(query: str) -> list[str]:
     # Giới hạn tối đa 4 sub-queries
     result = result[:4]
 
-    # Nếu Gemini trả về rỗng, fallback về câu hỏi gốc
+    # Nếu OpenAI trả về rỗng, fallback về câu hỏi gốc
     if not result:
         return [query]
 
@@ -217,7 +216,7 @@ def hyde_query(query: str) -> str:
         dùng để embed thay cho câu hỏi gốc.
     """
     try:
-        result = _call_gemini(
+        result = _call_llm(
             user_prompt=query,
             system_prompt=_HYDE_SYSTEM_PROMPT,
             temperature=0.5,
@@ -230,7 +229,7 @@ def hyde_query(query: str) -> str:
         )
         return query
 
-    # Nếu Gemini trả về rỗng, fallback
+    # Nếu OpenAI trả về rỗng, fallback
     if not result:
         return query
 
@@ -259,7 +258,7 @@ def step_back_query(query: str) -> str:
         Câu hỏi đã được tổng quát hóa.
     """
     try:
-        result = _call_gemini(
+        result = _call_llm(
             user_prompt=query,
             system_prompt=_STEP_BACK_SYSTEM_PROMPT,
             temperature=0.3,
@@ -272,7 +271,7 @@ def step_back_query(query: str) -> str:
         )
         return query
 
-    # Nếu Gemini trả về rỗng, fallback
+    # Nếu OpenAI trả về rỗng, fallback
     if not result:
         return query
 

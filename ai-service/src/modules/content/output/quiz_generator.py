@@ -1,7 +1,15 @@
 from __future__ import annotations
 
-from models.schemas import Quiz, SearchResult
+import json
+import uuid
+
+from core.logger import get_logger
+from generation.openai_client import OpenAIClient
+from generation.prompt_builder import build_quiz_prompt
+from models.schemas import Question, Quiz, SearchResult
 from student.profile import StudentProfile
+
+logger = get_logger(__name__)
 
 
 def generate_quiz(
@@ -17,7 +25,7 @@ def generate_quiz(
     - intermediate: 30% Understand, 40% Apply, 30% Analyze
     - advanced: 20% Apply, 40% Analyze, 40% Evaluate
 
-    Yeu cau Gemini tra ve JSON roi parse thanh Quiz object.
+    Yeu cau OpenAI tra ve JSON roi parse thanh Quiz object.
 
     Args:
         topic: Chu de chinh cua bai quiz.
@@ -29,9 +37,37 @@ def generate_quiz(
         Quiz object hoan chinh voi danh sach Question ben trong.
 
     Raises:
-        ValueError: Neu Gemini tra ve JSON khong dung format.
+        ValueError: Neu OpenAI tra ve JSON khong dung format.
     """
-    pass
+    prompt = build_quiz_prompt(topic, chunks, profile, n_questions)
+    raw = OpenAIClient().generate(prompt, temperature=0.4)
+
+    cleaned = raw.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.split("\n")
+        cleaned = "\n".join(lines[1:-1])
+
+    try:
+        data = json.loads(cleaned)
+    except json.JSONDecodeError as exc:
+        logger.error("Invalid JSON from quiz generation | raw=%s", raw[:200])
+        raise ValueError(
+            f"OpenAI trả về JSON không hợp lệ cho quiz: {exc}"
+        ) from exc
+
+    questions = [
+        Question(
+            text=item["text"],
+            options=item["options"],
+            correct_index=item["correct_index"],
+            topic=item.get("topic", topic),
+            bloom_level=item.get("bloom_level", "hiểu"),
+            explanation=item.get("explanation", ""),
+        )
+        for item in data
+    ]
+
+    return Quiz(id=str(uuid.uuid4()), topic=topic, questions=questions)
 
 
 def evaluate_quiz(quiz: Quiz, answers: list[int]) -> dict:

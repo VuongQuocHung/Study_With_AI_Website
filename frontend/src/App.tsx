@@ -21,7 +21,7 @@ function App() {
           <Route path="/study-plan" element={<StudyPlanPage />} />
           <Route path="/study-plan/:subjectId" element={<PlaceholderPage title="Lộ trình ôn tập" />} />
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/lesson/:subjectId" element={<LessonPage />} />
+          <Route path="/lesson/:topicId" element={<LessonPage />} />
           <Route path="/exam-history" element={<PlaceholderPage title="Lịch sử bài thi" />} />
           <Route path="/settings" element={<PlaceholderPage title="Cài đặt" />} />
         </Route>
