@@ -83,13 +83,15 @@ def load_document(file_path: str) -> Document:
     if not markdown_content or not markdown_content.strip():
         raise ValueError(f"File không chứa nội dung text: {file_path}")
 
+    folder_name = path.parent.name
     # --- Tạo LangChain Document ---
     return Document(
         page_content=markdown_content,
         metadata={
             "filename": path.name,
             "filepath": str(path.resolve()),
-            "file_type": ext.lstrip("."),
+            "id_subject": folder_name
+            # "file_type": ext.lstrip("."),
         },
     )
 
@@ -117,8 +119,23 @@ def _convert_to_markdown(path: Path) -> str:
     try:
         converter = DocumentConverter()
         result = converter.convert(str(path))
+        
+        markdown_content = result.document.export_to_markdown()
+        test_output_path = path.with_name(f"{path.stem}_test_output.md")
+        test_output_path.write_text(markdown_content, encoding="utf-8")
+        print(f"\n[TEST] Đã xuất file markdown dùng để test tại: {test_output_path.resolve()}\n")
+        
         return result.document.export_to_markdown()
     except Exception as exc:
         raise RuntimeError(
             f"Docling không thể convert file '{path.name}': {exc}"
         ) from exc
+        
+        
+# if __name__ == "__main__":
+
+#     _convert_to_markdown(
+#         path=Path(
+#             "/home/nguyen-thanh-dat/Documents/VinUni/C2-App-164/ai-service/raw_data/Operation_System/Bai giang hdh_newformat.pdf"
+#         )
+#     )

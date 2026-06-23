@@ -107,7 +107,7 @@ class ChunkMetadata(BaseModel):
     topics: list[str] = Field(default_factory=list)
     difficulty_level: str
     bloom_level: str
-    has_code: bool = False
+    # has_code: bool = False
 
 
 class Question(BaseModel):
