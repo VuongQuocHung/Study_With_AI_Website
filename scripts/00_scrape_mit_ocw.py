@@ -29,6 +29,7 @@ Usage:
 """
 
 import argparse
+import re
 import sys
 import time
 from pathlib import Path
@@ -171,6 +172,60 @@ def parse_course_sections(session: requests.Session, course_url: str) -> list[di
         if category:
             sections.append({"name": name, "url": href, "category": category})
     return sections
+
+
+# A "sol"-family marker (sol / sols / soln / solns / solution / solutions) that
+# is *not* glued onto a preceding letter — so it fires on ps1sols.pdf, ps1_sol.pdf
+# and exam-solutions.pdf, but not on resolution.pdf or console.pdf.
+_SOLUTION_RE = re.compile(r"(?:^|[^a-z])sol(?:utions?|ns?|s)?(?:[^a-z]|$)")
+
+
+def _is_solution_pdf(url: str) -> bool:
+    """True if a PDF filename looks like an answer key rather than the exam
+    itself (e.g. ..._ps1sols.pdf, ..._sol.pdf, ..._solutions.pdf)."""
+    name = Path(urlparse(url).path).name.lower()
+    if _SOLUTION_RE.search(name):
+        return True
+    # The whole word "solution(s)" can also be glued straight after a letter
+    # (examsolutions.pdf); accept it but don't trip on (re|dis)solution.
+    return "solution" in name and "resolution" not in name and "dissolution" not in name
+
+
+def expand_exam_sections(session: requests.Session, sections: list[dict]) -> list[dict]:
+    """Split each exam-category section into separate 'questions' and
+    'solutions' choices when the section page contains both.
+
+    OCW lists an exam and its answer key on the same section page, so the
+    split is decided per-PDF by filename. We fetch the PDFs here (once) and
+    cache them on the returned section dicts under 'pdf_urls' so the download
+    step doesn't re-scrape the page. Non-exam sections pass through untouched
+    (their PDFs are still discovered lazily at download time).
+    """
+    expanded: list[dict] = []
+    for s in sections:
+        if s["category"] != "exams":
+            expanded.append(s)
+            continue
+
+        print(f"  scanning {s['name']} for exams/solutions ...")
+        time.sleep(REQUEST_DELAY)
+        pdf_urls = find_pdf_urls(session, s["url"])
+        solutions = [u for u in pdf_urls if _is_solution_pdf(u)]
+        sol_set = set(solutions)
+        questions = [u for u in pdf_urls if u not in sol_set]
+
+        if questions and solutions:
+            expanded.append({**s, "category": "exam",
+                             "name": f"{s['name']} — exam",
+                             "pdf_urls": questions})
+            expanded.append({**s, "category": "exam_solution",
+                             "name": f"{s['name']} — exam_solution",
+                             "pdf_urls": solutions})
+        elif solutions:                       # solutions only
+            expanded.append({**s, "category": "exam_solution", "pdf_urls": solutions})
+        else:                                 # questions only (or empty)
+            expanded.append({**s, "category": "exam", "pdf_urls": questions})
+    return expanded
 
 
 def choose_sections(sections: list[dict]) -> list[dict]:
@@ -334,14 +389,18 @@ def main() -> None:
     if not sections:
         sys.exit("No downloadable sections (Lecture Notes / Exams / Assignments / ...) found on this course page.")
 
+    sections = expand_exam_sections(session, sections)
     chosen = choose_sections(sections)
     slug = course_slug(course["url"])
 
     total_downloaded = 0
     for section in chosen:
         print(f"\n▶ {section['name']}  ({section['url']})")
-        time.sleep(REQUEST_DELAY)
-        pdf_urls = find_pdf_urls(session, section["url"])
+        # Exam sections were already scraped (and split) in expand_exam_sections.
+        pdf_urls = section.get("pdf_urls")
+        if pdf_urls is None:
+            time.sleep(REQUEST_DELAY)
+            pdf_urls = find_pdf_urls(session, section["url"])
         if not pdf_urls:
             print("  no PDFs found in this section")
             continue
