@@ -22,6 +22,7 @@ Each image: {role: question|answer|context, alt, src, kind: local|url, resolved}
 
 import os
 import re
+import json
 import hashlib
 import unicodedata
 
@@ -186,7 +187,7 @@ def _exam_header(lines):
             institution = institution or m.group(2).strip()
     return course, exam, term, institution
 
-def parse_exam(md_text, filename, local_image_base=None):
+def parse_exam(md_text, filename, local_image_base=None, **_):
     lines = md_text.splitlines()
     course, exam, term, institution = _exam_header(lines)
 
@@ -351,7 +352,7 @@ _TOC_ITEM_RE = re.compile(r"^\*\s*\[Q(\d+)", re.IGNORECASE)
 _ANS_PREFIX  = re.compile(r"^\s*Answer\s*:\s*", re.IGNORECASE)
 _H1_LINE     = re.compile(r"^#\s+.+?\s*#*\s*$", re.MULTILINE)
 
-def parse_qa_headings(md_text, filename, local_image_base=None):
+def parse_qa_headings(md_text, filename, local_image_base=None, **_):
     title = None
     m = re.search(r"^#\s+(.+?)\s*#*\s*$", md_text, re.MULTILINE)
     if m:
@@ -410,18 +411,249 @@ def parse_qa_headings(md_text, filename, local_image_base=None):
     return records
 
 # ======================================================= LLM fallback ========
+#
+# Deterministic adapters only fire when a source's structure is recognised
+# (parenthesised points + "Solution:", or GitHub Q&A headings). Everything else
+# — varied/unknown layouts, messy OCR Markdown, future Stanford/Berkeley/uploads
+# — lands here and is extracted by a local instruct model (DeepSeek 8B via Ollama
+# on a T4, mirroring Stage 4's classify_difficulty.py). No GPU is needed to import
+# this module: `requests` is imported lazily and a GPU-free 'mock' backend exists
+# for local testing.
 
-def parse_with_llm(md_text, filename, local_image_base=None):
+_LLM_SYS = (
+    "You extract question-answer pairs from one chunk of an exam or problem-set "
+    "document. The text may be messy OCR/Markdown with LaTeX. Respond with ONLY a "
+    'JSON object: {"qa_pairs": [{"question": str, "answer": str, '
+    '"topic": str|null, "points": int|null, '
+    '"difficulty": "Easy"|"Medium"|"Hard"|null}]}.\n'
+    "Rules:\n"
+    "- Each pair must be a self-contained question paired with its full "
+    "solution/answer as written in the text.\n"
+    "- If a problem has lettered/numbered subparts (a),(b),..., emit one pair per "
+    "subpart and repeat any shared setup context inside each question.\n"
+    "- Preserve LaTeX and any Markdown image syntax ![alt](src) verbatim inside "
+    "the question/answer strings — do not drop or rewrite them.\n"
+    "- Set 'points' only when the text states them explicitly; otherwise null.\n"
+    "- Do NOT invent content. If the chunk contains no complete question+answer, "
+    'return {"qa_pairs": []}.\n'
+    "You may think privately, but the LAST thing in your response must be the JSON "
+    "object and nothing else."
+)
+
+
+def _llm_complete(messages, backend="ollama", model="deepseek-r1:8b",
+                  host="http://localhost:11434", temperature=0.2, timeout=600,
+                  think=False, num_ctx=16384, num_predict=8192):
+    """Return raw model text for one completion.
+
+    backend='ollama' (default): HTTP call to a local `ollama serve` (same contract
+    as classify_difficulty.llm_complete). backend='mock': deterministic stand-in
+    that needs no GPU/server — used by the test suite and local dry-runs.
+
+    think=False routes DeepSeek-R1's reasoning into a separate `thinking` field so
+    `content` is pure JSON (no <think> tags to strip). The distill model still
+    *generates* reasoning tokens, though, so num_predict must be large enough to
+    cover thinking PLUS the JSON answer — too small a cap (e.g. 2048) is spent
+    entirely on thinking and `content` comes back empty. num_ctx sizes the window
+    for chunk + prompt + reasoning + JSON.
     """
-    Stub for sources with no reliable structure. When you wire in your LLM:
-      - chunk the WHOLE document (sliding window + overlap), never md_text[:4000]
-      - force this schema, json.loads + validate each record, retry on bad JSON
-      - capture images with extract_images() the same way the adapters do
+    if backend == "ollama":
+        import requests
+        resp = requests.post(
+            f"{host}/api/chat",
+            json={"model": model, "messages": messages, "stream": False,
+                  "think": think,
+                  "options": {"temperature": temperature,
+                              "num_ctx": num_ctx, "num_predict": num_predict}},
+            timeout=timeout,
+        )
+        resp.raise_for_status()
+        return resp.json()["message"]["content"]
+    if backend == "mock":
+        return _mock_llm_complete(messages)
+    raise NotImplementedError(f"backend={backend!r} not wired")
+
+
+def _mock_llm_complete(messages):
+    """Tiny deterministic extractor for tests: pull '# Problem/Question ...' style
+    headings and the prose after them into one pair each. Not accurate — just
+    enough to exercise the chunk/dedupe/record-building path without a model."""
+    chunk = messages[-1]["content"]
+    pairs = []
+    blocks = re.split(r"(?m)^#+\s+(?:Problem|Question)\b.*$", chunk)
+    heads = re.findall(r"(?m)^#+\s+((?:Problem|Question)\b.*)$", chunk)
+    for head, body in zip(heads, blocks[1:]):
+        body = body.strip()
+        if body:
+            pairs.append({"question": head.strip(), "answer": body[:200],
+                          "topic": None, "points": None, "difficulty": None})
+    return "<think>mock</think>\n" + json.dumps({"qa_pairs": pairs})
+
+
+def _extract_trailing_json(text):
+    """Pull the last top-level JSON object/array out of a completion.
+
+    Strips DeepSeek-R1 <think>...</think> blocks and ``` fences first (same
+    rationale as classify_difficulty.extract_json), then brace/bracket-matches
+    the trailing value so trailing prose after the JSON is tolerated.
     """
-    raise NotImplementedError(
-        f"No deterministic adapter matched {os.path.basename(filename)}; "
-        "route this file to the chunked-LLM extractor."
-    )
+    if not text:
+        raise ValueError("empty completion")
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    text = re.sub(r"```(?:json)?", "", text).strip()
+    opens = {"{": "}", "[": "]"}
+    # Match from the first top-level opener so any trailing prose after the JSON
+    # is tolerated; brace/bracket-depth tracking handles nesting.
+    first = min([i for i in (text.find("{"), text.find("[")) if i != -1], default=-1)
+    if first == -1:
+        raise ValueError("no JSON value in completion")
+    open_ch = text[first]
+    close_ch = opens[open_ch]
+    depth = 0
+    for i in range(first, len(text)):
+        if text[i] == open_ch:
+            depth += 1
+        elif text[i] == close_ch:
+            depth -= 1
+            if depth == 0:
+                return json.loads(text[first:i + 1])
+    raise ValueError("unterminated JSON value")
+
+
+def _chunk_markdown(text, chunk_chars=6000, overlap_chars=800):
+    """Split a document into overlapping line-aligned windows.
+
+    Whole-document extraction (not text[:N]) so nothing past the first page is
+    lost; the overlap keeps a question whose answer spills across a boundary
+    intact in at least one chunk, and dedupe drops the resulting repeats.
+    """
+    if len(text) <= chunk_chars:
+        return [text]
+    lines = text.splitlines(keepends=True)
+    chunks, cur, cur_len = [], [], 0
+    for ln in lines:
+        cur.append(ln)
+        cur_len += len(ln)
+        if cur_len >= chunk_chars:
+            chunks.append("".join(cur))
+            tail, t = [], 0
+            for prev in reversed(cur):
+                tail.insert(0, prev)
+                t += len(prev)
+                if t >= overlap_chars:
+                    break
+            cur, cur_len = tail, t
+    rest = "".join(cur).strip()
+    # Don't append a final window that's only the carried-over overlap tail.
+    if rest and (not chunks or rest not in chunks[-1]):
+        chunks.append("".join(cur))
+    return chunks
+
+
+def _norm_q(q):
+    return re.sub(r"\s+", " ", (q or "")).strip().lower()
+
+
+def parse_with_llm(md_text, filename, local_image_base=None, *,
+                   backend="ollama", model="deepseek-r1:8b",
+                   host="http://localhost:11434", temperature=0.2, timeout=600,
+                   chunk_chars=4000, overlap_chars=600, max_retries=2,
+                   verbose=False, **_):
+    """Extract Q&A pairs from an unstructured document with a local instruct model.
+
+    Chunks the whole document, asks the model for {"qa_pairs": [...]} per chunk,
+    validates each pair, dedupes across overlapping chunks by normalised question,
+    and emits the same common schema as the deterministic adapters (source_type
+    'llm'). Images are recovered with extract_images() from whatever Markdown image
+    syntax the model preserved in the question/answer text.
+    """
+    course, exam, term, institution = _exam_header(md_text.splitlines())
+    stem = os.path.splitext(os.path.basename(filename))[0]
+    chunks = _chunk_markdown(md_text, chunk_chars, overlap_chars)
+
+    records, seen, counter = [], set(), 0
+    for ci, chunk in enumerate(chunks):
+        messages = [{"role": "system", "content": _LLM_SYS},
+                    {"role": "user",
+                     "content": f"DOCUMENT CHUNK:\n{chunk}\n\nReturn the JSON now."}]
+        pairs, last_err = None, None
+        for _attempt in range(max(max_retries, 1)):
+            try:
+                raw = _llm_complete(messages, backend=backend, model=model,
+                                    host=host, temperature=temperature, timeout=timeout)
+                data = _extract_trailing_json(raw)
+                pairs = data.get("qa_pairs", []) if isinstance(data, dict) else data
+                break
+            except Exception as e:                       # noqa: BLE001
+                last_err = e
+        if pairs is None:
+            if verbose:
+                print(f"  chunk {ci + 1}/{len(chunks)}: no parseable JSON ({last_err})")
+            continue
+
+        added = skipped_empty = skipped_dup = 0
+        for p in pairs:
+            if not isinstance(p, dict):
+                continue
+            question = clean(str(p.get("question", "")))
+            answer = clean(str(p.get("answer", "")))
+            if not question or not answer:
+                skipped_empty += 1
+                continue
+            key = _norm_q(question)
+            if key in seen:
+                skipped_dup += 1
+                continue
+            seen.add(key)
+
+            q_raw, a_raw = str(p.get("question", "")), str(p.get("answer", ""))
+            images = (extract_images(q_raw, "question", local_image_base)
+                      + extract_images(a_raw, "answer", local_image_base))
+
+            is_mcq = looks_mcq(question)
+            options = parse_mcq_options(question) if is_mcq else []
+            answer_keys = parse_answer_keys(answer) if is_mcq else []
+
+            pts = p.get("points")
+            pts = int(pts) if isinstance(pts, (int, float)) else None
+            diff = p.get("difficulty")
+            diff = diff if diff in _DIFFICULTIES else (
+                difficulty_from_points(pts) if pts is not None else None)
+
+            counter += 1
+            rec = {
+                "id": f"{stem}_{counter:03d}",
+                "uid": _uid(filename, question),
+                "source_origin": {
+                    "course": course, "exam": exam, "term": term,
+                    "institution": institution,
+                    "section": p.get("topic"),
+                    "source_type": "llm",
+                    "display": " — ".join(s for s in [
+                        course, ", ".join(x for x in [exam, term, institution] if x)] if s),
+                },
+                "topic": p.get("topic"),
+                "sub_label": "",
+                "question_format": "multiple_choice" if is_mcq else "short_answer",
+                "points": pts,
+                "difficulty": diff,
+                "context": "",
+                "question": question,
+                "options": options,
+                "answer_keys": answer_keys,
+                "multi_select": len(answer_keys) > 1,
+                "answer": answer,
+                "requires_figure": needs_figure(question, images),
+                "images": images,
+            }
+            records.append(_common(rec))
+            added += 1
+
+        if verbose:
+            print(f"  chunk {ci + 1}/{len(chunks)}: raw={len(raw)}c, "
+                  f"pairs={len(pairs)}, added={added}, "
+                  f"skipped_empty={skipped_empty}, dup={skipped_dup}")
+    return records
 
 # ============================================================== router ========
 
@@ -439,18 +671,25 @@ _ADAPTERS = {
     "llm": parse_with_llm,
 }
 
-def ingest_file(path, local_image_base=None):
-    """Return (detected_format, [records]) for one markdown file."""
+def ingest_file(path, local_image_base=None, **llm_kw):
+    """Return (detected_format, [records]) for one markdown file.
+
+    Extra keyword args (backend, model, host, chunk_chars, ...) are forwarded to
+    the adapters; only parse_with_llm consumes them, the deterministic adapters
+    ignore them via **_.
+    """
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
     fmt = detect_format(text)
-    return fmt, _ADAPTERS[fmt](text, path, local_image_base)
+    return fmt, _ADAPTERS[fmt](text, path, local_image_base, **llm_kw)
 
-def ingest_dir(root_dir, local_image_base=None, verbose=True):
+def ingest_dir(root_dir, local_image_base=None, verbose=True, **llm_kw):
     """
     Walk a folder, route every .md file, return a flat list of records.
     local_image_base: prefix prepended to relative (local) image paths, e.g.
                       'data/processed' so resolved points to where you stored them.
+    llm_kw: forwarded to parse_with_llm for files that fall through to it
+            (backend, model, host, temperature, chunk_chars, overlap_chars, ...).
     """
     all_pairs = []
     for root, _, files in os.walk(root_dir):
@@ -459,7 +698,10 @@ def ingest_dir(root_dir, local_image_base=None, verbose=True):
                 continue
             path = os.path.join(root, f)
             try:
-                fmt, pairs = ingest_file(path, local_image_base)
+                # Forward verbose to the adapters too, so the LLM extractor logs its
+                # per-chunk failures (timeouts / unparseable JSON) instead of a file
+                # silently summarising as "0 pairs" with no reason.
+                fmt, pairs = ingest_file(path, local_image_base, verbose=verbose, **llm_kw)
                 all_pairs.extend(pairs)
                 if verbose:
                     n_img = sum(len(r["images"]) for r in pairs)

@@ -267,12 +267,17 @@ def run_stage1(folder: str | None, args: argparse.Namespace,
 def run_stage2() -> None:
     _header("Stage 2 — Build Q&A dataset  (02_standardized → 03_aggregated)")
     AGGREGATED_DIR.mkdir(parents=True, exist_ok=True)
+    # No per-cell timeout: the ingest cell drives a local LLM over every .md file,
+    # which legitimately takes minutes per file (hours for a full folder on a slow
+    # GPU). parse_with_llm has its own per-request timeout + retries, so a stuck
+    # Ollama call fails that chunk rather than hanging the cell forever — a fixed
+    # nbconvert cell timeout (was 600s) would just abort the whole run mid-extraction.
     cmd = [
         sys.executable, "-m", "jupyter", "nbconvert",
         "--to", "notebook",
         "--execute",
         "--inplace",
-        "--ExecutePreprocessor.timeout=600",
+        "--ExecutePreprocessor.timeout=-1",
         str(STAGE2_NOTEBOOK),
     ]
     _run(cmd, cwd=SCRIPTS_DIR)
