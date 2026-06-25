@@ -442,27 +442,30 @@ _LLM_SYS = (
 
 
 def _llm_complete(messages, backend="ollama", model="deepseek-r1:8b",
-                  host="http://localhost:11434", temperature=0.2, timeout=600,
-                  think=False, num_ctx=16384, num_predict=8192):
+                  host="http://localhost:11434", temperature=0.2, timeout=180,
+                  skip_think=True, num_ctx=16384, num_predict=8192):
     """Return raw model text for one completion.
 
     backend='ollama' (default): HTTP call to a local `ollama serve` (same contract
     as classify_difficulty.llm_complete). backend='mock': deterministic stand-in
     that needs no GPU/server — used by the test suite and local dry-runs.
 
-    think=False routes DeepSeek-R1's reasoning into a separate `thinking` field so
-    `content` is pure JSON (no <think> tags to strip). The distill model still
-    *generates* reasoning tokens, though, so num_predict must be large enough to
-    cover thinking PLUS the JSON answer — too small a cap (e.g. 2048) is spent
-    entirely on thinking and `content` comes back empty. num_ctx sizes the window
-    for chunk + prompt + reasoning + JSON.
+    skip_think=True is the key to using DeepSeek-R1 for bulk extraction: it prefills
+    an EMPTY <think></think> as the assistant turn so the model treats reasoning as
+    already done and emits the JSON directly, generating zero reasoning tokens. Just
+    passing think=False doesn't help — the distill still *generates* the full
+    reasoning pass (1-3 min/chunk, and it can exhaust num_predict so `content` comes
+    back empty). num_ctx sizes the window for chunk + prompt + JSON.
     """
     if backend == "ollama":
         import requests
+        if skip_think:
+            messages = messages + [{"role": "assistant",
+                                    "content": "<think>\n\n</think>\n\n"}]
         resp = requests.post(
             f"{host}/api/chat",
             json={"model": model, "messages": messages, "stream": False,
-                  "think": think,
+                  "think": False,
                   "options": {"temperature": temperature,
                               "num_ctx": num_ctx, "num_predict": num_predict}},
             timeout=timeout,
@@ -580,7 +583,7 @@ _LLM_Q_PREFIX_RE = re.compile(
 
 def parse_with_llm(md_text, filename, local_image_base=None, *,
                    backend="ollama", model="deepseek-r1:8b",
-                   host="http://localhost:11434", temperature=0.2, timeout=600,
+                   host="http://localhost:11434", temperature=0.2, timeout=180,
                    chunk_chars=4000, overlap_chars=600, max_retries=2,
                    verbose=False, **_):
     """Extract Q&A pairs from an unstructured document with a local instruct model.
