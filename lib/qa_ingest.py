@@ -421,23 +421,28 @@ def parse_qa_headings(md_text, filename, local_image_base=None, **_):
 # for local testing.
 
 _LLM_SYS = (
-    "You extract question-answer pairs from one chunk of an exam or problem-set "
-    "document. The text may be messy OCR/Markdown with LaTeX. Respond with ONLY a "
-    'JSON object: {"qa_pairs": [{"question": str, "answer": str, '
+    "You extract question-answer pairs from one chunk of an exam or problem set. "
+    "The text may be messy OCR/Markdown with LaTeX. Respond with ONLY a JSON object: "
+    '{"qa_pairs": [{"question": str, "answer": str, "context": str, '
     '"topic": str|null, "points": int|null, '
     '"difficulty": "Easy"|"Medium"|"Hard"|null}]}.\n'
     "Rules:\n"
-    "- Each pair must be a self-contained question paired with its full "
-    "solution/answer as written in the text.\n"
-    "- If a problem has lettered/numbered subparts (a),(b),..., emit one pair per "
-    "subpart and repeat any shared setup context inside each question.\n"
-    "- Preserve LaTeX and any Markdown image syntax ![alt](src) verbatim inside "
-    "the question/answer strings — do not drop or rewrite them.\n"
+    "- 'question': ONLY the specific thing being asked, kept concise. Do NOT copy "
+    "the problem setup, scenario, tables, or preamble into it.\n"
+    "- 'context': the shared setup needed to understand the question (the scenario, "
+    "definitions, a referenced table/figure). For the sub-questions of one problem, "
+    "put the SAME setup string in each one's context. Use \"\" if there is none.\n"
+    "- 'answer': the full worked solution/answer as written — never the problem "
+    "statement.\n"
+    "- Emit one pair per sub-question ((a),(b),(i),...); do not merge sub-questions.\n"
+    "- SKIP administrative or non-content items: cover-page instructions ('write "
+    "your name'), trivial 'OK!' answers, point/score tables, and bare headings.\n"
+    "- Preserve LaTeX and any Markdown image syntax ![alt](src) verbatim inside the "
+    "question/answer/context strings — do not drop or rewrite them.\n"
     "- Set 'points' only when the text states them explicitly; otherwise null.\n"
-    "- Do NOT invent content. If the chunk contains no complete question+answer, "
-    'return {"qa_pairs": []}.\n'
-    "You may think privately, but the LAST thing in your response must be the JSON "
-    "object and nothing else."
+    "- Do NOT invent content. If the chunk has no real question+answer, return "
+    '{"qa_pairs": []}.\n'
+    "The LAST thing in your response must be the JSON object and nothing else."
 )
 
 
@@ -572,12 +577,14 @@ def _norm_q(q):
     return re.sub(r"\s+", " ", (q or "")).strip().lower()
 
 
-# Leading exam cruft the model tends to copy verbatim into the question text:
-# an optional enumerator ("1." / "(a)") followed by a points marker in round or
-# square brackets ("[6 points]:" / "(4 points)"). parse_exam strips this from its
-# questions; do the same for LLM-extracted ones.
+# Leading exam cruft the model tends to copy verbatim into the question text: an
+# optional "Problem 2:" / "Question 3." label and/or enumerator ("1." / "(a)"),
+# optionally followed by a points marker in round or square brackets ("[6 points]:"
+# / "(4 points)"). parse_exam strips this from its questions; do the same here.
 _LLM_Q_PREFIX_RE = re.compile(
-    r"^\s*(?:\d+\.\s*)?(?:\([a-z]{1,2}\)\s*)?[\[(]\s*\d+\s*points?\s*[\])]\s*:?\s*",
+    r"^\s*(?:(?:problem|question)\s+\d+\s*[:.]?\s*)?"
+    r"(?:\d+\.\s*)?(?:\([a-z]{1,2}\)\s*)?"
+    r"(?:[\[(]\s*\d+\s*points?\s*[\])]\s*:?\s*)?",
     re.IGNORECASE)
 
 
@@ -624,6 +631,7 @@ def parse_with_llm(md_text, filename, local_image_base=None, *,
                 continue
             question = _LLM_Q_PREFIX_RE.sub("", clean(str(p.get("question", ""))))
             answer = clean(str(p.get("answer", "")))
+            ctx_text = clean(str(p.get("context", "")))
             if not question or not answer:
                 skipped_empty += 1
                 continue
@@ -634,7 +642,9 @@ def parse_with_llm(md_text, filename, local_image_base=None, *,
             seen.add(key)
 
             q_raw, a_raw = str(p.get("question", "")), str(p.get("answer", ""))
-            images = (extract_images(q_raw, "question", local_image_base)
+            c_raw = str(p.get("context", ""))
+            images = (extract_images(c_raw, "context", local_image_base)
+                      + extract_images(q_raw, "question", local_image_base)
                       + extract_images(a_raw, "answer", local_image_base))
 
             is_mcq = looks_mcq(question)
@@ -664,13 +674,13 @@ def parse_with_llm(md_text, filename, local_image_base=None, *,
                 "question_format": "multiple_choice" if is_mcq else "short_answer",
                 "points": pts,
                 "difficulty": diff,
-                "context": "",
+                "context": ctx_text,
                 "question": question,
                 "options": options,
                 "answer_keys": answer_keys,
                 "multi_select": len(answer_keys) > 1,
                 "answer": answer,
-                "requires_figure": needs_figure(question, images),
+                "requires_figure": needs_figure(question + " " + ctx_text, images),
                 "images": images,
             }
             records.append(_common(rec))
