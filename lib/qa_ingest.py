@@ -516,7 +516,22 @@ def _extract_trailing_json(text):
         elif text[i] == close_ch:
             depth -= 1
             if depth == 0:
-                return json.loads(text[first:i + 1])
+                blob = text[first:i + 1]
+                try:
+                    return json.loads(blob)
+                except json.JSONDecodeError:
+                    # Models emit LaTeX (\frac, \beta, \mathbf, ...) as bare
+                    # backslashes, which are invalid JSON. Only reached after strict
+                    # parsing already failed, so we bias toward LaTeX: escape every
+                    # backslash except the structural JSON escapes (\\ \" \/ \uXXXX),
+                    # which also rescues \f/\b/\n/\r/\t-initial commands (\frac,
+                    # \beta, ...) that strict JSON would silently turn into control
+                    # chars. The \\ branch keeps already-escaped backslashes intact.
+                    repaired = re.sub(
+                        r'\\\\|\\(?![\\"/]|u[0-9a-fA-F]{4})',
+                        lambda m: m.group(0) if m.group(0) == "\\\\" else "\\\\",
+                        blob)
+                    return json.loads(repaired)
     raise ValueError("unterminated JSON value")
 
 
@@ -552,6 +567,15 @@ def _chunk_markdown(text, chunk_chars=6000, overlap_chars=800):
 
 def _norm_q(q):
     return re.sub(r"\s+", " ", (q or "")).strip().lower()
+
+
+# Leading exam cruft the model tends to copy verbatim into the question text:
+# an optional enumerator ("1." / "(a)") followed by a points marker in round or
+# square brackets ("[6 points]:" / "(4 points)"). parse_exam strips this from its
+# questions; do the same for LLM-extracted ones.
+_LLM_Q_PREFIX_RE = re.compile(
+    r"^\s*(?:\d+\.\s*)?(?:\([a-z]{1,2}\)\s*)?[\[(]\s*\d+\s*points?\s*[\])]\s*:?\s*",
+    re.IGNORECASE)
 
 
 def parse_with_llm(md_text, filename, local_image_base=None, *,
@@ -595,7 +619,7 @@ def parse_with_llm(md_text, filename, local_image_base=None, *,
         for p in pairs:
             if not isinstance(p, dict):
                 continue
-            question = clean(str(p.get("question", "")))
+            question = _LLM_Q_PREFIX_RE.sub("", clean(str(p.get("question", ""))))
             answer = clean(str(p.get("answer", "")))
             if not question or not answer:
                 skipped_empty += 1
