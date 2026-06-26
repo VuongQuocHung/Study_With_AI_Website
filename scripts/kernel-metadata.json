@@ -7,7 +7,7 @@
   "enable_gpu": "true",
   "enable_internet": "true",
   "dataset_sources": [
-    "giang792/mit-6830-mini",
+    "giang792/mit-structured-mini",
     "giang792/qaingest-code"
   ],
   "competition_sources": [],

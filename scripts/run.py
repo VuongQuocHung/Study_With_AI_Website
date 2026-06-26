@@ -51,8 +51,11 @@ Common flags:
 """
 
 import argparse
+import json
+import re
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -94,7 +97,14 @@ _S1_POST   = SCRIPTS_DIR / "02_postprocess_md.py"
 _S1_IMAGES = SCRIPTS_DIR / "03_download_images.py"
 
 # Stage 2 - 5 (exams only)
-STAGE2_NOTEBOOK = SCRIPTS_DIR / "04_build_qa_dataset.ipynb"
+# Stage 2 runs on Kaggle's GPU, not locally: run.py pushes the notebook, polls the
+# kernel status, and downloads the result. kernel-metadata.json (next to the notebook)
+# names the kernel (id) and the GPU/dataset config Kaggle uses.
+STAGE2_KERNEL_METADATA = SCRIPTS_DIR / "kernel-metadata.json"
+STAGE2_OUTPUT_NAME     = "dataset_qa_all.json"  # written to /kaggle/working by the notebook
+STAGE2_POLL_SECONDS    = 30
+# KernelWorkerStatus values that mean the Kaggle run has stopped (success or not).
+_KAGGLE_TERMINAL = {"COMPLETE", "ERROR", "CANCEL_ACKNOWLEDGED", "CANCEL_REQUESTED"}
 STAGE3_SCRIPT   = SCRIPTS_DIR / "05_clean_split.py"
 STAGE4_SCRIPT   = SCRIPTS_DIR / "06_classify_difficulty.py"
 # 06_classify_difficulty.ipynb still exists for Kaggle's GPU bootstrap / interactive
@@ -264,23 +274,91 @@ def run_stage1(folder: str | None, args: argparse.Namespace,
         _create_zip(folder, processed_dir)
 
 
+def _stage2_kernel_slug() -> str:
+    """Read the Kaggle kernel id (<owner>/<name>) from kernel-metadata.json."""
+    try:
+        meta = json.loads(STAGE2_KERNEL_METADATA.read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        sys.exit(f"\n✗ Cannot read {STAGE2_KERNEL_METADATA}: {e}")
+    slug = meta.get("id")
+    if not slug:
+        sys.exit(f'\n✗ {STAGE2_KERNEL_METADATA} has no "id" field.')
+    return slug
+
+
+def _kaggle_kernel_status(slug: str) -> tuple[str, str]:
+    """Return (STATE, raw_message) for the kernel.
+
+    STATE is the upper-case KernelWorkerStatus name (e.g. RUNNING, COMPLETE), or ''
+    if the CLI output didn't parse — in which case the caller shows the raw message.
+    """
+    res = subprocess.run(
+        ["kaggle", "kernels", "status", slug],
+        capture_output=True, text=True,
+    )
+    out = (res.stdout + "\n" + res.stderr).strip()
+    # Normal form: '... has status "KernelWorkerStatus.RUNNING"'. Fall back to the
+    # bare word after "status" for older/newer CLI phrasings.
+    m = re.search(r"KernelWorkerStatus\.(\w+)", out) or re.search(r'status\s+"?([A-Za-z_]+)"?', out)
+    return (m.group(1).upper() if m else ""), out
+
+
 def run_stage2() -> None:
-    _header("Stage 2 — Build Q&A dataset  (02_standardized → 03_aggregated)")
+    _header("Stage 2 — Build Q&A dataset on Kaggle GPU  (02_standardized → 03_aggregated)")
     AGGREGATED_DIR.mkdir(parents=True, exist_ok=True)
-    # No per-cell timeout: the ingest cell drives a local LLM over every .md file,
-    # which legitimately takes minutes per file (hours for a full folder on a slow
-    # GPU). parse_with_llm has its own per-request timeout + retries, so a stuck
-    # Ollama call fails that chunk rather than hanging the cell forever — a fixed
-    # nbconvert cell timeout (was 600s) would just abort the whole run mid-extraction.
-    cmd = [
-        sys.executable, "-m", "jupyter", "nbconvert",
-        "--to", "notebook",
-        "--execute",
-        "--inplace",
-        "--ExecutePreprocessor.timeout=-1",
-        str(STAGE2_NOTEBOOK),
-    ]
-    _run(cmd, cwd=SCRIPTS_DIR)
+    slug = _stage2_kernel_slug()
+
+    # 1. Push the notebook — Kaggle queues a fresh GPU run from kernel-metadata.json.
+    print(f"\n  ▷  Pushing kernel {slug} (folder: {SCRIPTS_DIR}) ...")
+    _run(["kaggle", "kernels", "push", "-p", str(SCRIPTS_DIR)])
+
+    # 2. Poll status until the run reaches a terminal state, streaming to the terminal.
+    #    Grace sleep first: right after a push the API can still report the PREVIOUS
+    #    version's COMPLETE for a few seconds; waiting lets it transition to QUEUED so
+    #    we don't mistake a stale "done" for this run and download last time's output.
+    print(f"\n  ▷  Polling every {STAGE2_POLL_SECONDS}s — Ctrl-C stops watching "
+          f"(the Kaggle run keeps going).")
+    print(f"     Live log: https://www.kaggle.com/code/{slug}\n")
+    time.sleep(STAGE2_POLL_SECONDS)
+    status = ""
+    try:
+        while True:
+            status, raw = _kaggle_kernel_status(slug)
+            print(f"     [{time.strftime('%H:%M:%S')}] {status or raw}")
+            if status in _KAGGLE_TERMINAL:
+                break
+            time.sleep(STAGE2_POLL_SECONDS)
+    except KeyboardInterrupt:
+        sys.exit(
+            f"\n  ⏸  Stopped watching — the kernel is still running on Kaggle.\n"
+            f"     Check later:  kaggle kernels status {slug}\n"
+            f"     Then fetch:   kaggle kernels output {slug} -p {AGGREGATED_DIR} "
+            f'--file-pattern {STAGE2_OUTPUT_NAME}'
+        )
+
+    if status != "COMPLETE":
+        sys.exit(
+            f"\n✗ Kaggle run ended with status {status!r} — no output downloaded.\n"
+            f"  Inspect the log: https://www.kaggle.com/code/{slug}"
+        )
+
+    # 3. Download just the target JSON back into 03_aggregated/ (-o forces re-download
+    #    even if a stale local copy exists; --file-pattern skips the kernel log).
+    print(f"\n  ▷  Run complete — downloading {STAGE2_OUTPUT_NAME} → {AGGREGATED_DIR}")
+    _run([
+        "kaggle", "kernels", "output", slug,
+        "-p", str(AGGREGATED_DIR),
+        "--file-pattern", STAGE2_OUTPUT_NAME,
+        "-o",
+    ])
+
+    out_path = AGGREGATED_DIR / STAGE2_OUTPUT_NAME
+    if not out_path.exists():
+        sys.exit(
+            f"\n✗ Expected {out_path} after download but it's missing.\n"
+            f"  List outputs:  kaggle kernels output {slug} -p {AGGREGATED_DIR}"
+        )
+    print(f"\n  ✓  Saved {out_path}")
 
 
 def run_stage3(args: argparse.Namespace) -> None:
