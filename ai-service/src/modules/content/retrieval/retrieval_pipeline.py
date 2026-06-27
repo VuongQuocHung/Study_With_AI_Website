@@ -99,7 +99,7 @@ class RetrievalPipeline:
             results = self._searcher.search(
                 query=sub_query,
                 top_k=search_top_k,
-                filters=filters,
+                # filters=filters,
             )
             all_search_results.append(results)
 
@@ -184,3 +184,9 @@ class RetrievalPipeline:
         )
 
         return filters
+    
+if __name__ == "__main__":
+    stupro = StudentProfile(student_id="123")
+    retriever = RetrievalPipeline()
+    import pprint
+    pprint.pprint(retriever.retrieve(query="thuật toán Dijkstra", student_profile=stupro))

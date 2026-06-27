@@ -197,4 +197,4 @@ class HybridSearcher:
 if __name__ == "__main__":
     import pprint
     searcher = HybridSearcher()
-    pprint.pprint(searcher.search(query = "Cây nhị phân là gì"))
+    pprint.pprint(searcher.search(query = "thuật toán Dijkstra"))
