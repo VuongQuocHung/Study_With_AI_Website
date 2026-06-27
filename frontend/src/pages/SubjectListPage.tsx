@@ -1,6 +1,7 @@
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Card, Badge, Button, Tag } from '../components/ui';
 import { SUBJECTS } from '../data/quizData';
-import { Card, Badge, Button } from '../components/ui';
 import {
   Clock,
   FileQuestion,
@@ -15,8 +16,56 @@ const difficultyVariant = {
   'Nâng cao': 'danger' as const,
 };
 
+// Ánh xạ ID từ database sang ID tương ứng trên Frontend
+const idMap: Record<string, string> = {
+  'dsa': 'thuat-toan',
+  'oop': 'lap-trinh-oop',
+  'network': 'mang-may-tinh',
+  'os': 'he-dieu-hanh',
+  'database': 'co-so-du-lieu'
+};
+
 export default function SubjectListPage() {
   const navigate = useNavigate();
+  const [courses, setCourses] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  // Trạng thái lưu xem môn học nào đang được mở rộng hiển thị toàn bộ topics
+  const [expandedCourses, setExpandedCourses] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    // Hàm gọi API lấy danh sách môn học từ backend
+    const fetchCourses = async () => {
+      try {
+        const res = await fetch('http://localhost:8000/courses');
+        const data = await res.json();
+
+        // Map thông tin từ cơ sở dữ liệu với metadata tĩnh ở Frontend để hiển thị đúng giao diện (icon, màu sắc, độ khó)
+        const mappedData = data.map((backendCourse: any) => {
+          const frontendId = idMap[backendCourse._id] || backendCourse._id;
+          const frontendSubject = SUBJECTS.find(s => s.id === frontendId);
+          return {
+            ...backendCourse,
+            id: frontendId,
+            icon: frontendSubject ? frontendSubject.icon : '📚',
+            color: frontendSubject ? frontendSubject.color : 'info',
+            difficulty: frontendSubject ? frontendSubject.difficulty : 'Trung bình',
+            description: frontendSubject ? frontendSubject.description : ''
+          };
+        });
+
+        setCourses(mappedData);
+      } catch (error) {
+        console.error("Lỗi khi tải môn học từ API:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCourses();
+  }, []);
+
+  if (loading) {
+    return <div className="p-8 text-center">Đang tải dữ liệu...</div>;
+  }
 
   return (
     <div className="mx-auto max-w-5xl pb-8">
@@ -44,7 +93,7 @@ export default function SubjectListPage() {
             <FileQuestion className="h-5 w-5 text-secondary" />
           </div>
           <div>
-            <p className="text-xl font-bold text-text-primary">{SUBJECTS.length}</p>
+            <p className="text-xl font-bold text-text-primary">{courses.length}</p>
             <p className="text-xs text-text-secondary">Môn cần đánh giá</p>
           </div>
         </div>
@@ -54,7 +103,7 @@ export default function SubjectListPage() {
           </div>
           <div>
             <p className="text-xl font-bold text-text-primary">
-              {SUBJECTS.reduce((s, sub) => s + sub.questionCount, 0)}
+              {courses.reduce((s, sub) => s + (sub.questionCount || 0), 0)}
             </p>
             <p className="text-xs text-text-secondary">Tổng số câu hỏi</p>
           </div>
@@ -65,7 +114,7 @@ export default function SubjectListPage() {
           </div>
           <div>
             <p className="text-xl font-bold text-text-primary">
-              {SUBJECTS.reduce((s, sub) => s + sub.duration, 0)} phút
+              {courses.reduce((s, sub) => s + (sub.duration || 0), 0)} phút
             </p>
             <p className="text-xs text-text-secondary">Tổng thời gian ước tính</p>
           </div>
@@ -74,63 +123,97 @@ export default function SubjectListPage() {
 
       {/* Subject Cards */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        {SUBJECTS.map((subject) => (
+        {courses.map((subject) => (
           <Card
             key={subject.id}
             padding="lg"
             hover
-            className="group relative overflow-hidden"
+            className="group relative overflow-hidden flex flex-col h-full"
           >
             {/* Color accent bar */}
             <div
-              className={`absolute left-0 top-0 h-full w-1 rounded-l-xl ${
-                subject.color === 'info' ? 'bg-info' :
+              className={`absolute left-0 top-0 h-full w-1 rounded-l-xl ${subject.color === 'info' ? 'bg-info' :
                 subject.color === 'success' ? 'bg-success' :
-                subject.color === 'danger' ? 'bg-danger' :
-                subject.color === 'warning' ? 'bg-warning' :
-                'bg-secondary'
-              }`}
+                  subject.color === 'danger' ? 'bg-danger' :
+                    subject.color === 'warning' ? 'bg-warning' :
+                      'bg-secondary'
+                }`}
             />
 
-            <div className="flex items-start gap-4">
+            <div className="flex items-start gap-4 flex-1">
               {/* Icon */}
               <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-gray-50 text-2xl transition-transform duration-200 group-hover:scale-110">
                 {subject.icon}
               </div>
 
               {/* Content */}
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 flex flex-col h-full">
                 <div className="flex items-center gap-2 mb-1">
                   <h3 className="text-base font-bold text-text-primary truncate">
                     {subject.name}
                   </h3>
-                  <Badge variant={difficultyVariant[subject.difficulty]}>
-                    {subject.difficulty}
-                  </Badge>
+                  {subject.difficulty && (
+                    <Badge variant={difficultyVariant[subject.difficulty as keyof typeof difficultyVariant] || 'success'}>
+                      {subject.difficulty}
+                    </Badge>
+                  )}
                 </div>
 
-                <p className="text-sm text-text-secondary leading-relaxed line-clamp-2 mb-4">
-                  {subject.description}
-                </p>
-
-                {/* Meta info */}
-                <div className="flex items-center gap-4 mb-4 text-xs text-text-secondary">
-                  <span className="flex items-center gap-1.5">
-                    <FileQuestion className="h-3.5 w-3.5" />
-                    {subject.questionCount} câu hỏi
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5" />
-                    {subject.duration} phút
-                  </span>
+                {/* Danh sách các chủ đề (topics) của môn học */}
+                <div className="flex flex-wrap gap-1.5 mb-4 mt-2">
+                  {(expandedCourses[subject.id] ? subject.topics : subject.topics?.slice(0, 6))?.map((topic: string, index: number) => (
+                    <Tag
+                      key={index}
+                      color={subject.color || 'info'}
+                      label={topic} // Component Tag nhận prop 'label' thay vì 'children'
+                    />
+                  ))}
+                  {subject.topics && subject.topics.length > 6 && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setExpandedCourses(prev => ({ ...prev, [subject.id]: !prev[subject.id] }));
+                      }}
+                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold transition-colors cursor-pointer ${subject.color === 'success' ? 'border-success/20 bg-success/5 text-success hover:bg-success/10' :
+                        subject.color === 'danger' ? 'border-danger/20 bg-danger/5 text-danger hover:bg-danger/10' :
+                          subject.color === 'warning' ? 'border-warning/20 bg-warning/5 text-warning hover:bg-warning/10' :
+                            subject.color === 'secondary' ? 'border-secondary/20 bg-secondary/5 text-secondary hover:bg-secondary/10' :
+                              'border-info/20 bg-info/5 text-info hover:bg-info/10'
+                        }`}
+                    >
+                      {expandedCourses[subject.id] ? 'Thu gọn' : `Xem thêm +${subject.topics.length - 6}`}
+                    </button>
+                  )}
                 </div>
 
-                {/* CTA Button */}
+                {/* Danh sách các kỳ thi (exams) */}
+                {subject.exams && subject.exams.length > 0 && (
+                  <div className="mb-4 space-y-2 mt-auto">
+                    <p className="text-xs font-semibold text-text-secondary uppercase">Các kỳ thi:</p>
+                    {subject.exams.map((exam: any, idx: number) => (
+                      <div key={idx} className="flex items-center justify-between bg-surface-hover rounded-lg p-2 border border-border/50">
+                        <span className="text-sm font-medium text-text-primary">{exam.name}</span>
+                        <div className="flex items-center gap-3 text-xs text-text-secondary">
+                          <span className="flex items-center gap-1">
+                            <FileQuestion className="h-3.5 w-3.5" />
+                            {exam.questionCount} câu
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5" />
+                            {exam.duration}p
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Nút bấm để chuyển sang trang làm bài thi */}
                 <Button
                   variant="primary"
                   size="sm"
                   onClick={() => navigate(`/quiz/${subject.id}`)}
-                  className="group/btn"
+                  className="group/btn mt-4 w-full"
                 >
                   Bắt đầu làm bài
                   <ArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-0.5" />
