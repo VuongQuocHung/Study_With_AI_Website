@@ -2,9 +2,9 @@ const mongoose = require("mongoose");
 
 const schema = new mongoose.Schema(
   {
-    user_id: mongoose.Schema.Types.ObjectId,
-    exam_id: mongoose.Schema.Types.ObjectId,
-    course_id: mongoose.Schema.Types.ObjectId,
+    user_id: String,
+    exam_id: String,
+    course_id: String,
     attempt_number: Number,
     status: String, // in_progress | submitted | timed_out
     score: Number,

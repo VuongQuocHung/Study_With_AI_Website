@@ -2,9 +2,9 @@ const mongoose = require("mongoose");
 
 const schema = new mongoose.Schema(
   {
-    user_id: mongoose.Schema.Types.ObjectId,
-    topic_id: mongoose.Schema.Types.ObjectId,
-    course_id: mongoose.Schema.Types.ObjectId,
+    user_id: String,
+    topic_id: String,
+    course_id: String,
     bkt: Object, // { p_know, mastery_level, p_init, p_transit, p_slip, p_guess, num_observations }
     
     fsrs: Object, // { state, difficulty, stability, retrievability, reps, lapses, scheduled_days, elapsed_days, last_review_at, due_at }

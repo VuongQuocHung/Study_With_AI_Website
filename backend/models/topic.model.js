@@ -2,12 +2,14 @@ const mongoose = require("mongoose");
 
 const schema = new mongoose.Schema(
   {
-    course_id: mongoose.Schema.Types.ObjectId,
+    _id: String,
+    course_id: String,
     name: String,
     bkt_default_params: Object // { p_init, p_transit, p_slip, p_guess }
   },
   {
-    timestamps: true
+    timestamps: true,
+    _id: false
   }
 );
 

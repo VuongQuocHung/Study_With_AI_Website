@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 
 const schema = new mongoose.Schema(
   {
+    _id: String,
     email: {
       type: String,
       unique: true,
@@ -19,7 +20,8 @@ const schema = new mongoose.Schema(
     last_login_at: Date
   },
   {
-    timestamps: true
+    timestamps: true,
+    _id: false
   }
 );
 

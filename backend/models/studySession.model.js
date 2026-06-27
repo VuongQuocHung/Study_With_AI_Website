@@ -2,10 +2,10 @@ const mongoose = require("mongoose");
 
 const schema = new mongoose.Schema(
   {
-    user_id: mongoose.Schema.Types.ObjectId,
-    course_id: mongoose.Schema.Types.ObjectId,
+    user_id: String,
+    course_id: String,
     mode: String, // due_review | weak_topics | mock_exam
-    topic_ids_covered: Array, // [ObjectId]
+    topic_ids_covered: Array, // [String]
     started_at: Date,
     ended_at: Date
   },

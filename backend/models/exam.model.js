@@ -2,7 +2,8 @@ const mongoose = require("mongoose");
 
 const schema = new mongoose.Schema(
   {
-    course_id: mongoose.Schema.Types.ObjectId,
+    _id: String,
+    course_id: String,
     name: String,
     type: String, // real | mock
     allow_multiple_attempts: {
@@ -11,12 +12,13 @@ const schema = new mongoose.Schema(
     },
     time_limit_minutes: Number,
     exam_date: Date,
-    question_ids: Array, // [ObjectId]
+    question_ids: Array, // [String]
     topic_weights: Array, // [ { topic_id, weight } ]
-    created_by: mongoose.Schema.Types.ObjectId
+    created_by: String
   },
   {
-    timestamps: true
+    timestamps: true,
+    _id: false
   }
 );
 

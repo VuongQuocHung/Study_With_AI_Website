@@ -2,8 +2,8 @@ const mongoose = require("mongoose");
 
 const schema = new mongoose.Schema(
   {
-    user_id: mongoose.Schema.Types.ObjectId,
-    course_id: mongoose.Schema.Types.ObjectId,
+    user_id: String,
+    course_id: String,
     role_in_course: String, // student | ta
     status: String, // active | dropped
     enrolled_at: Date,

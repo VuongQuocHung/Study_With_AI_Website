@@ -2,11 +2,11 @@ const mongoose = require("mongoose");
 
 const schema = new mongoose.Schema(
   {
-    user_id: mongoose.Schema.Types.ObjectId,
-    question_id: mongoose.Schema.Types.ObjectId,
-    topic_ids: Array, // [ObjectId]
-    course_id: mongoose.Schema.Types.ObjectId,
-    topic_review_event_id: mongoose.Schema.Types.ObjectId,
+    user_id: String,
+    question_id: String,
+    topic_ids: Array, // [String]
+    course_id: String,
+    topic_review_event_id: String,
     is_correct: Boolean,
     selected_option_ids: Array, // [string]
     response_time_ms: Number,

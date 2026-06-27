@@ -2,10 +2,10 @@ const mongoose = require("mongoose");
 
 const schema = new mongoose.Schema(
   {
-    user_id: mongoose.Schema.Types.ObjectId,
-    topic_id: mongoose.Schema.Types.ObjectId,
-    course_id: mongoose.Schema.Types.ObjectId,
-    session_id: mongoose.Schema.Types.ObjectId,
+    user_id: String,
+    topic_id: String,
+    course_id: String,
+    session_id: String,
     questions_total: Number,
     questions_correct: Number,
     accuracy: Number,

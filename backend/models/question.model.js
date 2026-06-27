@@ -2,9 +2,10 @@ const mongoose = require("mongoose");
 
 const schema = new mongoose.Schema(
   {
-    course_id: mongoose.Schema.Types.ObjectId,
-    topic_ids: Array, // [ObjectId]
-    primary_topic_id: mongoose.Schema.Types.ObjectId,
+    _id: String,
+    course_id: String,
+    topic_ids: Array, // [String]
+    primary_topic_id: String,
     type: String, // single_choice | true_false | multiple_choice
     stem: String,
     options: Array, // [{ id, text }]
@@ -15,10 +16,11 @@ const schema = new mongoose.Schema(
       type: Boolean,
       default: true
     },
-    created_by: mongoose.Schema.Types.ObjectId
+    created_by: String
   },
   {
-    timestamps: true
+    timestamps: true,
+    _id: false
   }
 );
 
