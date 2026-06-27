@@ -1,0 +1,102 @@
+const User = require('../models/user.model');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+
+// [POST] /users/register (Đăng ký / Sign up)
+module.exports.register = async (req, res) => {
+  try {
+    const { email, password, full_name, role, timezone } = req.body;
+
+    if (!email || !password || !full_name) {
+      return res.status(400).json({ code: 400, message: "Thiếu thông tin bắt buộc (email, password, full_name)" });
+    }
+
+    const existUser = await User.findOne({ email });
+    if (existUser) {
+      return res.status(400).json({ code: 400, message: "Email đã tồn tại trong hệ thống" });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    const newUser = new User({
+      email,
+      password: hashedPassword,
+      full_name,
+      role: role || 'student',
+      timezone: timezone || 'Asia/Ho_Chi_Minh'
+    });
+
+    await newUser.save();
+
+    const userResponse = newUser.toObject();
+    delete userResponse.password;
+
+    return res.status(201).json({
+      code: 201,
+      message: "Đăng ký tài khoản thành công!",
+      data: userResponse
+    });
+  } catch (error) {
+    return res.status(500).json({ code: 500, message: "Lỗi máy chủ", error: error.message });
+  }
+};
+
+// [POST] /users/login (Đăng nhập / Sign in)
+module.exports.login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ code: 400, message: "Vui lòng cung cấp email và mật khẩu" });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(400).json({ code: 400, message: "Email hoặc mật khẩu không chính xác" });
+    }
+
+    if (!user.is_active) {
+      return res.status(400).json({ code: 400, message: "Tài khoản của bạn đã bị khóa" });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ code: 400, message: "Email hoặc mật khẩu không chính xác" });
+    }
+
+    // Cập nhật thời gian đăng nhập
+    user.last_login_at = new Date();
+    await user.save();
+
+    const token = jwt.sign(
+      { id: user._id, role: user.role },
+      process.env.JWT_SECRET || 'jwt_default_secret_key',
+      { expiresIn: '7d' }
+    );
+
+    const userResponse = user.toObject();
+    delete userResponse.password;
+
+    return res.status(200).json({
+      code: 200,
+      message: "Đăng nhập thành công!",
+      token,
+      data: userResponse
+    });
+  } catch (error) {
+    return res.status(500).json({ code: 500, message: "Lỗi máy chủ", error: error.message });
+  }
+};
+
+// [POST] /users/logout (Đăng xuất / Sign out)
+module.exports.logout = async (req, res) => {
+  try {
+    return res.status(200).json({
+      code: 200,
+      message: "Đăng xuất thành công!"
+    });
+  } catch (error) {
+    return res.status(500).json({ code: 500, message: "Lỗi máy chủ", error: error.message });
+  }
+};
