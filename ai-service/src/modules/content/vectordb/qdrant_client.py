@@ -244,6 +244,7 @@ class QdrantDB(AbstractVectorDB):
                     id=str(point.id),
                     content=payload.get("content", ""),
                     section_title=payload.get("section_title", ""),
+                    source = payload.get("doc_id", ""),
                     score=point.score,
                     metadata=metadata,
                 )

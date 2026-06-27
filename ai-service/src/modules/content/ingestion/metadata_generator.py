@@ -37,6 +37,7 @@ dưới dạng JSON THUẦN TÚY (không có markdown, không có ```json```, ch
 
 ### 1. subject (bắt buộc, chuỗi, tiếng Việt)
 Tên đầy đủ của môn học mà chunk thuộc về.
+Dựa vào id_subject được cung cấp để biết được đó là môn nào.
 Ví dụ:
 - "Cấu trúc dữ liệu và giải thuật"
 - "Lập trình hướng đối tượng"
@@ -51,9 +52,10 @@ Nếu không xác định được môn học cụ thể, ghi "Chưa xác địn
 
 ### 2. topics (bắt buộc, mảng chuỗi, tiếng Việt)
 Danh sách các chủ đề / khái niệm cụ thể xuất hiện trong chunk.
+Dựa vào subject đã biết bên trên để dự đoán chủ đề sát nhất
 Mỗi phần tử là một khái niệm ngắn gọn.
 Ví dụ: ["Cây nhị phân", "Duyệt cây theo chiều sâu", "Đệ quy"]
-Phải có ít nhất 1 chủ đề. Tối đa 5 chủ đề.
+Phải có ít nhất 1 chủ đề. Tối đa 8 chủ đề.
 
 ### 3. difficulty_level (bắt buộc, chuỗi, tiếng Anh)
 Chọn MỘT trong ba giá trị:
@@ -70,9 +72,6 @@ Chọn MỘT trong sáu cấp độ Bloom (tiếng Việt):
 - "đánh giá": So sánh ưu nhược điểm, đề xuất giải pháp
 - "sáng tạo": Thiết kế hệ thống mới, kết hợp nhiều khái niệm
 
-### 5. has_code (bắt buộc, boolean)
-true nếu chunk chứa đoạn code lập trình (bao gồm pseudocode).
-false nếu chỉ có lý thuyết thuần túy.
 
 ## Định dạng đầu ra:
 Chỉ trả về JSON object, KHÔNG kèm bất kỳ text giải thích nào.
@@ -82,7 +81,6 @@ Chỉ trả về JSON object, KHÔNG kèm bất kỳ text giải thích nào.
     "topics": ["Cây nhị phân tìm kiếm", "Phép chèn node"],
     "difficulty_level": "medium",
     "bloom_level": "áp dụng",
-    "has_code": true
 }
 """
 
@@ -221,6 +219,8 @@ class LLMMetadataGenerator:
             parts.append(f"Tiêu đề section: {chunk.section_title}")
 
         parts.append(f"Nội dung chunk:\n\n{chunk.content}")
+        parts.append(f"Id môn học: {chunk.metadata.get("id_subject")}")
+        parts.append(f"Chunk thuộc file: {chunk.doc_id}")
 
         return "\n\n".join(parts)
 
@@ -291,6 +291,5 @@ class LLMMetadataGenerator:
             subject="Chưa xác định",
             topics=["Chưa phân loại"],
             difficulty_level="medium",
-            bloom_level="hiểu",
-            has_code=has_code,
+            bloom_level="hiểu"
         )

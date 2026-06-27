@@ -1,0 +1,1034 @@
+[
+  {
+    "_id": "exam_dsa_final_2026",
+    "course_id": "dsa",
+    "name": "Thi cuối kỳ - Cấu trúc dữ liệu & giải thuật",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-15T08:00:00Z",
+    "question_ids": [
+      "q_ctdl_gt_001",
+      "q_ctdl_gt_002",
+      "q_ctdl_gt_003",
+      "q_ctdl_gt_004",
+      "q_ctdl_gt_005",
+      "q_ctdl_gt_006",
+      "q_ctdl_gt_007",
+      "q_ctdl_gt_008",
+      "q_ctdl_gt_009",
+      "q_ctdl_gt_010",
+      "q_ctdl_gt_011",
+      "q_ctdl_gt_012",
+      "q_ctdl_gt_013",
+      "q_ctdl_gt_014",
+      "q_ctdl_gt_015",
+      "q_ctdl_gt_016",
+      "q_ctdl_gt_017",
+      "q_ctdl_gt_018",
+      "q_ctdl_gt_019",
+      "q_ctdl_gt_020",
+      "q_ctdl_gt_021",
+      "q_ctdl_gt_022",
+      "q_ctdl_gt_023",
+      "q_ctdl_gt_024",
+      "q_ctdl_gt_025",
+      "q_ctdl_gt_026",
+      "q_ctdl_gt_027",
+      "q_ctdl_gt_028",
+      "q_ctdl_gt_029",
+      "q_ctdl_gt_030",
+      "q_ctdl_gt_031",
+      "q_ctdl_gt_032",
+      "q_ctdl_gt_033",
+      "q_ctdl_gt_034",
+      "q_ctdl_gt_035",
+      "q_ctdl_gt_036",
+      "q_ctdl_gt_037",
+      "q_ctdl_gt_038",
+      "q_ctdl_gt_039",
+      "q_ctdl_gt_040",
+      "q_ctdl_gt_041",
+      "q_ctdl_gt_042",
+      "q_ctdl_gt_043",
+      "q_ctdl_gt_044",
+      "q_ctdl_gt_045",
+      "q_ctdl_gt_046",
+      "q_ctdl_gt_047",
+      "q_ctdl_gt_048",
+      "q_ctdl_gt_049",
+      "q_ctdl_gt_050"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "array1d",
+        "weight": 0.0888
+      },
+      {
+        "topic_id": "linkedlist",
+        "weight": 0.0882
+      },
+      {
+        "topic_id": "stack",
+        "weight": 0.0882
+      },
+      {
+        "topic_id": "queue",
+        "weight": 0.0882
+      },
+      {
+        "topic_id": "binarytree",
+        "weight": 0.0529
+      },
+      {
+        "topic_id": "binarysearchtree",
+        "weight": 0.0529
+      },
+      {
+        "topic_id": "avltree",
+        "weight": 0.0235
+      },
+      {
+        "topic_id": "heap",
+        "weight": 0.0529
+      },
+      {
+        "topic_id": "hashtable",
+        "weight": 0.0529
+      },
+      {
+        "topic_id": "graph",
+        "weight": 0.0235
+      },
+      {
+        "topic_id": "sorting",
+        "weight": 0.0882
+      },
+      {
+        "topic_id": "searching",
+        "weight": 0.0882
+      },
+      {
+        "topic_id": "recursion",
+        "weight": 0.0235
+      },
+      {
+        "topic_id": "dynamicprogramming",
+        "weight": 0.0235
+      },
+      {
+        "topic_id": "greedy",
+        "weight": 0.0529
+      },
+      {
+        "topic_id": "divideandconquer",
+        "weight": 0.0235
+      },
+      {
+        "topic_id": "complexityanalysis",
+        "weight": 0.0882
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_dsa_mock_2026",
+    "course_id": "dsa",
+    "name": "Luyện tập tổng hợp - Cấu trúc dữ liệu & giải thuật",
+    "type": "mock",
+    "allow_multiple_attempts": true,
+    "time_limit_minutes": 60,
+    "exam_date": "2026-06-27T13:00:00Z",
+    "question_ids": [
+      "q_ctdl_gt_001",
+      "q_ctdl_gt_002",
+      "q_ctdl_gt_003",
+      "q_ctdl_gt_004",
+      "q_ctdl_gt_005",
+      "q_ctdl_gt_006",
+      "q_ctdl_gt_007",
+      "q_ctdl_gt_008",
+      "q_ctdl_gt_009",
+      "q_ctdl_gt_010",
+      "q_ctdl_gt_011",
+      "q_ctdl_gt_012",
+      "q_ctdl_gt_013",
+      "q_ctdl_gt_014",
+      "q_ctdl_gt_015",
+      "q_ctdl_gt_016",
+      "q_ctdl_gt_017",
+      "q_ctdl_gt_018",
+      "q_ctdl_gt_019",
+      "q_ctdl_gt_020",
+      "q_ctdl_gt_021",
+      "q_ctdl_gt_022",
+      "q_ctdl_gt_023",
+      "q_ctdl_gt_024",
+      "q_ctdl_gt_025",
+      "q_ctdl_gt_026",
+      "q_ctdl_gt_027",
+      "q_ctdl_gt_028",
+      "q_ctdl_gt_029",
+      "q_ctdl_gt_030",
+      "q_ctdl_gt_031",
+      "q_ctdl_gt_032",
+      "q_ctdl_gt_033",
+      "q_ctdl_gt_034",
+      "q_ctdl_gt_035",
+      "q_ctdl_gt_036",
+      "q_ctdl_gt_037",
+      "q_ctdl_gt_038",
+      "q_ctdl_gt_039",
+      "q_ctdl_gt_040",
+      "q_ctdl_gt_041",
+      "q_ctdl_gt_042",
+      "q_ctdl_gt_043",
+      "q_ctdl_gt_044",
+      "q_ctdl_gt_045",
+      "q_ctdl_gt_046",
+      "q_ctdl_gt_047",
+      "q_ctdl_gt_048",
+      "q_ctdl_gt_049",
+      "q_ctdl_gt_050"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "array1d",
+        "weight": 0.0888
+      },
+      {
+        "topic_id": "linkedlist",
+        "weight": 0.0882
+      },
+      {
+        "topic_id": "stack",
+        "weight": 0.0882
+      },
+      {
+        "topic_id": "queue",
+        "weight": 0.0882
+      },
+      {
+        "topic_id": "binarytree",
+        "weight": 0.0529
+      },
+      {
+        "topic_id": "binarysearchtree",
+        "weight": 0.0529
+      },
+      {
+        "topic_id": "avltree",
+        "weight": 0.0235
+      },
+      {
+        "topic_id": "heap",
+        "weight": 0.0529
+      },
+      {
+        "topic_id": "hashtable",
+        "weight": 0.0529
+      },
+      {
+        "topic_id": "graph",
+        "weight": 0.0235
+      },
+      {
+        "topic_id": "sorting",
+        "weight": 0.0882
+      },
+      {
+        "topic_id": "searching",
+        "weight": 0.0882
+      },
+      {
+        "topic_id": "recursion",
+        "weight": 0.0235
+      },
+      {
+        "topic_id": "dynamicprogramming",
+        "weight": 0.0235
+      },
+      {
+        "topic_id": "greedy",
+        "weight": 0.0529
+      },
+      {
+        "topic_id": "divideandconquer",
+        "weight": 0.0235
+      },
+      {
+        "topic_id": "complexityanalysis",
+        "weight": 0.0882
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_oop_final_2026",
+    "course_id": "oop",
+    "name": "Thi cuối kỳ - Lập trình hướng đối tượng",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-16T08:00:00Z",
+    "question_ids": [
+      "q_oop_001",
+      "q_oop_002",
+      "q_oop_003",
+      "q_oop_004",
+      "q_oop_005",
+      "q_oop_006",
+      "q_oop_007",
+      "q_oop_008",
+      "q_oop_009",
+      "q_oop_010",
+      "q_oop_011",
+      "q_oop_012",
+      "q_oop_013",
+      "q_oop_014",
+      "q_oop_015",
+      "q_oop_016",
+      "q_oop_017",
+      "q_oop_018",
+      "q_oop_019",
+      "q_oop_020",
+      "q_oop_021",
+      "q_oop_022",
+      "q_oop_023",
+      "q_oop_024",
+      "q_oop_025",
+      "q_oop_026",
+      "q_oop_027",
+      "q_oop_028",
+      "q_oop_029",
+      "q_oop_030",
+      "q_oop_031",
+      "q_oop_032",
+      "q_oop_033",
+      "q_oop_034",
+      "q_oop_035",
+      "q_oop_036",
+      "q_oop_037",
+      "q_oop_038",
+      "q_oop_039",
+      "q_oop_040",
+      "q_oop_041",
+      "q_oop_042",
+      "q_oop_043",
+      "q_oop_044",
+      "q_oop_045",
+      "q_oop_046",
+      "q_oop_047",
+      "q_oop_048",
+      "q_oop_049",
+      "q_oop_050"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "encapsulation",
+        "weight": 0.1744
+      },
+      {
+        "topic_id": "inheritance",
+        "weight": 0.1744
+      },
+      {
+        "topic_id": "polymorphism",
+        "weight": 0.1047
+      },
+      {
+        "topic_id": "abstraction",
+        "weight": 0.1744
+      },
+      {
+        "topic_id": "interface",
+        "weight": 0.1047
+      },
+      {
+        "topic_id": "solidprinciples",
+        "weight": 0.0465
+      },
+      {
+        "topic_id": "designpatterns",
+        "weight": 0.0465
+      },
+      {
+        "topic_id": "objectlifecycle",
+        "weight": 0.1744
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_oop_mock_2026",
+    "course_id": "oop",
+    "name": "Luyện tập tổng hợp - Lập trình hướng đối tượng",
+    "type": "mock",
+    "allow_multiple_attempts": true,
+    "time_limit_minutes": 60,
+    "exam_date": "2026-06-28T13:00:00Z",
+    "question_ids": [
+      "q_oop_001",
+      "q_oop_002",
+      "q_oop_003",
+      "q_oop_004",
+      "q_oop_005",
+      "q_oop_006",
+      "q_oop_007",
+      "q_oop_008",
+      "q_oop_009",
+      "q_oop_010",
+      "q_oop_011",
+      "q_oop_012",
+      "q_oop_013",
+      "q_oop_014",
+      "q_oop_015",
+      "q_oop_016",
+      "q_oop_017",
+      "q_oop_018",
+      "q_oop_019",
+      "q_oop_020",
+      "q_oop_021",
+      "q_oop_022",
+      "q_oop_023",
+      "q_oop_024",
+      "q_oop_025",
+      "q_oop_026",
+      "q_oop_027",
+      "q_oop_028",
+      "q_oop_029",
+      "q_oop_030",
+      "q_oop_031",
+      "q_oop_032",
+      "q_oop_033",
+      "q_oop_034",
+      "q_oop_035",
+      "q_oop_036",
+      "q_oop_037",
+      "q_oop_038",
+      "q_oop_039",
+      "q_oop_040",
+      "q_oop_041",
+      "q_oop_042",
+      "q_oop_043",
+      "q_oop_044",
+      "q_oop_045",
+      "q_oop_046",
+      "q_oop_047",
+      "q_oop_048",
+      "q_oop_049",
+      "q_oop_050"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "encapsulation",
+        "weight": 0.1744
+      },
+      {
+        "topic_id": "inheritance",
+        "weight": 0.1744
+      },
+      {
+        "topic_id": "polymorphism",
+        "weight": 0.1047
+      },
+      {
+        "topic_id": "abstraction",
+        "weight": 0.1744
+      },
+      {
+        "topic_id": "interface",
+        "weight": 0.1047
+      },
+      {
+        "topic_id": "solidprinciples",
+        "weight": 0.0465
+      },
+      {
+        "topic_id": "designpatterns",
+        "weight": 0.0465
+      },
+      {
+        "topic_id": "objectlifecycle",
+        "weight": 0.1744
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_network_final_2026",
+    "course_id": "network",
+    "name": "Thi cuối kỳ - Mạng máy tính",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-17T08:00:00Z",
+    "question_ids": [
+      "q_mang_001",
+      "q_mang_002",
+      "q_mang_003",
+      "q_mang_004",
+      "q_mang_005",
+      "q_mang_006",
+      "q_mang_007",
+      "q_mang_008",
+      "q_mang_009",
+      "q_mang_010",
+      "q_mang_011",
+      "q_mang_012",
+      "q_mang_013",
+      "q_mang_014",
+      "q_mang_015",
+      "q_mang_016",
+      "q_mang_017",
+      "q_mang_018",
+      "q_mang_019",
+      "q_mang_020",
+      "q_mang_021",
+      "q_mang_022",
+      "q_mang_023",
+      "q_mang_024",
+      "q_mang_025",
+      "q_mang_026",
+      "q_mang_027",
+      "q_mang_028",
+      "q_mang_029",
+      "q_mang_030",
+      "q_mang_031",
+      "q_mang_032",
+      "q_mang_033",
+      "q_mang_034",
+      "q_mang_035",
+      "q_mang_036",
+      "q_mang_037",
+      "q_mang_038",
+      "q_mang_039",
+      "q_mang_040",
+      "q_mang_041",
+      "q_mang_042",
+      "q_mang_043",
+      "q_mang_044",
+      "q_mang_045",
+      "q_mang_046",
+      "q_mang_047",
+      "q_mang_048",
+      "q_mang_049",
+      "q_mang_050"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "osimodel",
+        "weight": 0.1974
+      },
+      {
+        "topic_id": "tcpip",
+        "weight": 0.1974
+      },
+      {
+        "topic_id": "dns",
+        "weight": 0.1974
+      },
+      {
+        "topic_id": "http",
+        "weight": 0.1974
+      },
+      {
+        "topic_id": "subnetting",
+        "weight": 0.0526
+      },
+      {
+        "topic_id": "routing",
+        "weight": 0.0526
+      },
+      {
+        "topic_id": "networksecurity",
+        "weight": 0.0526
+      },
+      {
+        "topic_id": "socketprogramming",
+        "weight": 0.0526
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_network_mock_2026",
+    "course_id": "network",
+    "name": "Luyện tập tổng hợp - Mạng máy tính",
+    "type": "mock",
+    "allow_multiple_attempts": true,
+    "time_limit_minutes": 60,
+    "exam_date": "2026-06-29T13:00:00Z",
+    "question_ids": [
+      "q_mang_001",
+      "q_mang_002",
+      "q_mang_003",
+      "q_mang_004",
+      "q_mang_005",
+      "q_mang_006",
+      "q_mang_007",
+      "q_mang_008",
+      "q_mang_009",
+      "q_mang_010",
+      "q_mang_011",
+      "q_mang_012",
+      "q_mang_013",
+      "q_mang_014",
+      "q_mang_015",
+      "q_mang_016",
+      "q_mang_017",
+      "q_mang_018",
+      "q_mang_019",
+      "q_mang_020",
+      "q_mang_021",
+      "q_mang_022",
+      "q_mang_023",
+      "q_mang_024",
+      "q_mang_025",
+      "q_mang_026",
+      "q_mang_027",
+      "q_mang_028",
+      "q_mang_029",
+      "q_mang_030",
+      "q_mang_031",
+      "q_mang_032",
+      "q_mang_033",
+      "q_mang_034",
+      "q_mang_035",
+      "q_mang_036",
+      "q_mang_037",
+      "q_mang_038",
+      "q_mang_039",
+      "q_mang_040",
+      "q_mang_041",
+      "q_mang_042",
+      "q_mang_043",
+      "q_mang_044",
+      "q_mang_045",
+      "q_mang_046",
+      "q_mang_047",
+      "q_mang_048",
+      "q_mang_049",
+      "q_mang_050"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "osimodel",
+        "weight": 0.1974
+      },
+      {
+        "topic_id": "tcpip",
+        "weight": 0.1974
+      },
+      {
+        "topic_id": "dns",
+        "weight": 0.1974
+      },
+      {
+        "topic_id": "http",
+        "weight": 0.1974
+      },
+      {
+        "topic_id": "subnetting",
+        "weight": 0.0526
+      },
+      {
+        "topic_id": "routing",
+        "weight": 0.0526
+      },
+      {
+        "topic_id": "networksecurity",
+        "weight": 0.0526
+      },
+      {
+        "topic_id": "socketprogramming",
+        "weight": 0.0526
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_final_2026",
+    "course_id": "os",
+    "name": "Thi cuối kỳ - Hệ điều hành",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-18T08:00:00Z",
+    "question_ids": [
+      "q_hdh_001",
+      "q_hdh_002",
+      "q_hdh_003",
+      "q_hdh_004",
+      "q_hdh_005",
+      "q_hdh_006",
+      "q_hdh_007",
+      "q_hdh_008",
+      "q_hdh_009",
+      "q_hdh_010",
+      "q_hdh_011",
+      "q_hdh_012",
+      "q_hdh_013",
+      "q_hdh_014",
+      "q_hdh_015",
+      "q_hdh_016",
+      "q_hdh_017",
+      "q_hdh_018",
+      "q_hdh_019",
+      "q_hdh_020",
+      "q_hdh_021",
+      "q_hdh_022",
+      "q_hdh_023",
+      "q_hdh_024",
+      "q_hdh_025",
+      "q_hdh_026",
+      "q_hdh_027",
+      "q_hdh_028",
+      "q_hdh_029",
+      "q_hdh_030",
+      "q_hdh_031",
+      "q_hdh_032",
+      "q_hdh_033",
+      "q_hdh_034",
+      "q_hdh_035",
+      "q_hdh_036",
+      "q_hdh_037",
+      "q_hdh_038",
+      "q_hdh_039",
+      "q_hdh_040",
+      "q_hdh_041",
+      "q_hdh_042",
+      "q_hdh_043",
+      "q_hdh_044",
+      "q_hdh_045",
+      "q_hdh_046",
+      "q_hdh_047",
+      "q_hdh_048",
+      "q_hdh_049",
+      "q_hdh_050"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "processmanagement",
+        "weight": 0.1724
+      },
+      {
+        "topic_id": "thread",
+        "weight": 0.1724
+      },
+      {
+        "topic_id": "cpuscheduling",
+        "weight": 0.1724
+      },
+      {
+        "topic_id": "deadlock",
+        "weight": 0.046
+      },
+      {
+        "topic_id": "memorymanagement",
+        "weight": 0.1724
+      },
+      {
+        "topic_id": "virtualmemory",
+        "weight": 0.046
+      },
+      {
+        "topic_id": "filesystem",
+        "weight": 0.1724
+      },
+      {
+        "topic_id": "synchronization",
+        "weight": 0.046
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_mock_2026",
+    "course_id": "os",
+    "name": "Luyện tập tổng hợp - Hệ điều hành",
+    "type": "mock",
+    "allow_multiple_attempts": true,
+    "time_limit_minutes": 60,
+    "exam_date": "2026-06-30T13:00:00Z",
+    "question_ids": [
+      "q_hdh_001",
+      "q_hdh_002",
+      "q_hdh_003",
+      "q_hdh_004",
+      "q_hdh_005",
+      "q_hdh_006",
+      "q_hdh_007",
+      "q_hdh_008",
+      "q_hdh_009",
+      "q_hdh_010",
+      "q_hdh_011",
+      "q_hdh_012",
+      "q_hdh_013",
+      "q_hdh_014",
+      "q_hdh_015",
+      "q_hdh_016",
+      "q_hdh_017",
+      "q_hdh_018",
+      "q_hdh_019",
+      "q_hdh_020",
+      "q_hdh_021",
+      "q_hdh_022",
+      "q_hdh_023",
+      "q_hdh_024",
+      "q_hdh_025",
+      "q_hdh_026",
+      "q_hdh_027",
+      "q_hdh_028",
+      "q_hdh_029",
+      "q_hdh_030",
+      "q_hdh_031",
+      "q_hdh_032",
+      "q_hdh_033",
+      "q_hdh_034",
+      "q_hdh_035",
+      "q_hdh_036",
+      "q_hdh_037",
+      "q_hdh_038",
+      "q_hdh_039",
+      "q_hdh_040",
+      "q_hdh_041",
+      "q_hdh_042",
+      "q_hdh_043",
+      "q_hdh_044",
+      "q_hdh_045",
+      "q_hdh_046",
+      "q_hdh_047",
+      "q_hdh_048",
+      "q_hdh_049",
+      "q_hdh_050"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "processmanagement",
+        "weight": 0.1724
+      },
+      {
+        "topic_id": "thread",
+        "weight": 0.1724
+      },
+      {
+        "topic_id": "cpuscheduling",
+        "weight": 0.1724
+      },
+      {
+        "topic_id": "deadlock",
+        "weight": 0.046
+      },
+      {
+        "topic_id": "memorymanagement",
+        "weight": 0.1724
+      },
+      {
+        "topic_id": "virtualmemory",
+        "weight": 0.046
+      },
+      {
+        "topic_id": "filesystem",
+        "weight": 0.1724
+      },
+      {
+        "topic_id": "synchronization",
+        "weight": 0.046
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_database_final_2026",
+    "course_id": "database",
+    "name": "Thi cuối kỳ - Cơ sở dữ liệu",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-19T08:00:00Z",
+    "question_ids": [
+      "q_csdl_001",
+      "q_csdl_002",
+      "q_csdl_003",
+      "q_csdl_004",
+      "q_csdl_005",
+      "q_csdl_006",
+      "q_csdl_007",
+      "q_csdl_008",
+      "q_csdl_009",
+      "q_csdl_010",
+      "q_csdl_011",
+      "q_csdl_012",
+      "q_csdl_013",
+      "q_csdl_014",
+      "q_csdl_015",
+      "q_csdl_016",
+      "q_csdl_017",
+      "q_csdl_018",
+      "q_csdl_019",
+      "q_csdl_020",
+      "q_csdl_021",
+      "q_csdl_022",
+      "q_csdl_023",
+      "q_csdl_024",
+      "q_csdl_025",
+      "q_csdl_026",
+      "q_csdl_027",
+      "q_csdl_028",
+      "q_csdl_029",
+      "q_csdl_030",
+      "q_csdl_031",
+      "q_csdl_032",
+      "q_csdl_033",
+      "q_csdl_034",
+      "q_csdl_035",
+      "q_csdl_036",
+      "q_csdl_037",
+      "q_csdl_038",
+      "q_csdl_039",
+      "q_csdl_040",
+      "q_csdl_041",
+      "q_csdl_042",
+      "q_csdl_043",
+      "q_csdl_044",
+      "q_csdl_045",
+      "q_csdl_046",
+      "q_csdl_047",
+      "q_csdl_048",
+      "q_csdl_049",
+      "q_csdl_050"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "sqlbasic",
+        "weight": 0.2144
+      },
+      {
+        "topic_id": "sqljoin",
+        "weight": 0.0571
+      },
+      {
+        "topic_id": "sqlsubquery",
+        "weight": 0.0571
+      },
+      {
+        "topic_id": "sqlaggregation",
+        "weight": 0.1286
+      },
+      {
+        "topic_id": "normalization",
+        "weight": 0.2143
+      },
+      {
+        "topic_id": "erdiagram",
+        "weight": 0.2143
+      },
+      {
+        "topic_id": "databaseindexing",
+        "weight": 0.0571
+      },
+      {
+        "topic_id": "transaction",
+        "weight": 0.0571
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_database_mock_2026",
+    "course_id": "database",
+    "name": "Luyện tập tổng hợp - Cơ sở dữ liệu",
+    "type": "mock",
+    "allow_multiple_attempts": true,
+    "time_limit_minutes": 60,
+    "exam_date": "2026-07-01T13:00:00Z",
+    "question_ids": [
+      "q_csdl_001",
+      "q_csdl_002",
+      "q_csdl_003",
+      "q_csdl_004",
+      "q_csdl_005",
+      "q_csdl_006",
+      "q_csdl_007",
+      "q_csdl_008",
+      "q_csdl_009",
+      "q_csdl_010",
+      "q_csdl_011",
+      "q_csdl_012",
+      "q_csdl_013",
+      "q_csdl_014",
+      "q_csdl_015",
+      "q_csdl_016",
+      "q_csdl_017",
+      "q_csdl_018",
+      "q_csdl_019",
+      "q_csdl_020",
+      "q_csdl_021",
+      "q_csdl_022",
+      "q_csdl_023",
+      "q_csdl_024",
+      "q_csdl_025",
+      "q_csdl_026",
+      "q_csdl_027",
+      "q_csdl_028",
+      "q_csdl_029",
+      "q_csdl_030",
+      "q_csdl_031",
+      "q_csdl_032",
+      "q_csdl_033",
+      "q_csdl_034",
+      "q_csdl_035",
+      "q_csdl_036",
+      "q_csdl_037",
+      "q_csdl_038",
+      "q_csdl_039",
+      "q_csdl_040",
+      "q_csdl_041",
+      "q_csdl_042",
+      "q_csdl_043",
+      "q_csdl_044",
+      "q_csdl_045",
+      "q_csdl_046",
+      "q_csdl_047",
+      "q_csdl_048",
+      "q_csdl_049",
+      "q_csdl_050"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "sqlbasic",
+        "weight": 0.2144
+      },
+      {
+        "topic_id": "sqljoin",
+        "weight": 0.0571
+      },
+      {
+        "topic_id": "sqlsubquery",
+        "weight": 0.0571
+      },
+      {
+        "topic_id": "sqlaggregation",
+        "weight": 0.1286
+      },
+      {
+        "topic_id": "normalization",
+        "weight": 0.2143
+      },
+      {
+        "topic_id": "erdiagram",
+        "weight": 0.2143
+      },
+      {
+        "topic_id": "databaseindexing",
+        "weight": 0.0571
+      },
+      {
+        "topic_id": "transaction",
+        "weight": 0.0571
+      }
+    ],
+    "created_by": "admin1"
+  }
+]

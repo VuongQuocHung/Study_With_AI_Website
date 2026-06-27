@@ -52,7 +52,7 @@ class RetrievalPipeline:
         self,
         query: str,
         student_profile: StudentProfile,
-        top_k: int = 5,
+        top_k: int = 10,
         strategy: str = "decompose",
     ) -> list[SearchResult]:
         """Chạy toàn bộ pipeline retrieval.
@@ -136,7 +136,7 @@ class RetrievalPipeline:
 
         logger.info(
             "Retrieval complete | query='%s' | final_results=%d | "
-            "top_score=%.4f",
+            "top_score=%.8f",
             query[:60],
             len(reranked_results),
             reranked_results[0].score if reranked_results else 0.0,

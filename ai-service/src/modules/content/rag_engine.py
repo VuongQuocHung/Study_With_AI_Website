@@ -99,7 +99,7 @@ class RAGEngine:
             spaced_repetition_plan.
         """
         profile = self._load_or_create_profile(student_id)
-        chunks = self._retrieval.retrieve(topic, profile, top_k=10)
+        chunks = self._retrieval.retrieve(topic, profile, top_k=30)
 
         study_notes = self._generation.generate_study_content(topic, chunks, profile)
         flashcards = generate_flashcards(study_notes, topic)

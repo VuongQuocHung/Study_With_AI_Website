@@ -123,6 +123,7 @@ class BM25Index:
                     id=chunk.id,
                     content=chunk.content,
                     section_title=chunk.section_title,
+                    source = chunk.doc_id,
                     score=score,
                     metadata=chunk.metadata,
                 )
