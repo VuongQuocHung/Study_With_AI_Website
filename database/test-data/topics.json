@@ -1,0 +1,1190 @@
+[
+  {
+    "_id": "array1d",
+    "course_id": "dsa",
+    "name": "Mảng một chiều",
+    "bkt_default_params": {
+      "p_init": 0.2,
+      "p_transit": 0.25,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:15:00Z"
+  },
+  {
+    "_id": "linkedlist",
+    "course_id": "dsa",
+    "name": "Danh sách liên kết",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:16:00Z"
+  },
+  {
+    "_id": "stack",
+    "course_id": "dsa",
+    "name": "Ngăn xếp",
+    "bkt_default_params": {
+      "p_init": 0.2,
+      "p_transit": 0.25,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:17:00Z"
+  },
+  {
+    "_id": "queue",
+    "course_id": "dsa",
+    "name": "Hàng đợi",
+    "bkt_default_params": {
+      "p_init": 0.2,
+      "p_transit": 0.25,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:18:00Z"
+  },
+  {
+    "_id": "binarytree",
+    "course_id": "dsa",
+    "name": "Cây nhị phân",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:19:00Z"
+  },
+  {
+    "_id": "binarysearchtree",
+    "course_id": "dsa",
+    "name": "Cây tìm kiếm nhị phân",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:20:00Z"
+  },
+  {
+    "_id": "avltree",
+    "course_id": "dsa",
+    "name": "Cây AVL",
+    "bkt_default_params": {
+      "p_init": 0.03,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T11:21:00Z"
+  },
+  {
+    "_id": "heap",
+    "course_id": "dsa",
+    "name": "Heap",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:22:00Z"
+  },
+  {
+    "_id": "hashtable",
+    "course_id": "dsa",
+    "name": "Bảng băm",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:23:00Z"
+  },
+  {
+    "_id": "graph",
+    "course_id": "dsa",
+    "name": "Đồ thị",
+    "bkt_default_params": {
+      "p_init": 0.03,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T11:24:00Z"
+  },
+  {
+    "_id": "sorting",
+    "course_id": "dsa",
+    "name": "Sắp xếp",
+    "bkt_default_params": {
+      "p_init": 0.12,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:25:00Z"
+  },
+  {
+    "_id": "searching",
+    "course_id": "dsa",
+    "name": "Tìm kiếm",
+    "bkt_default_params": {
+      "p_init": 0.15,
+      "p_transit": 0.25,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:26:00Z"
+  },
+  {
+    "_id": "recursion",
+    "course_id": "dsa",
+    "name": "Đệ quy",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.1,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T11:27:00Z"
+  },
+  {
+    "_id": "dynamicprogramming",
+    "course_id": "dsa",
+    "name": "Quy hoạch động",
+    "bkt_default_params": {
+      "p_init": 0.03,
+      "p_transit": 0.1,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T11:28:00Z"
+  },
+  {
+    "_id": "greedy",
+    "course_id": "dsa",
+    "name": "Thuật toán tham lam",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:29:00Z"
+  },
+  {
+    "_id": "divideandconquer",
+    "course_id": "dsa",
+    "name": "Chia để trị",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.14,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:30:00Z"
+  },
+  {
+    "_id": "complexityanalysis",
+    "course_id": "dsa",
+    "name": "Phân tích độ phức tạp",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.18,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:31:00Z"
+  },
+  {
+    "_id": "encapsulation",
+    "course_id": "oop",
+    "name": "Đóng gói",
+    "bkt_default_params": {
+      "p_init": 0.15,
+      "p_transit": 0.25,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:32:00Z"
+  },
+  {
+    "_id": "inheritance",
+    "course_id": "oop",
+    "name": "Kế thừa",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:33:00Z"
+  },
+  {
+    "_id": "polymorphism",
+    "course_id": "oop",
+    "name": "Đa hình",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:34:00Z"
+  },
+  {
+    "_id": "abstraction",
+    "course_id": "oop",
+    "name": "Trừu tượng hóa",
+    "bkt_default_params": {
+      "p_init": 0.12,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:35:00Z"
+  },
+  {
+    "_id": "interface",
+    "course_id": "oop",
+    "name": "Interface",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.18,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:36:00Z"
+  },
+  {
+    "_id": "solidprinciples",
+    "course_id": "oop",
+    "name": "Nguyên lý SOLID",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:37:00Z"
+  },
+  {
+    "_id": "designpatterns",
+    "course_id": "oop",
+    "name": "Mẫu thiết kế",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.1,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T11:38:00Z"
+  },
+  {
+    "_id": "objectlifecycle",
+    "course_id": "oop",
+    "name": "Vòng đời đối tượng",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:39:00Z"
+  },
+  {
+    "_id": "osimodel",
+    "course_id": "network",
+    "name": "Mô hình OSI",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:40:00Z"
+  },
+  {
+    "_id": "tcpip",
+    "course_id": "network",
+    "name": "Giao thức TCP/IP",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:41:00Z"
+  },
+  {
+    "_id": "dns",
+    "course_id": "network",
+    "name": "Hệ thống tên miền DNS",
+    "bkt_default_params": {
+      "p_init": 0.12,
+      "p_transit": 0.22,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:42:00Z"
+  },
+  {
+    "_id": "http",
+    "course_id": "network",
+    "name": "Giao thức HTTP",
+    "bkt_default_params": {
+      "p_init": 0.12,
+      "p_transit": 0.22,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:43:00Z"
+  },
+  {
+    "_id": "subnetting",
+    "course_id": "network",
+    "name": "Chia mạng con",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.1,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T11:44:00Z"
+  },
+  {
+    "_id": "routing",
+    "course_id": "network",
+    "name": "Định tuyến",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:45:00Z"
+  },
+  {
+    "_id": "networksecurity",
+    "course_id": "network",
+    "name": "Bảo mật mạng",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:46:00Z"
+  },
+  {
+    "_id": "socketprogramming",
+    "course_id": "network",
+    "name": "Lập trình socket",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T11:47:00Z"
+  },
+  {
+    "_id": "processmanagement",
+    "course_id": "os",
+    "name": "Quản lý tiến trình",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.18,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:48:00Z"
+  },
+  {
+    "_id": "thread",
+    "course_id": "os",
+    "name": "Luồng",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:49:00Z"
+  },
+  {
+    "_id": "cpuscheduling",
+    "course_id": "os",
+    "name": "Lập lịch CPU",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:50:00Z"
+  },
+  {
+    "_id": "deadlock",
+    "course_id": "os",
+    "name": "Bế tắc",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.1,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T11:51:00Z"
+  },
+  {
+    "_id": "memorymanagement",
+    "course_id": "os",
+    "name": "Quản lý bộ nhớ",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:52:00Z"
+  },
+  {
+    "_id": "virtualmemory",
+    "course_id": "os",
+    "name": "Bộ nhớ ảo",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.1,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T11:53:00Z"
+  },
+  {
+    "_id": "filesystem",
+    "course_id": "os",
+    "name": "Hệ thống tập tin",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:54:00Z"
+  },
+  {
+    "_id": "synchronization",
+    "course_id": "os",
+    "name": "Đồng bộ hóa",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T11:55:00Z"
+  },
+  {
+    "_id": "sqlbasic",
+    "course_id": "database",
+    "name": "SQL cơ bản",
+    "bkt_default_params": {
+      "p_init": 0.15,
+      "p_transit": 0.25,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:56:00Z"
+  },
+  {
+    "_id": "sqljoin",
+    "course_id": "database",
+    "name": "Phép nối SQL",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:57:00Z"
+  },
+  {
+    "_id": "sqlsubquery",
+    "course_id": "database",
+    "name": "Truy vấn con SQL",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T11:58:00Z"
+  },
+  {
+    "_id": "sqlaggregation",
+    "course_id": "database",
+    "name": "Gom nhóm và tổng hợp SQL",
+    "bkt_default_params": {
+      "p_init": 0.12,
+      "p_transit": 0.22,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T11:59:00Z"
+  },
+  {
+    "_id": "normalization",
+    "course_id": "database",
+    "name": "Chuẩn hóa cơ sở dữ liệu",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:00:00Z"
+  },
+  {
+    "_id": "erdiagram",
+    "course_id": "database",
+    "name": "Sơ đồ thực thể liên kết",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:01:00Z"
+  },
+  {
+    "_id": "databaseindexing",
+    "course_id": "database",
+    "name": "Đánh chỉ mục cơ sở dữ liệu",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:02:00Z"
+  },
+  {
+    "_id": "transaction",
+    "course_id": "database",
+    "name": "Giao dịch cơ sở dữ liệu",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.12,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:03:00Z"
+  },
+  {
+    "_id": "trie",
+    "course_id": "dsa",
+    "name": "Cây tiền tố",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:04:00Z"
+  },
+  {
+    "_id": "disjointset",
+    "course_id": "dsa",
+    "name": "Tập hợp rời nhau",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:05:00Z"
+  },
+  {
+    "_id": "priorityqueue",
+    "course_id": "dsa",
+    "name": "Hàng đợi ưu tiên",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:06:00Z"
+  },
+  {
+    "_id": "stringmatching",
+    "course_id": "dsa",
+    "name": "So khớp chuỗi",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:07:00Z"
+  },
+  {
+    "_id": "backtracking",
+    "course_id": "dsa",
+    "name": "Quay lui",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T12:08:00Z"
+  },
+  {
+    "_id": "bitmanipulation",
+    "course_id": "dsa",
+    "name": "Thao tác bit",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:09:00Z"
+  },
+  {
+    "_id": "amortizedanalysis",
+    "course_id": "dsa",
+    "name": "Phân tích khấu hao",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T12:10:00Z"
+  },
+  {
+    "_id": "topologicalsort",
+    "course_id": "dsa",
+    "name": "Sắp xếp tô pô",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:11:00Z"
+  },
+  {
+    "_id": "shortestpath",
+    "course_id": "dsa",
+    "name": "Đường đi ngắn nhất",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T12:12:00Z"
+  },
+  {
+    "_id": "minimumspanningtree",
+    "course_id": "dsa",
+    "name": "Cây khung nhỏ nhất",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T12:13:00Z"
+  },
+  {
+    "_id": "classandobject",
+    "course_id": "oop",
+    "name": "Lớp và đối tượng",
+    "bkt_default_params": {
+      "p_init": 0.2,
+      "p_transit": 0.25,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:14:00Z"
+  },
+  {
+    "_id": "constructor",
+    "course_id": "oop",
+    "name": "Hàm khởi tạo",
+    "bkt_default_params": {
+      "p_init": 0.15,
+      "p_transit": 0.25,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:15:00Z"
+  },
+  {
+    "_id": "exceptionhandling",
+    "course_id": "oop",
+    "name": "Xử lý ngoại lệ",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:16:00Z"
+  },
+  {
+    "_id": "generics",
+    "course_id": "oop",
+    "name": "Lập trình tổng quát",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:17:00Z"
+  },
+  {
+    "_id": "composition",
+    "course_id": "oop",
+    "name": "Kết hợp đối tượng",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:18:00Z"
+  },
+  {
+    "_id": "umlclassdiagram",
+    "course_id": "oop",
+    "name": "Sơ đồ lớp UML",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.18,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:19:00Z"
+  },
+  {
+    "_id": "dependencyinjection",
+    "course_id": "oop",
+    "name": "Tiêm phụ thuộc",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:20:00Z"
+  },
+  {
+    "_id": "couplingcohesion",
+    "course_id": "oop",
+    "name": "Mức độ phụ thuộc và gắn kết",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:21:00Z"
+  },
+  {
+    "_id": "refactoring",
+    "course_id": "oop",
+    "name": "Tái cấu trúc mã nguồn",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:22:00Z"
+  },
+  {
+    "_id": "unittestingoop",
+    "course_id": "oop",
+    "name": "Kiểm thử đơn vị trong OOP",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:23:00Z"
+  },
+  {
+    "_id": "physicallayer",
+    "course_id": "network",
+    "name": "Tầng vật lý",
+    "bkt_default_params": {
+      "p_init": 0.12,
+      "p_transit": 0.22,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:24:00Z"
+  },
+  {
+    "_id": "datalinklayer",
+    "course_id": "network",
+    "name": "Tầng liên kết dữ liệu",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:25:00Z"
+  },
+  {
+    "_id": "ethernet",
+    "course_id": "network",
+    "name": "Ethernet",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:26:00Z"
+  },
+  {
+    "_id": "ipaddressing",
+    "course_id": "network",
+    "name": "Địa chỉ IP",
+    "bkt_default_params": {
+      "p_init": 0.12,
+      "p_transit": 0.22,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:27:00Z"
+  },
+  {
+    "_id": "arpicmp",
+    "course_id": "network",
+    "name": "ARP và ICMP",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:28:00Z"
+  },
+  {
+    "_id": "udp",
+    "course_id": "network",
+    "name": "Giao thức UDP",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:29:00Z"
+  },
+  {
+    "_id": "congestioncontrol",
+    "course_id": "network",
+    "name": "Kiểm soát tắc nghẽn",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:30:00Z"
+  },
+  {
+    "_id": "wirelessnetwork",
+    "course_id": "network",
+    "name": "Mạng không dây",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:31:00Z"
+  },
+  {
+    "_id": "natfirewall",
+    "course_id": "network",
+    "name": "NAT và tường lửa",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:32:00Z"
+  },
+  {
+    "_id": "vpn",
+    "course_id": "network",
+    "name": "Mạng riêng ảo",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:33:00Z"
+  },
+  {
+    "_id": "operatingsystemarchitecture",
+    "course_id": "os",
+    "name": "Kiến trúc hệ điều hành",
+    "bkt_default_params": {
+      "p_init": 0.12,
+      "p_transit": 0.22,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:34:00Z"
+  },
+  {
+    "_id": "systemcall",
+    "course_id": "os",
+    "name": "Lời gọi hệ thống",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:35:00Z"
+  },
+  {
+    "_id": "interrupt",
+    "course_id": "os",
+    "name": "Ngắt",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:36:00Z"
+  },
+  {
+    "_id": "interprocesscommunication",
+    "course_id": "os",
+    "name": "Giao tiếp liên tiến trình",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:37:00Z"
+  },
+  {
+    "_id": "semaphoremutex",
+    "course_id": "os",
+    "name": "Semaphore và mutex",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T12:38:00Z"
+  },
+  {
+    "_id": "pagingsegmentation",
+    "course_id": "os",
+    "name": "Phân trang và phân đoạn",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:39:00Z"
+  },
+  {
+    "_id": "pagereplacement",
+    "course_id": "os",
+    "name": "Thay thế trang",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T12:40:00Z"
+  },
+  {
+    "_id": "diskscheduling",
+    "course_id": "os",
+    "name": "Lập lịch đĩa",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:41:00Z"
+  },
+  {
+    "_id": "iomanagement",
+    "course_id": "os",
+    "name": "Quản lý vào ra",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:42:00Z"
+  },
+  {
+    "_id": "ossecurity",
+    "course_id": "os",
+    "name": "Bảo vệ và an toàn hệ điều hành",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:43:00Z"
+  },
+  {
+    "_id": "relationalmodel",
+    "course_id": "database",
+    "name": "Mô hình quan hệ",
+    "bkt_default_params": {
+      "p_init": 0.15,
+      "p_transit": 0.25,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:44:00Z"
+  },
+  {
+    "_id": "ddldml",
+    "course_id": "database",
+    "name": "DDL và DML",
+    "bkt_default_params": {
+      "p_init": 0.15,
+      "p_transit": 0.25,
+      "p_slip": 0.08,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:45:00Z"
+  },
+  {
+    "_id": "dataconstraints",
+    "course_id": "database",
+    "name": "Ràng buộc dữ liệu",
+    "bkt_default_params": {
+      "p_init": 0.12,
+      "p_transit": 0.22,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:46:00Z"
+  },
+  {
+    "_id": "queryoptimization",
+    "course_id": "database",
+    "name": "Tối ưu hóa truy vấn",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T12:47:00Z"
+  },
+  {
+    "_id": "views",
+    "course_id": "database",
+    "name": "Khung nhìn",
+    "bkt_default_params": {
+      "p_init": 0.1,
+      "p_transit": 0.2,
+      "p_slip": 0.1,
+      "p_guess": 0.25
+    },
+    "created_at": "2026-06-27T12:48:00Z"
+  },
+  {
+    "_id": "storedprocedure",
+    "course_id": "database",
+    "name": "Thủ tục lưu trữ",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:49:00Z"
+  },
+  {
+    "_id": "concurrencycontrol",
+    "course_id": "database",
+    "name": "Điều khiển đồng thời",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:50:00Z"
+  },
+  {
+    "_id": "databaserecovery",
+    "course_id": "database",
+    "name": "Khôi phục cơ sở dữ liệu",
+    "bkt_default_params": {
+      "p_init": 0.06,
+      "p_transit": 0.15,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:51:00Z"
+  },
+  {
+    "_id": "nosql",
+    "course_id": "database",
+    "name": "Cơ sở dữ liệu NoSQL",
+    "bkt_default_params": {
+      "p_init": 0.08,
+      "p_transit": 0.18,
+      "p_slip": 0.12,
+      "p_guess": 0.2
+    },
+    "created_at": "2026-06-27T12:52:00Z"
+  },
+  {
+    "_id": "distributeddatabase",
+    "course_id": "database",
+    "name": "Cơ sở dữ liệu phân tán",
+    "bkt_default_params": {
+      "p_init": 0.05,
+      "p_transit": 0.12,
+      "p_slip": 0.15,
+      "p_guess": 0.15
+    },
+    "created_at": "2026-06-27T12:53:00Z"
+  }
+]

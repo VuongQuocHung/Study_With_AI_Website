@@ -193,3 +193,8 @@ class HybridSearcher:
                 filtered.append(result)
 
         return filtered
+
+if __name__ == "__main__":
+    import pprint
+    searcher = HybridSearcher()
+    pprint.pprint(searcher.search(query = "Cây nhị phân là gì"))

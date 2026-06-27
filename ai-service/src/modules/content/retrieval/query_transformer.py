@@ -126,7 +126,7 @@ def _call_llm(
             temperature=temperature,
             max_tokens=max_tokens,
         )
-        return response.choices[0].message.content.strip()
+        return response.choices[0].message.content.strip()           #type: ignore
     except Exception as exc:
         logger.error("OpenAI API call failed | error=%s", exc)
         raise RuntimeError(
@@ -184,7 +184,7 @@ def decompose_query(query: str) -> list[str]:
         return [query]
 
     # Giới hạn tối đa 4 sub-queries
-    result = result[:4]
+    result = result[:10]
 
     # Nếu OpenAI trả về rỗng, fallback về câu hỏi gốc
     if not result:
@@ -325,3 +325,6 @@ def transform_query(query: str, strategy: str = "decompose") -> list[str]:
 
     # strategy == "step_back"
     return [step_back_query(query)]
+
+if __name__ == "__main__":
+    print(transform_query(query = """Cây nhị phân là gì? Cây nhị phân BST là gì? Cây đỏ đen là gì? Cây phân loại decesion tree là gì? Cây cối là gì"""))

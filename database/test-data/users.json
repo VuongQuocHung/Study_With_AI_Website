@@ -1,0 +1,12 @@
+{
+  "_id": "TestUser1",
+  "email": "testuser@vinuni.edu.vn",
+  "password": "123456",
+  "full_name": "Nguyen Van A",
+  "role": "student",
+  "is_active": true,
+  "timezone": "Asia/Ho_Chi_Minh",
+  "created_at": "2026-06-27T11:10:10Z",
+  "updated_at": "2026-06-27T11:10:10Z",
+  "last_login_at": "2026-06-27T11:10:10Z"
+}

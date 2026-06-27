@@ -41,6 +41,7 @@ class SearchResult:
         id: ID của chunk tương ứng.
         content: Nội dung text của chunk.
         section_title: Tiêu đề section chứa chunk.
+        source: file gốc của tài liệu.
         score: Điểm relevance (cao hơn = liên quan hơn).
         metadata: Dict chứa metadata bổ sung.
     """
@@ -48,6 +49,7 @@ class SearchResult:
     id: str
     content: str
     section_title: str
+    source: str
     score: float
     metadata: dict = field(default_factory=dict)
 
