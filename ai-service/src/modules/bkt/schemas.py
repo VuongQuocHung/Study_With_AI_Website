@@ -33,9 +33,9 @@ class BKTTopicUpdate(BaseModel):
     p_guess: float = Field(ge=0, le=1)
 
     num_observations: int = Field(ge=0)
-    correct_observations: int = Field(ge=0)
-    incorrect_observations: int = Field(ge=0)
-    skipped_observations: int = Field(ge=0)
+    correct_observations: int = Field(ge=0)     # số lần đúng
+    incorrect_observations: int = Field(ge=0)   # số lần sai
+    skipped_observations: int = Field(ge=0)     # số lần bỏ qua
 
     is_review_optional: bool
     updated_at: datetime

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from src.modules.content.core.logger import get_logger
 from src.modules.content.generation.openai_client import OpenAIClient
-# from generation.hallucination_checker import check_hallucination  # tắt tạm để tiết kiệm quota
+# from src.modules.content.generation.hallucination_checker import check_hallucination  # tắt tạm để tiết kiệm quota
 from src.modules.content.generation.prompt_builder import (
     build_qa_prompt,
     build_study_content_prompt,

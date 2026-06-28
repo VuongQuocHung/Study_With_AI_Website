@@ -1,8 +1,6 @@
 """Content API Router — Content generation and Q&A endpoints."""
 
-import sys
 from functools import lru_cache
-from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi import HTTPException
@@ -10,17 +8,8 @@ from fastapi.concurrency import run_in_threadpool
 
 from src.core.schemas import QARequest, QAResponse, StudyPackageRequest
 from src.modules.bkt.repository import BKTRepository
-
-# content/rag_engine.py và các module nó import (core.config, generation.*,
-# retrieval.*...) dùng import kiểu bare, giả định cwd nằm trong modules/content
-# (giống cách main.py CLI chạy). Thêm thư mục này vào sys.path để import được
-# từ context của FastAPI app (chạy bằng `uvicorn src.main:app` ở ai-service/).
-_CONTENT_DIR = Path(__file__).resolve().parent.parent / "modules" / "content"
-if str(_CONTENT_DIR) not in sys.path:
-    sys.path.insert(0, str(_CONTENT_DIR))
-
-from rag_engine import RAGEngine  # noqa: E402
-from models.schemas import StudyPackage  # noqa: E402
+from src.modules.content.models.schemas import StudyPackage
+from src.modules.content.rag_engine import RAGEngine
 
 router = APIRouter()
 

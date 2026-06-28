@@ -218,7 +218,7 @@ class BKTAttemptProcessor:
         )
 
     def _resolve_params(self, topic_id: Any, current_state: dict | None) -> BKTParams:
-        """Lấy tham số BKT theo thứ tự ưu tiên state cũ → topic → default."""
+        """Lấy tham số BKT theo thứ tự ưu tiên state cũ → topic (MongoDB) → default."""
         bkt_state = (current_state or {}).get("bkt", {})
         if all(key in bkt_state for key in ("p_init", "p_transit", "p_slip", "p_guess")):
             return BKTParams(
