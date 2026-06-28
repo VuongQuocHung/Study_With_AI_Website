@@ -109,3 +109,40 @@ module.exports.logout = async (req, res) => {
     return res.status(500).json({ code: 500, message: "Lỗi máy chủ", error: error.message });
   }
 };
+
+// [PATCH] /users/profile (Cập nhật thông tin cá nhân)
+module.exports.updateProfile = async (req, res) => {
+  try {
+    const userId = req.user?.id || req.body.user_id; // Yêu cầu có middleware auth, hoặc gửi user_id từ client
+    
+    // Nếu chưa có middleware check auth, tạm thời lấy user_id từ body
+    if (!userId) {
+       return res.status(401).json({ code: 401, message: "Không tìm thấy thông tin xác thực" });
+    }
+
+    const { full_name } = req.body;
+
+    if (!full_name) {
+      return res.status(400).json({ code: 400, message: "Vui lòng cung cấp full_name" });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ code: 404, message: "Người dùng không tồn tại" });
+    }
+
+    user.full_name = full_name;
+    await user.save();
+
+    const userResponse = user.toObject();
+    delete userResponse.password;
+
+    return res.status(200).json({
+      code: 200,
+      message: "Cập nhật thông tin thành công!",
+      data: userResponse
+    });
+  } catch (error) {
+    return res.status(500).json({ code: 500, message: "Lỗi máy chủ", error: error.message });
+  }
+};

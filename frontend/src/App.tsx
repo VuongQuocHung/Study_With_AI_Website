@@ -8,9 +8,15 @@ import StudyPlanPage from './pages/StudyPlanPage';
 import DashboardPage from './pages/DashboardPage';
 import LessonPage from './pages/lesson/LessonPage';
 import ExamHistoryPage from './pages/ExamHistoryPage';
+import SettingsPage from './pages/SettingsPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
+
+// Áp dụng theme đã lưu trước khi render (tránh flash)
+if (localStorage.getItem('theme') === 'dark') {
+  document.documentElement.classList.add('dark');
+}
 
 const ProtectedRoute = () => {
   const { user, loading } = useAuth();
@@ -52,7 +58,7 @@ function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/lesson/:topicId" element={<LessonPage />} />
               <Route path="/exam-history" element={<ExamHistoryPage />} />
-              <Route path="/settings" element={<PlaceholderPage title="Cài đặt" />} />
+              <Route path="/settings" element={<SettingsPage />} />
             </Route>
           </Route>
         </Routes>
