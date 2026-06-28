@@ -5,8 +5,9 @@ from functools import lru_cache
 from fastapi import APIRouter
 from fastapi import HTTPException
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 
-from src.core.schemas import QARequest, QAResponse, StudyPackageRequest
+from src.core.schemas import QARequest, StudyPackageRequest
 from src.modules.bkt.repository import BKTRepository
 from src.modules.content.models.schemas import StudyPackage
 from src.modules.content.rag_engine import RAGEngine
@@ -43,9 +44,15 @@ async def generate_content(request: StudyPackageRequest):
     return await run_in_threadpool(engine.create_study_package, request.student_id, topic_name)
 
 
-@router.post("/ask", response_model=QAResponse)
+@router.post("/ask")
 async def ask_question(request: QARequest):
-    """Answer a student's question using RAG."""
+    """Answer a student's question using RAG token streaming."""
     engine = _get_engine()
-    answer = await run_in_threadpool(engine.answer, request.student_id, request.question)
-    return QAResponse(answer=answer)
+    return StreamingResponse(
+        engine.answer_stream(request.student_id, request.question),
+        media_type="text/plain; charset=utf-8",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
