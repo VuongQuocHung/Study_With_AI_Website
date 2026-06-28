@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
+
 from src.modules.content.core.logger import get_logger
 from src.modules.content.generation.openai_client import OpenAIClient
 # from src.modules.content.generation.hallucination_checker import check_hallucination  # tắt tạm để tiết kiệm quota
@@ -45,44 +47,13 @@ class GenerationPipeline:
         self._client = OpenAIClient()
         logger.info("GenerationPipeline initialized")
 
-    def generate_answer(
-        self,
-        query: str,
-        chunks: list[SearchResult],
-        profile: StudentProfile,
-    ) -> str:
-        """Sinh câu trả lời cho câu hỏi của sinh viên.
-
-        Luồng xử lý:
-            1. Build QA prompt từ query, chunks, profile
-            2. Gọi OpenAI generate
-            3. Trả về câu trả lời
-
-        LƯU Ý: Hallucination check (+ retry với prompt chặt hơn) đang bị
-        tắt tạm để tiết kiệm quota — xem block code comment bên dưới.
-        Muốn mở lại: bỏ comment phần "3. Hallucination check" + "4. Retry"
-        và import check_hallucination, _STRICTER_SUFFIX ở đầu file.
-
-        Args:
-            query: Câu hỏi gốc của sinh viên.
-            chunks: Danh sách chunk đã qua retrieval pipeline.
-            profile: Profile sinh viên để cá nhân hóa câu trả lời.
-
-        Returns:
-            Chuỗi Markdown chứa câu trả lời kèm trích dẫn nguồn.
-        """
-        # 1. Build prompt
-        prompt = build_qa_prompt(query, chunks, profile)
-
-        # 2. Generate lần đầu
-        answer = self._client.generate(prompt, temperature=0.7)
-
-        logger.info(
-            "generate_answer | first attempt | query=%s | answer_len=%d",
-            query[:80], len(answer),
-        )
-
-        return answer
+    # def generate_answer(
+    #     self,
+    #     query: str,
+    #     chunks: list[SearchResult],
+    #     profile: StudentProfile,
+    # ) -> str:
+    #     """Sync answer generation cũ. Dùng generate_answer_stream()."""
 
         # ── Hallucination check + retry — tắt tạm để tiết kiệm quota ──────
         # # 3. Hallucination check
@@ -107,6 +78,25 @@ class GenerationPipeline:
         #
         # # 5. Trả về kết quả retry (không check lại lần nữa để tránh loop)
         # return answer
+
+    async def generate_answer_stream(
+        self,
+        query: str,
+        chunks: list[SearchResult],
+        profile: StudentProfile,
+    ) -> AsyncGenerator[str, None]:
+        """Sinh câu trả lời dạng stream cho chatbot UI."""
+        prompt = build_qa_prompt(query, chunks, profile)
+        streamed_chars = 0
+
+        async for token in self._client.generate_stream(prompt):
+            streamed_chars += len(token)
+            yield token
+
+        logger.info(
+            "generate_answer_stream complete | query=%s | streamed_len=%d",
+            query[:80], streamed_chars,
+        )
 
     def generate_study_content(
         self,

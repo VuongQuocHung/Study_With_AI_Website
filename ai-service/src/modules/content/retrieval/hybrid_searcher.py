@@ -10,6 +10,7 @@ Luồng xử lý:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 
@@ -74,86 +75,71 @@ class HybridSearcher:
 
         logger.info("HybridSearcher initialized")
 
-    def search(
+    # def search(
+    #     self,
+    #     query: str,
+    #     top_k: int = 10,
+    #     filters: dict | None = None,
+    # ) -> list[SearchResult]:
+    #     """Sync hybrid search cũ. Dùng search_async()."""
+
+    async def search_async(
         self,
         query: str,
         top_k: int = 10,
         filters: dict | None = None,
     ) -> list[SearchResult]:
-        """Chạy hybrid search và trả về kết quả đã được gộp và xếp hạng.
-
-        Kết hợp kết quả từ semantic search (Qdrant) và keyword search (BM25),
-        sau đó dùng RRF fusion để gộp thành một danh sách duy nhất.
-
-        Nếu BM25 index chưa được build, chỉ chạy semantic search.
-
-        Args:
-            query: Câu hỏi hoặc truy vấn của sinh viên.
-            top_k: Số lượng kết quả tối đa cần trả về sau khi fusion.
-            filters: Dict lọc theo metadata,
-                     VD: {"skill": "binary tree", "difficulty_level": "beginner"}.
-                     None nếu không cần lọc.
-
-        Returns:
-            Danh sách SearchResult đã sắp xếp theo RRF score giảm dần.
-        """
-        # ── 1. Embed query ────────────────────────────────────────────────
-        query_vector = self._embedder.embed_query(query)
-
-        # ── 2. Semantic search trên Qdrant ────────────────────────────────
-        # Lấy gấp đôi top_k để RRF có nhiều ứng viên hơn
+        """Chạy hybrid search async cho chatbot path."""
         semantic_top_k = top_k * 2
-        semantic_results = self._qdrant.query(
+
+        bm25_task = None
+        if self._bm25.is_built:
+            bm25_task = asyncio.create_task(
+                asyncio.to_thread(
+                    self._bm25.query,
+                    query_text=query,
+                    top_k=semantic_top_k,
+                )
+            )
+
+        query_vector = await self._embedder.embed_query_async(query)
+        semantic_results = await self._qdrant.query_async(
             query_vector=query_vector,
             top_k=semantic_top_k,
             filters=filters,
         )
 
         logger.debug(
-            "Semantic search done | results=%d | top_score=%.4f",
+            "Async semantic search done | results=%d | top_score=%.4f",
             len(semantic_results),
             semantic_results[0].score if semantic_results else 0.0,
         )
 
-        # ── 3. BM25 keyword search ───────────────────────────────────────
         bm25_results: list[SearchResult] = []
-
-        if self._bm25.is_built:
-            bm25_results = self._bm25.query(
-                query_text=query,
-                top_k=semantic_top_k,
-            )
-
-            # Áp dụng metadata filter cho BM25 (BM25Index không hỗ trợ filter native)
+        if bm25_task is not None:
+            bm25_results = await bm25_task
             if filters and bm25_results:
                 bm25_results = self._apply_metadata_filter(
                     bm25_results, filters
                 )
 
             logger.debug(
-                "BM25 search done | results=%d | top_score=%.3f",
+                "Async BM25 search done | results=%d | top_score=%.3f",
                 len(bm25_results),
                 bm25_results[0].score if bm25_results else 0.0,
             )
         else:
-            logger.debug(
-                "BM25 index not built, running semantic-only search"
-            )
+            logger.debug("BM25 index not built, running async semantic-only search")
 
-        # ── 4. RRF Fusion ────────────────────────────────────────────────
         if bm25_results:
-            # Gộp hai ranked lists bằng RRF
-            ranked_lists = [semantic_results, bm25_results]
-            merged_results = rrf_fusion(ranked_lists)
+            merged_results = rrf_fusion([semantic_results, bm25_results])
         else:
-            # Chỉ có semantic results → dùng trực tiếp
             merged_results = semantic_results
 
-        # ── 5. Cắt về top_k ──────────────────────────────────────────────
         final_results = merged_results[:top_k]
 
         logger.info(
-            "HybridSearch complete | query='%s' | semantic=%d | bm25=%d "
+            "Async HybridSearch complete | query='%s' | semantic=%d | bm25=%d "
             "| merged=%d | final=%d",
             query[:60],
             len(semantic_results),
@@ -197,4 +183,4 @@ class HybridSearcher:
 if __name__ == "__main__":
     import pprint
     searcher = HybridSearcher()
-    pprint.pprint(searcher.search(query = "thuật toán Dijkstra"))
+    pprint.pprint(asyncio.run(searcher.search_async(query = "thuật toán Dijkstra")))
