@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
-  eachDayOfInterval, isSameMonth, isToday, parseISO,
+  eachDayOfInterval, isSameMonth, isToday,
 } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { Card, Badge, Button, Tag } from '../components/ui';
@@ -301,7 +301,7 @@ export default function DashboardPage() {
         const dueTopics = [...res.scheduled]
           .sort((a, b) => a.p_mastery - b.p_mastery);
 
-        const mappedTasks: DailyTask[] = dueTopics.map((item, index) => {
+        const mappedTasks: DailyTask[] = dueTopics.map((item) => {
           return {
             id: item.skill_id,
             type: 'quiz', // Mặc định hiển thị là quiz
@@ -562,7 +562,7 @@ export default function DashboardPage() {
           <Card padding="lg">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold tracking-tight text-text-primary">
-                📊 Tiến độ các chủ đề
+                📊 Tiến độ các môn học
               </h2>
               <Button
                 variant="ghost"
