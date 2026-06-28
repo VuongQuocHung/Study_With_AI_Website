@@ -143,6 +143,7 @@ const ChatbotWidget: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: text }),
         signal: abortRef.current.signal,
+        credentials: 'include',
       });
 
       if (!res.ok) {

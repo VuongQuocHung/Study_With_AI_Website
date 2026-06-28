@@ -20,6 +20,7 @@ module.exports.register = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const newUser = new User({
+      _id: `sv_${Math.random().toString(36).slice(2, 10)}`,
       email,
       password: hashedPassword,
       full_name,
@@ -78,6 +79,13 @@ module.exports.login = async (req, res) => {
     const userResponse = user.toObject();
     delete userResponse.password;
 
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: false, // Set to true in production with HTTPS
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 ngày
+    });
+
     return res.status(200).json({
       code: 200,
       message: "Đăng nhập thành công!",
@@ -92,6 +100,7 @@ module.exports.login = async (req, res) => {
 // [POST] /users/logout (Đăng xuất / Sign out)
 module.exports.logout = async (req, res) => {
   try {
+    res.clearCookie('token');
     return res.status(200).json({
       code: 200,
       message: "Đăng xuất thành công!"

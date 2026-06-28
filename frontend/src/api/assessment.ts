@@ -6,6 +6,18 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 const STUDENT_ID_KEY = 'student_id';
 
 export function getOrCreateStudentId(): string {
+  try {
+    const userStr = localStorage.getItem('user');
+    if (userStr) {
+      const user = JSON.parse(userStr);
+      if (user && user._id) {
+        return user._id;
+      }
+    }
+  } catch (err) {
+    console.error('Lỗi khi đọc user từ localStorage:', err);
+  }
+
   let id = localStorage.getItem(STUDENT_ID_KEY);
   if (!id) {
     id = `sv_${Math.random().toString(36).slice(2, 10)}`;
@@ -58,13 +70,17 @@ export interface AssessmentSubmitResponse {
 }
 
 export async function fetchAssessment(subject: string): Promise<AssessmentResponse> {
-  const res = await fetch(`${API_BASE}/api/v1/assessment/${subject}`);
+  const res = await fetch(`${API_BASE}/api/v1/assessment/${subject}`, {
+    credentials: 'include'
+  });
   if (!res.ok) throw new Error(`Không tải được đề (${res.status})`);
   return res.json();
 }
 
 export async function fetchExamQuestions(examId: string): Promise<AssessmentResponse> {
-  const res = await fetch(`http://localhost:8000/courses/exams/${examId}/questions`);
+  const res = await fetch(`http://localhost:8000/courses/exams/${examId}/questions`, {
+    credentials: 'include'
+  });
   if (!res.ok) throw new Error(`Không tải được đề thi (${res.status})`);
   return res.json();
 }
@@ -76,6 +92,7 @@ export async function submitAssessment(
   const res = await fetch(`${API_BASE}/api/v1/assessment/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     body: JSON.stringify({ student_id: getOrCreateStudentId(), subject, answers }),
   });
   if (!res.ok) throw new Error(`Không nộp được bài (${res.status})`);
@@ -90,6 +107,7 @@ export async function submitExam(
   const res = await fetch(`http://localhost:8000/courses/exams/${examId}/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     body: JSON.stringify({ student_id: getOrCreateStudentId(), answers, duration_ms: durationMs }),
   });
   if (!res.ok) throw new Error(`Không nộp được bài thi (${res.status})`);
@@ -118,6 +136,7 @@ export async function submitBktResponses(
   const res = await fetch(`${API_BASE}/api/v1/bkt/update`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     body: JSON.stringify({ student_id: id, responses }),
   });
   if (!res.ok) throw new Error(`Không cập nhật được mức thành thạo (${res.status})`);
@@ -142,7 +161,9 @@ export interface BktDashboardResponse {
 
 export async function fetchBktDashboard(studentId?: string): Promise<BktDashboardResponse> {
   const id = studentId || getOrCreateStudentId();
-  const res = await fetch(`${API_BASE}/api/v1/bkt/dashboard/${id}`);
+  const res = await fetch(`${API_BASE}/api/v1/bkt/dashboard/${id}`, {
+    credentials: 'include'
+  });
   if (!res.ok) throw new Error(`Không tải được dữ liệu BKT (${res.status})`);
   return res.json();
 }
@@ -179,7 +200,9 @@ export interface StudyPlanResponse {
 export async function fetchStudyPlan(studentId?: string, subject?: string): Promise<StudyPlanResponse> {
   const id = studentId || getOrCreateStudentId();
   const qs = subject ? `?subject=${encodeURIComponent(subject)}` : '';
-  const res = await fetch(`${API_BASE}/api/v1/fsrs/study-plan/${id}${qs}`);
+  const res = await fetch(`${API_BASE}/api/v1/fsrs/study-plan/${id}${qs}`, {
+    credentials: 'include'
+  });
   if (!res.ok) throw new Error(`Không tải được lộ trình ôn tập (${res.status})`);
   return res.json();
 }
@@ -227,7 +250,9 @@ export interface ExamHistoryItem {
 export async function fetchExamHistory(studentId?: string): Promise<ExamHistoryItem[]> {
   const id = studentId || getOrCreateStudentId();
   // Gọi tới endpoint Express backend
-  const res = await fetch(`http://localhost:8000/courses/exams/attempts/history?student_id=${id}`);
+  const res = await fetch(`http://localhost:8000/courses/exams/attempts/history?student_id=${id}`, {
+    credentials: 'include'
+  });
   if (!res.ok) throw new Error(`Không tải được lịch sử làm bài (${res.status})`);
   return res.json();
 }
@@ -261,7 +286,9 @@ export interface ExamAttemptDetails {
 }
 
 export async function fetchExamAttemptDetails(attemptId: string): Promise<ExamAttemptDetails> {
-  const res = await fetch(`http://localhost:8000/courses/exams/attempts/${attemptId}`);
+  const res = await fetch(`http://localhost:8000/courses/exams/attempts/${attemptId}`, {
+    credentials: 'include'
+  });
   if (!res.ok) throw new Error(`Không tải được chi tiết lượt làm bài (${res.status})`);
   return res.json();
 }

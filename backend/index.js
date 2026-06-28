@@ -4,6 +4,7 @@ require('dotenv').config();
 const express = require('express')
 const path = require('path');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const { connectDB } = require("./configs/database.config");
 const userRoutes = require('./routers/user.route');
 const courseRoutes = require('./routers/course.route');
@@ -11,7 +12,13 @@ const courseRoutes = require('./routers/course.route');
 const app = express()
 const port = 8000
 
-app.use(cors());
+// Cấu hình CORS để hỗ trợ gửi nhận Cookie (credentials: true)
+app.use(cors({
+  origin: ['http://localhost:5173'],
+  credentials: true
+}));
+
+app.use(cookieParser());
 // Parser JSON body
 app.use(express.json());
 

@@ -37,7 +37,9 @@ export default function SubjectListPage() {
     // Hàm gọi API lấy danh sách môn học từ backend
     const fetchCourses = async () => {
       try {
-        const res = await fetch('http://localhost:8000/courses');
+        const res = await fetch('http://localhost:8000/courses', {
+          credentials: 'include'
+        });
         const data = await res.json();
 
         // Map thông tin từ cơ sở dữ liệu với metadata tĩnh ở Frontend để hiển thị đúng giao diện (icon, màu sắc, độ khó)
