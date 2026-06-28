@@ -273,6 +273,12 @@ function TaskItem({ task, onToggle, onStart }: TaskItemProps) {
 export default function DashboardPage() {
   const navigate = useNavigate();
   const [tasks, setTasks] = useState<DailyTask[]>([]);
+  
+  // Parse user info from localStorage to get the name
+  const userStr = localStorage.getItem('user');
+  const user = userStr ? JSON.parse(userStr) : null;
+  const fullName = user?.full_name || 'Học viên';
+
   const [showCompleted, setShowCompleted] = useState(true);
   const [studyPlanLoading, setStudyPlanLoading] = useState(true);
 
@@ -378,7 +384,7 @@ export default function DashboardPage() {
          ═══════════════════════════════════════════════════ */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-text-primary">
-          {getGreeting()}, Đạt 👋
+          {getGreeting()}, {fullName} 👋
         </h1>
         <p className="mt-1 text-sm text-text-secondary leading-relaxed">
           Hãy tiếp tục lộ trình học tập. Bạn đang có chuỗi {dashboardStats.streak} ngày liên tiếp!
