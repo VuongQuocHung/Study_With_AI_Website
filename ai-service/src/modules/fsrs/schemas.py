@@ -65,3 +65,40 @@ class FSRSDueTopicsResponse(BaseModel):
     course_id: str | None = None
     due_topics: list[FSRSTopicSchedule]
     total: int = Field(ge=0)
+
+
+# ── Study Plan Response (khớp với frontend StudyPlanResponse) ──
+
+class StudyPlanScheduledItem(BaseModel):
+    """Topic cần ôn (yếu/trung bình/tốt), có lịch FSRS."""
+
+    skill_id: str
+    subject: str | None = None
+    level: str
+    p_mastery: float
+    next_review: str  # ISO datetime
+    interval_days: int = 0
+    stability: float = 0.0
+    difficulty: float = 0.0
+
+
+class StudyPlanOptionalItem(BaseModel):
+    """Topic đã chắc (very_good/excellent), ôn thêm nếu muốn."""
+
+    skill_id: str
+    subject: str | None = None
+    level: str
+    p_mastery: float
+    last_reviewed_at: str | None = None
+    is_stale: bool = False
+
+
+class StudyPlanResponse(BaseModel):
+    """Response cho GET /study-plan/{student_id}."""
+
+    student_id: str
+    subject: str | None = None
+    scheduled: list[StudyPlanScheduledItem]
+    optional: list[StudyPlanOptionalItem]
+    generated_at: str
+

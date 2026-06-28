@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+from collections.abc import AsyncGenerator
 from pathlib import Path
 
 from src.modules.content.core.config import PROJECT_ROOT
@@ -58,27 +60,20 @@ class RAGEngine:
         """
         self._ingestion.run(file_path)
 
-    def answer(self, student_id: str, question: str) -> str:
-        """Tra loi cau hoi cua sinh vien bang RAG.
+    # def answer(self, student_id: str, question: str) -> str:
+    #     """Sync answer cũ. Dùng answer_stream()."""
 
-        Tu dong load StudentProfile theo student_id de ca nhan hoa cau tra loi.
+    async def answer_stream(
+        self, student_id: str, question: str
+    ) -> AsyncGenerator[str, None]:
+        """Tra loi cau hoi cua sinh vien bang RAG theo dang token stream."""
+        profile = await asyncio.to_thread(self._load_or_create_profile, student_id)
+        chunks = await self._retrieval.retrieve_async(question, profile)
 
-        Luong xu ly:
-            1. Load hoac tao StudentProfile
-            2. RetrievalPipeline.retrieve() de tim chunks lien quan
-            3. GenerationPipeline.generate_answer() de sinh cau tra loi
-            4. Tra ve cau tra loi dang Markdown
-
-        Args:
-            student_id: Dinh danh cua sinh vien.
-            question: Cau hoi can tra loi.
-
-        Returns:
-            Chuoi Markdown chua cau tra loi kem trich dan nguon.
-        """
-        profile = self._load_or_create_profile(student_id)
-        chunks = self._retrieval.retrieve(question, profile)
-        return self._generation.generate_answer(question, chunks, profile)
+        async for token in self._generation.generate_answer_stream(
+            question, chunks, profile
+        ):
+            yield token
 
     def create_study_package(self, student_id: str, topic: str) -> StudyPackage:
         """Sinh toan bo goi hoc tap cho mot chu de.
@@ -99,7 +94,7 @@ class RAGEngine:
             spaced_repetition_plan.
         """
         profile = self._load_or_create_profile(student_id)
-        chunks = self._retrieval.retrieve(topic, profile, top_k=30)
+        chunks = asyncio.run(self._retrieval.retrieve_async(topic, profile, top_k=30))
 
         study_notes = self._generation.generate_study_content(topic, chunks, profile)
         flashcards = generate_flashcards(study_notes, topic)

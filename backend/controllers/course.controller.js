@@ -4,34 +4,57 @@ const Exam = require('../models/exam.model');
 const Question = require('../models/question.model');
 const ExamAttempt = require('../models/examAttempt.model');
 
+// Helper: tự động thử lại khi gặp lỗi mạng MongoDB
+async function withRetry(fn, maxRetries = 3) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      const isNetworkError = err.name === 'MongoNetworkError' 
+        || err.name === 'MongoNetworkTimeoutError'
+        || err.message?.includes('ECONNRESET')
+        || err.message?.includes('timed out');
+      
+      if (isNetworkError && attempt < maxRetries) {
+        console.log(`[Retry ${attempt}/${maxRetries}] Lỗi mạng DB, thử lại sau ${attempt}s...`);
+        await new Promise(r => setTimeout(r, attempt * 1000));
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
 module.exports.getCourses = async (req, res) => {
   try {
-    const courses = await Course.find({}).lean();
-    
-    const result = await Promise.all(
-      courses.map(async (course) => {
-        const topics = await Topic.find({ course_id: course._id }).lean();
-        const exams = await Exam.find({ course_id: course._id }).lean();
-        
-        return {
-          ...course,
-          id: course._id,
-          icon: course.icon || '📚',
-          color: course.color || 'info',
-          difficulty: course.difficulty || 'Trung bình',
-          description: course.description || 'Mô tả chi tiết cho môn học này',
-          topics: topics.map(t => t.name),
-          exams: exams.map(e => ({
-            id: e._id,
-            name: e.name,
-            questionCount: e.question_ids ? e.question_ids.length : 0,
-            duration: e.time_limit_minutes || 0
-          })),
-          questionCount: exams.reduce((sum, e) => sum + (e.question_ids ? e.question_ids.length : 0), 0),
-          duration: exams.reduce((sum, e) => sum + (e.time_limit_minutes || 0), 0)
-        };
-      })
-    );
+    const result = await withRetry(async () => {
+      const courses = await Course.find({}).lean();
+      
+      return Promise.all(
+        courses.map(async (course) => {
+          const topics = await Topic.find({ course_id: course._id }).lean();
+          const exams = await Exam.find({ course_id: course._id }).lean();
+          
+          return {
+            ...course,
+            id: course._id,
+            icon: course.icon || '📚',
+            color: course.color || 'info',
+            difficulty: course.difficulty || 'Trung bình',
+            description: course.description || 'Mô tả chi tiết cho môn học này',
+            topics: topics.map(t => t.name),
+            exams: exams.map(e => ({
+              id: e._id,
+              name: e.name,
+              questionCount: e.question_ids ? e.question_ids.length : 0,
+              duration: e.time_limit_minutes || 0
+            })),
+            questionCount: exams.reduce((sum, e) => sum + (e.question_ids ? e.question_ids.length : 0), 0),
+            duration: exams.reduce((sum, e) => sum + (e.time_limit_minutes || 0), 0)
+          };
+        })
+      );
+    });
 
     res.json(result);
   } catch (error) {
@@ -93,127 +116,142 @@ module.exports.getExamQuestions = async (req, res) => {
 module.exports.submitExam = async (req, res) => {
   try {
     const { examId } = req.params;
-    const { student_id, answers, duration_ms } = req.body; // answers: [ { question_id, selected } ], duration_ms: thời gian làm bài (ms)
-    
-    // 1. Tìm thông tin kỳ thi
-    const exam = await Exam.findOne({ _id: examId }).lean();
-    if (!exam) {
-      return res.status(404).json({ message: "Không tìm thấy kỳ thi" });
-    }
-    
-    // 2. Lấy toàn bộ câu hỏi của kỳ thi từ database để phục vụ chấm điểm
-    const questions = await Question.find({ _id: { $in: exam.question_ids } }).lean();
-    const questionsMap = new Map(questions.map(q => [q._id, q]));
-    
-    let correctCount = 0;
-    const results = [];
-    const topicStats = {}; // Dùng để thống kê số câu đúng/sai theo từng chủ đề (topic)
-    
-    // Chuyển mảng câu trả lời của học sinh thành Map để tìm kiếm nhanh
-    const answersMap = new Map(answers.map(a => [a.question_id, a.selected]));
-    
-    // 3. Duyệt qua tất cả các câu hỏi của đề thi để so sánh đáp án
-    for (const q of questions) {
-      const selected = answersMap.get(q._id);
-      
-      // So sánh đáp án đã chọn với mảng đáp án đúng trong DB
-      const isCorrect = selected ? q.correct_option_ids.includes(selected) : false;
-      if (isCorrect) {
-        correctCount++;
+    const { student_id, answers, duration_ms } = req.body;
+
+    // Wrap toàn bộ logic DB trong withRetry để tự động thử lại khi mạng lỗi
+    const result = await withRetry(async () => {
+      // 1. Tìm thông tin kỳ thi
+      const exam = await Exam.findOne({ _id: examId }).lean();
+      if (!exam) {
+        const err = new Error("Không tìm thấy kỳ thi");
+        err.statusCode = 404;
+        throw err;
       }
       
-      // Lưu lại kết quả chấm điểm từng câu
-      results.push({
-        question_id: q._id,
-        topics: q.topic_ids || [],
-        is_correct: isCorrect,
-        correct_answer: q.correct_option_ids[0] || "",
-        explanation: q.explanation || ""
+      // 2. Lấy toàn bộ câu hỏi của kỳ thi từ database để phục vụ chấm điểm
+      const questions = await Question.find({ _id: { $in: exam.question_ids } }).lean();
+      
+      let correctCount = 0;
+      const results = [];
+      const topicStats = {};
+      
+      const answersMap = new Map(answers.map(a => [a.question_id, a.selected]));
+      
+      // 3. Duyệt qua tất cả các câu hỏi của đề thi để so sánh đáp án
+      for (const q of questions) {
+        const selected = answersMap.get(q._id);
+        const isCorrect = selected ? q.correct_option_ids.includes(selected) : false;
+        if (isCorrect) correctCount++;
+        
+        results.push({
+          question_id: q._id,
+          topics: q.topic_ids || [],
+          is_correct: isCorrect,
+          correct_answer: q.correct_option_ids[0] || "",
+          explanation: q.explanation || ""
+        });
+        
+        const topics = q.topic_ids || [];
+        for (const topicId of topics) {
+          if (!topicStats[topicId]) topicStats[topicId] = { correct: 0, total: 0 };
+          topicStats[topicId].total++;
+          if (isCorrect) topicStats[topicId].correct++;
+        }
+      }
+      
+      // 4. Tính điểm
+      const score = correctCount / (exam.question_ids.length || 1);
+      
+      // 5. Cập nhật mức độ thành thạo
+      const updatedSkills = Object.entries(topicStats).map(([topicId, stat]) => {
+        const accuracy = stat.correct / (stat.total || 1);
+        let level = "Yếu";
+        if (accuracy >= 0.8) level = "Thành thạo";
+        else if (accuracy >= 0.6) level = "Tốt";
+        else if (accuracy >= 0.4) level = "Trung bình";
+        return {
+          skill_id: topicId, p_mastery: accuracy, level,
+          is_mastered: accuracy >= 0.8, attempts: stat.total,
+          accuracy, predict_correct: accuracy
+        };
       });
       
-      // Thống kê đúng/sai theo từng topic thuộc câu hỏi
-      const topics = q.topic_ids || [];
-      for (const topicId of topics) {
-        if (!topicStats[topicId]) {
-          topicStats[topicId] = { correct: 0, total: 0 };
-        }
-        topicStats[topicId].total++;
-        if (isCorrect) {
-          topicStats[topicId].correct++;
-        }
-      }
-    }
-    
-    // 4. Tính toán điểm số (tổng câu đúng / tổng số câu của đề)
-    const score = correctCount / (exam.question_ids.length || 1);
-    
-    // 5. Cập nhật mức độ thành thạo (mastery level) theo từng chủ đề cho lượt làm bài này
-    const updatedSkills = Object.entries(topicStats).map(([topicId, stat]) => {
-      const accuracy = stat.correct / (stat.total || 1);
-      let level = "Yếu";
-      if (accuracy >= 0.8) level = "Thành thạo";
-      else if (accuracy >= 0.6) level = "Tốt";
-      else if (accuracy >= 0.4) level = "Trung bình";
+      // 6. Lấy attempt number
+      const latestAttempt = await ExamAttempt.findOne({ exam_id: examId, user_id: student_id })
+        .sort({ attempt_number: -1 }).lean();
+      const nextAttemptNumber = latestAttempt ? (latestAttempt.attempt_number + 1) : 1;
+      
+      // 7. Lưu ExamAttempt
+      const attempt = new ExamAttempt({
+        user_id: student_id, exam_id: examId, course_id: exam.course_id,
+        attempt_number: nextAttemptNumber, status: "submitted",
+        score: Math.round(score * 100) / 100,
+        total_questions: exam.question_ids.length, correct_count: correctCount,
+        accuracy: Math.round(score * 100) / 100,
+        answers: questions.map(q => {
+          const selected = answersMap.get(q._id);
+          return {
+            question_id: q._id, topic_ids: q.topic_ids || [],
+            correct_option_ids: q.correct_option_ids || [],
+            selected_option_ids: selected ? [selected] : [],
+            is_correct: selected ? q.correct_option_ids.includes(selected) : false,
+            response_time_ms: 0
+          };
+        }),
+        started_at: new Date(Date.now() - (duration_ms || 30 * 60 * 1000)),
+        submitted_at: new Date(),
+        duration_ms: duration_ms || (30 * 60 * 1000)
+      });
+      
+      await attempt.save();
       
       return {
-        skill_id: topicId,
-        p_mastery: accuracy,
-        level: level,
-        is_mastered: accuracy >= 0.8,
-        attempts: stat.total,
-        accuracy: accuracy,
-        predict_correct: accuracy
+        _attemptId: attempt._id, // Dùng cho fire-and-forget BKT/FSRS
+        student_id, subject: exam.name, score, results, updated_skills: updatedSkills,
+        weak_skills: updatedSkills.filter(sk => sk.p_mastery < 0.4).map(sk => sk.skill_id)
       };
     });
-    
-    // 6. Truy vấn để tăng số lần làm bài (attempt_number) của học sinh với đề thi này
-    const latestAttempt = await ExamAttempt.findOne({ exam_id: examId, user_id: student_id })
-      .sort({ attempt_number: -1 })
-      .lean();
-    const nextAttemptNumber = latestAttempt ? (latestAttempt.attempt_number + 1) : 1;
-    
-    // 7. Lưu bản ghi lượt làm bài thi (ExamAttempt) mới vào MongoDB
-    const attempt = new ExamAttempt({
-      user_id: student_id,
-      exam_id: examId,
-      course_id: exam.course_id,
-      attempt_number: nextAttemptNumber,
-      status: "submitted",
-      score: Math.round(score * 100) / 100,
-      total_questions: exam.question_ids.length,
-      correct_count: correctCount,
-      accuracy: Math.round(score * 100) / 100,
-      answers: questions.map(q => {
-        const selected = answersMap.get(q._id);
-        return {
-          question_id: q._id,
-          topic_ids: q.topic_ids || [],
-          correct_option_ids: q.correct_option_ids || [],
-          selected_option_ids: selected ? [selected] : [],
-          is_correct: selected ? q.correct_option_ids.includes(selected) : false,
-          response_time_ms: 0
-        };
-      }),
-      // Tính toán thời gian thực tế (mặc định 30 phút nếu không truyền lên)
-      started_at: new Date(Date.now() - (duration_ms || 30 * 60 * 1000)),
-      submitted_at: new Date(),
-      duration_ms: duration_ms || (30 * 60 * 1000)
-    });
-    
-    await attempt.save();
-    
-    // 8. Trả về kết quả cho Frontend hiển thị ở ResultPage
-    res.json({
-      student_id,
-      subject: exam.name,
-      score: score,
-      results: results,
-      updated_skills: updatedSkills,
-      weak_skills: updatedSkills.filter(sk => sk.p_mastery < 0.4).map(sk => sk.skill_id)
-    });
+
+    // Nếu withRetry thành công, trả kết quả cho Frontend ngay
+    res.json(result);
+
+    // ── Fire-and-forget: gọi AI Service chạy BKT + FSRS (không chặn response) ──
+    const AI_SERVICE = 'http://localhost:8001';
+
+    // Bước 1: Gọi BKT xử lý kết quả bài thi
+    fetch(`${AI_SERVICE}/api/v1/bkt/exam-attempts/${result._attemptId}/process`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    })
+      .then(r => r.json())
+      .then(bktResult => {
+        console.log(`[AI] BKT processed: ${bktResult.updated_topics?.length || 0} topics updated`);
+
+        // Bước 2: Khởi tạo lịch FSRS từ kết quả BKT
+        return fetch(`${AI_SERVICE}/api/v1/fsrs/initialize-from-bkt`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_id: result.student_id,
+            course_id: bktResult.course_id,
+          }),
+        });
+      })
+      .then(r => r.json())
+      .then(fsrsResult => {
+        console.log(`[AI] FSRS initialized: ${fsrsResult.initialized_topics?.length || 0} topics scheduled`);
+      })
+      .catch(err => {
+        console.error('[AI] Lỗi khi gọi AI Service (BKT/FSRS):', err.message);
+      });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Lỗi server" });
+    if (error.statusCode === 404) {
+      return res.status(404).json({ message: error.message });
+    }
+    console.error('=== LỖI SUBMIT EXAM ===');
+    console.error('Name:', error.name);
+    console.error('Message:', error.message);
+    res.status(500).json({ message: "Lỗi server", error: error.message });
   }
 };
 

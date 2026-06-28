@@ -15,12 +15,13 @@ Provider được chọn qua RERANKER_PROVIDER trong .env ("cohere" hoặc "jina
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from abc import ABC, abstractmethod
+from abc import ABC
 from dataclasses import replace
 
 import cohere
-import requests
+import httpx
 
 from src.modules.content.core.config import get_settings
 from src.modules.content.core.logger import get_logger
@@ -37,24 +38,22 @@ logger = get_logger(__name__)
 class BaseReranker(ABC):
     """Interface chung cho reranker, bất kể provider nào."""
 
-    @abstractmethod
-    def rerank(
+    # def rerank(
+    #     self,
+    #     query: str,
+    #     candidates: list[SearchResult],
+    #     top_n: int = 5,
+    # ) -> list[SearchResult]:
+    #     """Sync rerank cũ. Dùng rerank_async()."""
+
+    async def rerank_async(
         self,
         query: str,
         candidates: list[SearchResult],
         top_n: int = 5,
     ) -> list[SearchResult]:
-        """Chấm điểm lại candidates theo độ liên quan với query.
-
-        Args:
-            query: Câu hỏi gốc của sinh viên.
-            candidates: Kết quả từ hybrid search (thường 10-20 items).
-            top_n: Số kết quả giữ lại sau rerank.
-
-        Returns:
-            Danh sách SearchResult đã sắp xếp lại, chỉ giữ top_n.
-            Score được cập nhật thành relevance score từ reranker.
-        """
+        """Chấm điểm lại candidates mà không block event loop."""
+        raise NotImplementedError
 
 
 # ---------------------------------------------------------------------------
@@ -81,49 +80,41 @@ class CohereReranker(BaseReranker):
 
         logger.info("CohereReranker initialized | model=%s", self._model)
 
-    def rerank(
+    # def rerank(
+    #     self,
+    #     query: str,
+    #     candidates: list[SearchResult],
+    #     top_n: int = 5,
+    # ) -> list[SearchResult]:
+    #     """Sync Cohere rerank cũ. Dùng rerank_async()."""
+
+    async def rerank_async(
         self,
         query: str,
         candidates: list[SearchResult],
         top_n: int = 5,
     ) -> list[SearchResult]:
-        """Chấm điểm lại candidates bằng Cohere Rerank API.
-
-        Gửi query + danh sách document text lên Cohere, nhận về
-        danh sách (index, relevance_score) đã sắp xếp.
-
-        Args:
-            query: Câu hỏi gốc của sinh viên.
-            candidates: Kết quả từ hybrid search.
-            top_n: Số kết quả giữ lại sau rerank.
-
-        Returns:
-            Danh sách SearchResult đã rerank, giữ top_n kết quả.
-
-        Raises:
-            RuntimeError: Nếu Cohere API call thất bại.
-        """
+        """Chạy Cohere rerank trong worker thread để không block event loop."""
         if not candidates:
             return []
 
-        # Chuẩn bị documents — Cohere nhận list[str]
         documents = [c.content for c in candidates]
         top_n = min(top_n, len(candidates))
 
         try:
-            response = self._client.rerank(
+            response = await asyncio.to_thread(
+                self._client.rerank,
                 model=self._model,
                 query=query,
                 documents=documents,
                 top_n=top_n,
             )
         except Exception as exc:
-            logger.error("Cohere rerank failed | error=%s", exc)
+            logger.error("Cohere async rerank failed | error=%s", exc)
             raise RuntimeError(
                 f"Cohere Rerank API call failed: {exc}"
             ) from exc
 
-        # Map kết quả Cohere → SearchResult
         reranked: list[SearchResult] = []
 
         for item in response.results:
@@ -132,7 +123,7 @@ class CohereReranker(BaseReranker):
             reranked.append(updated)
 
         logger.debug(
-            "Cohere rerank done | candidates=%d | top_n=%d | "
+            "Cohere async rerank done | candidates=%d | top_n=%d | "
             "top_score=%.4f",
             len(candidates), top_n,
             reranked[0].score if reranked else 0.0,
@@ -167,32 +158,24 @@ class JinaReranker(BaseReranker):
 
         logger.info("JinaReranker initialized | model=%s", self._model)
 
-    def rerank(
+    # def rerank(
+    #     self,
+    #     query: str,
+    #     candidates: list[SearchResult],
+    #     top_n: int = 5,
+    # ) -> list[SearchResult]:
+    #     """Sync Jina rerank cũ. Dùng rerank_async()."""
+
+    async def rerank_async(
         self,
         query: str,
         candidates: list[SearchResult],
         top_n: int = 5,
     ) -> list[SearchResult]:
-        """Chấm điểm lại candidates bằng Jina Rerank API.
-
-        Gửi request POST tới Jina REST API, nhận về danh sách
-        kết quả đã sắp xếp theo relevance_score.
-
-        Args:
-            query: Câu hỏi gốc của sinh viên.
-            candidates: Kết quả từ hybrid search.
-            top_n: Số kết quả giữ lại sau rerank.
-
-        Returns:
-            Danh sách SearchResult đã rerank, giữ top_n kết quả.
-
-        Raises:
-            RuntimeError: Nếu Jina API call thất bại.
-        """
+        """Chấm điểm lại candidates bằng Jina Rerank API qua async HTTP."""
         if not candidates:
             return []
 
-        # Chuẩn bị documents — Jina nhận list[str]
         documents = [c.content for c in candidates]
         top_n = min(top_n, len(candidates))
 
@@ -208,21 +191,20 @@ class JinaReranker(BaseReranker):
         }
 
         try:
-            resp = requests.post(
-                _JINA_RERANK_URL,
-                headers=headers,
-                json=payload,
-                timeout=30,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-        except requests.RequestException as exc:
-            logger.error("Jina rerank failed | error=%s", exc)
+            async with httpx.AsyncClient(timeout=30) as client:
+                resp = await client.post(
+                    _JINA_RERANK_URL,
+                    headers=headers,
+                    json=payload,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+        except httpx.HTTPError as exc:
+            logger.error("Jina async rerank failed | error=%s", exc)
             raise RuntimeError(
                 f"Jina Rerank API call failed: {exc}"
             ) from exc
 
-        # Map kết quả Jina → SearchResult
         reranked: list[SearchResult] = []
 
         for item in data["results"]:
@@ -231,7 +213,7 @@ class JinaReranker(BaseReranker):
             reranked.append(updated)
 
         logger.debug(
-            "Jina rerank done | candidates=%d | top_n=%d | "
+            "Jina async rerank done | candidates=%d | top_n=%d | "
             "top_score=%.4f",
             len(candidates), top_n,
             reranked[0].score if reranked else 0.0,

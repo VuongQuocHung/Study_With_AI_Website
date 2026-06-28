@@ -8,13 +8,14 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import asyncio
 
 from src.modules.content.rag_engine import RAGEngine
 
 _EXIT_COMMANDS = {"exit", "quit", ":q"}
 
 
-def _chat_loop(engine: RAGEngine, student_id: str) -> None:
+async def _chat_loop(engine: RAGEngine, student_id: str) -> None:
     """Vòng lặp đọc câu hỏi từ terminal và in câu trả lời từ RAGEngine.
 
     Args:
@@ -38,7 +39,10 @@ def _chat_loop(engine: RAGEngine, student_id: str) -> None:
             break
 
         try:
-            answer = engine.answer(student_id, question)
+            chunks: list[str] = []
+            async for token in engine.answer_stream(student_id, question):
+                chunks.append(token)
+            answer = "".join(chunks)
         except Exception as exc:
             print(f"[Lỗi] {exc}\n")
             continue
@@ -57,7 +61,7 @@ def _main() -> None:
     args = parser.parse_args()
 
     engine = RAGEngine()
-    _chat_loop(engine, args.student_id)
+    asyncio.run(_chat_loop(engine, args.student_id))
 
 
 if __name__ == "__main__":

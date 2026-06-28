@@ -12,6 +12,7 @@ Luồng xử lý:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 
@@ -183,14 +184,18 @@ class IngestionPipeline:
 
         # Embed child chunks (dùng cho retrieval)
         child_texts = [c.content for c in child_chunks]
-        child_embeddings = self._embedder.embed_batch(
-            child_texts, task_type="RETRIEVAL_DOCUMENT"
+        child_embeddings = asyncio.run(
+            self._embedder.embed_batch_async(
+                child_texts, task_type="RETRIEVAL_DOCUMENT"
+            )
         )
 
         # Embed parent chunks (lưu kèm để trả context cho LLM)
         parent_texts = [p.content for p in parent_chunks]
-        parent_embeddings = self._embedder.embed_batch(
-            parent_texts, task_type="RETRIEVAL_DOCUMENT"
+        parent_embeddings = asyncio.run(
+            self._embedder.embed_batch_async(
+                parent_texts, task_type="RETRIEVAL_DOCUMENT"
+            )
         )
 
         logger.info(

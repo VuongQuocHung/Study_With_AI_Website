@@ -12,6 +12,7 @@ from src.modules.fsrs.schemas import (
     FSRSReviewRequest,
     FSRSTopicSchedule,
     FSRSDueTopicsResponse,
+    StudyPlanResponse,
 )
 from src.modules.fsrs.service import FSRSService
 
@@ -59,3 +60,17 @@ async def get_due_topics(
             limit=limit,
         )
     )
+
+
+@router.get("/study-plan/{student_id}", response_model=StudyPlanResponse)
+async def get_study_plan(student_id: str) -> StudyPlanResponse:
+    """Lấy lộ trình ôn tập cá nhân hóa cho sinh viên.
+
+    Đọc tất cả user_topic_states, phân loại thành:
+    - scheduled: topic yếu/trung bình/tốt → cần ôn, có lịch FSRS
+    - optional: topic rất tốt/thành thạo → đã chắc, ôn thêm nếu muốn
+    """
+    return await run_in_threadpool(
+        lambda: FSRSService().get_study_plan(user_id=student_id)
+    )
+

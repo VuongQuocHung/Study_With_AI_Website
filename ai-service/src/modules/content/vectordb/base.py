@@ -43,29 +43,23 @@ class AbstractVectorDB(ABC):
             ConnectionError: Nếu không kết nối được đến DB.
         """
 
+    # @abstractmethod
+    # def query(
+    #     self,
+    #     query_vector: list[float],
+    #     top_k: int,
+    #     filters: dict | None = None,
+    # ) -> list[SearchResult]:
+    #     """Sync vector query cũ. Dùng query_async()."""
+
     @abstractmethod
-    def query(
+    async def query_async(
         self,
         query_vector: list[float],
         top_k: int,
         filters: dict | None = None,
     ) -> list[SearchResult]:
-        """Tìm top_k chunk gần nhất với query_vector.
-
-        Args:
-            query_vector: Vector embedding của câu truy vấn.
-            top_k: Số lượng kết quả tối đa cần trả về.
-            filters: Dict lọc theo metadata,
-                     VD: {"subject": "Cấu trúc dữ liệu và giải thuật",
-                          "difficulty_level": "medium"}.
-                     None nếu không cần lọc.
-
-        Returns:
-            Danh sách SearchResult đã sắp xếp theo score giảm dần.
-
-        Raises:
-            ConnectionError: Nếu không kết nối được đến DB.
-        """
+        """Tìm top_k chunk gần nhất với query_vector bằng async client."""
 
     @abstractmethod
     def delete(self, chunk_ids: list[str]) -> None:
