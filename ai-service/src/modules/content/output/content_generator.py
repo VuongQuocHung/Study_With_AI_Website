@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from models.schemas import ReviewSession, SearchResult
-from student.profile import StudentProfile
+from src.modules.content.models.schemas import ReviewSession, SearchResult
+from src.modules.content.student.profile import StudentProfile
 
 # Interval mặc định (ngày) theo mức độ nắm vững topic
 _WEAK_INTERVAL_DAYS = 1

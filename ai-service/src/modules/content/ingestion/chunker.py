@@ -29,8 +29,8 @@ from langchain_text_splitters import (
     RecursiveCharacterTextSplitter,
 )
 
-from ingestion.metadata_generator import LLMMetadataGenerator
-from models.schemas import Chunk
+from src.modules.content.ingestion.metadata_generator import LLMMetadataGenerator
+from src.modules.content.models.schemas import Chunk
 
 logger = logging.getLogger(__name__)
 
@@ -355,7 +355,7 @@ class ParentChildChunker:
         return result
     
 if __name__ == "__main__":
-    from ingestion.loader import load_document
+    from src.modules.content.ingestion.loader import load_document
     import pprint
     
     document = load_document(file_path="/home/nguyen-thanh-dat/Documents/VinUni/C2-App-164/ai-service/src/modules/content/ingestion/test.md")

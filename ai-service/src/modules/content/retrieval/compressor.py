@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from models.schemas import SearchResult
+from src.modules.content.models.schemas import SearchResult
 
 
 def compress_context(query: str, chunks: list[SearchResult]) -> list[SearchResult]:

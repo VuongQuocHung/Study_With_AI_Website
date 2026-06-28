@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import json
 
-from core.logger import get_logger
-from generation.openai_client import OpenAIClient
-from generation.prompt_builder import build_flashcard_prompt
-from models.schemas import Flashcard
+from src.modules.content.core.logger import get_logger
+from src.modules.content.generation.openai_client import OpenAIClient
+from src.modules.content.generation.prompt_builder import build_flashcard_prompt
+from src.modules.content.models.schemas import Flashcard
 
 logger = get_logger(__name__)
 

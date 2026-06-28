@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from models.schemas import Chunk, SearchResult
+from src.modules.content.models.schemas import Chunk, SearchResult
 
 
 class AbstractVectorDB(ABC):

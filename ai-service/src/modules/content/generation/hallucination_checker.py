@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from core.logger import get_logger
-from generation.openai_client import OpenAIClient
-from models.schemas import SearchResult
+from src.modules.content.core.logger import get_logger
+from src.modules.content.generation.openai_client import OpenAIClient
+from src.modules.content.models.schemas import SearchResult
 
 logger = get_logger(__name__)
 

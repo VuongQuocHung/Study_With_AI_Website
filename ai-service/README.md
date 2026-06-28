@@ -29,8 +29,7 @@ ai-service/
 │   │   │   ├── scheduler.py          # FSRS v4 algorithm core
 │   │   │   ├── models.py             # Card, ReviewLog
 │   │   │   ├── bkt_bridge.py         # Map kết quả BKT → lịch FSRS (chỉ topic Yếu/Trung bình)
-│   │   │   ├── registry.py           # In-memory card store theo student_id
-│   │   │   └── optimizer.py          # Parameter optimization
+│   │   │   └── registry.py           # In-memory card store theo student_id
 │   │   │
 │   │   ├── content/                  # RAG: retrieval + generation
 │   │   │   ├── rag_engine.py         # Facade: answer(), create_study_package()
@@ -46,14 +45,11 @@ ai-service/
 │   │   │
 │   │   └── exam/                     # Sinh đề thi
 │   │       ├── generator.py          # Gọi LLM sinh câu hỏi theo môn/độ khó
-│   │       ├── question_bank.py      # Đọc ngân hàng câu hỏi đánh giá năng lực (assessment_bank.json)
-│   │       ├── difficulty.py         # Difficulty calibration (TODO)
-│   │       └── validator.py          # Validate câu hỏi sinh ra (TODO)
+│   │       └── question_bank.py      # Đọc ngân hàng câu hỏi đánh giá năng lực (assessment_bank.json)
 │   │
 │   ├── core/                         # Shared utilities
 │   │   ├── config.py                 # App configuration (CORS, BKT/FSRS defaults...)
 │   │   ├── llm_client.py             # OpenAI client wrapper dùng chung
-│   │   ├── database.py
 │   │   └── schemas.py                # Pydantic schemas dùng chung giữa các router
 │   │
 │   └── main.py                       # FastAPI app entry point
@@ -63,7 +59,7 @@ ai-service/
 │   ├── bm25_index/                          # BM25 index đã build từ tài liệu giáo trình
 │   └── profiles/                            # StudentProfile lưu theo student_id (JSON)
 │
-├── tests/                # test_bkt.py, test_fsrs.py, test_content.py, test_exam.py
+├── tests/                # test_bkt.py, test_fsrs.py, test_exam.py
 ├── requirements.txt
 └── .env.example
 ```

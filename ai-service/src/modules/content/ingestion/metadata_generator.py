@@ -18,8 +18,8 @@ import time
 
 from openai import OpenAI
 
-from core.config import get_settings
-from models.schemas import Chunk, ChunkMetadata
+from src.modules.content.core.config import get_settings
+from src.modules.content.models.schemas import Chunk, ChunkMetadata
 
 logger = logging.getLogger(__name__)
 

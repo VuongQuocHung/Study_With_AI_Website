@@ -15,7 +15,7 @@ import logging
 
 from openai import OpenAI
 
-from core.config import get_settings
+from src.modules.content.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
