@@ -55,34 +55,28 @@ source and just means "exam paper parsed by `parse_exam`," not literally Stanfor
 
 ## Record Schema
 
-Each record in `dataset_qa_all.json` follows this structure:
+Stage 2 is **strictly Q&A extraction**. Each record in `dataset_qa_all.json`
+follows this curated structure (difficulty fields are added later by Stage 4):
 
 ```json
 {
-  "id": "cs230exam_fall18_soln_001",
+  "id": 1,
   "uid": "b680f63acbe2",
   "source_origin": {
-    "title": "CS230 Fall 2018",
-    "source_type": "stanford_exam",
-    "repo": null,
-    "url": null,
-    "section": "Convolutional Neural Networks",
-    "display": "CS230 Fall 2018 (Stanford Exam)"
+    "course": "6.830 Database Systems",
+    "exam": "Fall 2008 Quiz I (Solutions)"
   },
-  "topic": "Convolutional Neural Networks",
-  "sub_label": "Q1a",
-  "question_format": "short_answer",
-  "points": 5,
-  "difficulty": "Medium",
-  "difficulty_confidence": 1.0,
-  "difficulty_votes": {"Easy": 0.0, "Medium": 1.0, "Hard": 0.0},
+  "topic": "Query Optimization",
+  "sub_topic": "Selinger Optimizer Heuristics",
+  "question_format": "fill_in_blank",
+  "points": 6,
   "question": "...",
   "answer": "...",
   "images": [
     {
       "role": "question",
       "alt": "figure description",
-      "src": "cs230exam_fall18_soln_images/fig1.png",
+      "src": "..._images/fig1.png",
       "kind": "local",
       "resolved": "..."
     }
@@ -91,13 +85,13 @@ Each record in `dataset_qa_all.json` follows this structure:
 ```
 
 **Field notes:**
-- `source_origin.source_type` — `"stanford_exam"` | `"github"`
-- `difficulty` — `"Easy"` / `"Medium"` / `"Hard"` for exam records; `null` for GitHub records until Stage 4 classifies them
-- `difficulty_confidence` — `1.0` for a gold (source-provided) label, since it's not a guess; `null` until Stage 4 classifies an unlabeled record; then the self-consistency vote-share (0–1) across `k` resampled classifications — this is what Stage 5 filters on, not a verbalized model confidence
-- `difficulty_votes` — full per-class vote-share breakdown (`{"Easy": ..., "Medium": ..., "Hard": ...}`); `1.0`/`0.0` one-hot for gold labels, `null` until classified, vote shares after Stage 4
-- `images[].role` — `"question"` | `"answer"` | `"context"`
-- `images[].kind` — `"local"` (downloaded, relative path) | `"url"` (remote)
-- `label_source` — `"gold"` for human-labeled records, `"llm"` once Stage 4 has classified a record, `null` if still unclassified
+- `id` — sequential integer (1..N) across the whole aggregated dataset
+- `source_origin` — `{course, exam}`, parsed from the document title (falls back to the file id)
+- `topic` — broad subject area; `sub_topic` — the specific concept the question tests (more granular than `topic`)
+- `question_format` — a short label for how it's answered (`short_answer`, `fill_in_blank`, `true_false`, `calculation_justification`, `schedule_analysis`, ...)
+- `points` — the explicit "N points" marker for the question, grounded against the source text (else `null`); never guessed
+- `images[].role` — `"question"` | `"answer"` | `"context"`; `images[].kind` — `"local"` (downloaded, relative path) | `"url"` (remote)
+- **Added later by Stage 4/5** (`labeled_llm.json`, `confident_llm.json`): `difficulty`, `difficulty_confidence`, `difficulty_votes`, `label_source` — see those stages for details
 
 **Additional field on Stage 4/5 output** (`labeled_llm.json`, `confident_llm.json`) — not present on gold records:
 - `_classify_failed` / `_error` — present only when every sample for a record failed to produce a usable label (e.g. the configured model wasn't pulled); surfaces the actual cause instead of a silent `null`
@@ -125,7 +119,7 @@ data/exams/01_raw/   →  02_standardized/  →  03_aggregated/      →  04_cur
 | 1a | `scripts/01_pdf_to_md.py` | Convert PDFs → Markdown via Marker (with optional LLM math repair); move stray `.md` files |
 | 1b | `scripts/02_postprocess_md.py` | Fix Marker artifacts: code-block fences, inline math, encoding mojibake, **spaced-out LaTeX** (`X _ { \mathrm { t r a i n } }` → `X_{\mathrm{train}}`), **raw `<html><table>` → Markdown tables**, and stripping **exam page-break/footer boilerplate** (`# Extra Page … # END OF PAPER`) before it concatenates onto answers |
 | 1c | `scripts/03_download_images.py` | Download remote images and rewrite links to local paths |
-| 2  | `scripts/04_build_qa_dataset.ipynb` | Parse all Markdown files → unified JSON schema (auto-detects exam vs GitHub format) |
+| 2  | `scripts/04_build_qa_dataset.py` | Parse all Markdown files → unified JSON schema (auto-detects exam vs GitHub format; LLM fallback uses a cheap OpenAI model, no GPU) |
 | 3  | `scripts/05_clean_split.py` | Clean records, deduplicate, split into labeled / unlabeled / rejected |
 | 4  | `scripts/06_classify_difficulty.py` | Classify `unlabeled.json` via a local Ollama model (self-consistency sampling for a confidence score); checkpoints + resumes, since this is the slow, expensive stage |
 | 5  | `scripts/07_filter_confident.py` | Keep only Stage 4 records with `difficulty_confidence` above a cutoff (default `0.8`) — these are the ones safe to treat as a label |
@@ -198,25 +192,29 @@ python scripts/run.py --dataset exams --stages 4 5 --keep-rejected --min-confide
 | `--all` | Stage 1 | Process all subfolders |
 | `--force` | Stage 0, 1 & 4 | Re-download PDFs / re-do existing outputs / reclassify every record |
 | `--llm gemini\|ollama\|openai\|none` | Stage 1 | LLM backend for math repair |
+| `--stage2-backend openai\|ollama` | Stage 2 | Extraction backend (default `openai`, local/no-GPU) |
+| `--stage2-model MODEL` | Stage 2 | Model name (default `gpt-4o-mini` for openai) |
 | `--no-images` | Stage 1 | Skip remote image download |
 | `--no-zip` | Stage 1 | Skip intermediate zip |
 | `--keep-rejected` | Stage 3 & 5 | Also write the discarded records (`rejected.json` / `low_confidence_llm.json`) |
 | `--min-confidence FLOAT` | Stage 5 | Minimum `difficulty_confidence` to keep a record (default: `0.8`) |
 
-### Run on Kaggle
+### Run on Kaggle (Stage 4 only)
 
-Both `scripts/04_build_qa_dataset.ipynb` and `scripts/06_classify_difficulty.ipynb`
-are Kaggle-ready (the latter needs a GPU accelerator for the Ollama model). Push with:
+Stage 2 no longer needs a GPU — it runs locally against a cheap OpenAI model (see
+the bake-off in `eval/data/stage2_model_eval.md`; the default is `gpt-4o-mini`),
+so the old Kaggle-T4 notebook for it has been retired. Only Stage 4 (difficulty
+classification with a local Ollama model) still has a Kaggle-ready notebook,
+`scripts/06_classify_difficulty.ipynb`, which needs a GPU accelerator. Push it with:
 
 ```bash
 kaggle kernels push -p scripts/
 ```
 
-Kernel config is in `scripts/kernel-metadata.json` (Stage 2) and
-`scripts/kernel-metadata.classify-difficulty.json` (Stage 4) — note Kaggle's CLI
-requires the file to be named exactly `kernel-metadata.json`, so copy whichever one
-you're pushing into place first. Both notebooks auto-detect the environment
-(`IS_KAGGLE`) and adjust paths accordingly.
+Its kernel config is `scripts/kernel-metadata.classify-difficulty.json` — note
+Kaggle's CLI requires the file to be named exactly `kernel-metadata.json`, so copy
+it into place first. The notebook auto-detects the environment (`IS_KAGGLE`) and
+adjusts paths accordingly.
 
 ---
 
@@ -248,11 +246,10 @@ scripts/
 ├── 01_pdf_to_md.py / 01_pdf_to_md.ipynb       # stage 1a: PDF → Markdown (local / Kaggle vllm)
 ├── 02_postprocess_md.py                       # stage 1b: fix Marker artifacts
 ├── 03_download_images.py                      # stage 1c: localise images
-├── 04_build_qa_dataset.ipynb                  # stage 2: Markdown → JSON
+├── 04_build_qa_dataset.py                     # stage 2: Markdown → JSON (cheap OpenAI model, no GPU)
 ├── 05_clean_split.py                          # stage 3: clean, deduplicate, split
 ├── 06_classify_difficulty.py / .ipynb         # stage 4: LLM difficulty classification (CLI / Kaggle)
 ├── 07_filter_confident.py                     # stage 5: keep only high-confidence LLM labels
-├── kernel-metadata.json                       # Kaggle push config (stage 2)
 ├── kernel-metadata.classify-difficulty.json   # Kaggle push config (stage 4)
 ├── hooks/                                     # AI activity logging
 └── setup/                                     # project setup scripts

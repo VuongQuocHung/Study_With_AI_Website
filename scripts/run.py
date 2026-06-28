@@ -15,8 +15,10 @@ Two dataset modes are supported:
     exams       Full five-stage pipeline.
                 Stage 1  01_pdf_to_md.py + 02_postprocess_md.py + 03_download_images.py
                          01_raw → 02_standardized
-                Stage 2  04_build_qa_dataset.ipynb
+                Stage 2  Q&A extraction (lib/qa_ingest.py)
                          02_standardized → 03_aggregated
+                         Runs locally via a cheap OpenAI model (default
+                         'openai', no GPU); 'ollama' for a local model.
                 Stage 3  05_clean_split.py
                          03_aggregated → 04_curated
                 Stage 4  06_classify_difficulty.py
@@ -46,16 +48,17 @@ Common flags:
     --no-diagrams           stage 1: skip the PyMuPDF figure crop
     --no-images             stage 1: skip the remote-image download
     --no-zip                stage 1: don't build the intermediate zip
+    --stage2-backend {openai,ollama}  stage 2: extraction backend (default: openai, local/no-GPU)
+    --stage2-model MODEL    stage 2: model name (default gpt-4o-mini for openai)
     --keep-rejected         stage 3 & 5 (exams): also write the discarded records
     --min-confidence FLOAT  stage 5: minimum difficulty_confidence to keep a record (default: 0.8)
 """
 
 import argparse
 import json
-import re
+import os
 import subprocess
 import sys
-import time
 import zipfile
 from pathlib import Path
 
@@ -97,19 +100,10 @@ _S1_POST   = SCRIPTS_DIR / "02_postprocess_md.py"
 _S1_IMAGES = SCRIPTS_DIR / "03_download_images.py"
 
 # Stage 2 - 5 (exams only)
-# Stage 2 runs on Kaggle's GPU, not locally: run.py pushes the notebook, polls the
-# kernel status, and downloads the result. kernel-metadata.json (next to the notebook)
-# names the kernel (id) and the GPU/dataset config Kaggle uses.
-STAGE2_KERNEL_METADATA = SCRIPTS_DIR / "kernel-metadata.json"
-STAGE2_OUTPUT_NAME     = "dataset_qa_all.json"  # written to /kaggle/working by the notebook
-STAGE2_POLL_SECONDS    = 30
-# KernelWorkerStatus values that mean the Kaggle run has stopped (success or not).
-_KAGGLE_TERMINAL = {"COMPLETE", "ERROR", "CANCEL_ACKNOWLEDGED", "CANCEL_REQUESTED"}
+# Stage 2 runs locally via qa_ingest (backend 'openai', no GPU) — see run_stage2.
+STAGE2_OUTPUT_NAME = "dataset_qa_all.json"  # written by qa_ingest.ingest_dir
 STAGE3_SCRIPT   = SCRIPTS_DIR / "05_clean_split.py"
 STAGE4_SCRIPT   = SCRIPTS_DIR / "06_classify_difficulty.py"
-# 06_classify_difficulty.ipynb still exists for Kaggle's GPU bootstrap / interactive
-# use, but run.py drives the .py twin directly so progress streams live to the
-# terminal — nbconvert only writes cell output once the whole notebook finishes.
 STAGE5_SCRIPT   = SCRIPTS_DIR / "07_filter_confident.py"
 
 QA_JSON          = _EXAMS_AGGR / "dataset_qa_all.json"
@@ -274,91 +268,43 @@ def run_stage1(folder: str | None, args: argparse.Namespace,
         _create_zip(folder, processed_dir)
 
 
-def _stage2_kernel_slug() -> str:
-    """Read the Kaggle kernel id (<owner>/<name>) from kernel-metadata.json."""
-    try:
-        meta = json.loads(STAGE2_KERNEL_METADATA.read_text())
-    except (OSError, json.JSONDecodeError) as e:
-        sys.exit(f"\n✗ Cannot read {STAGE2_KERNEL_METADATA}: {e}")
-    slug = meta.get("id")
-    if not slug:
-        sys.exit(f'\n✗ {STAGE2_KERNEL_METADATA} has no "id" field.')
-    return slug
+def _load_dotenv(path: Path = ROOT / ".env") -> None:
+    """Minimal .env loader so backend='openai' finds OPENAI_API_KEY/OPENAI_BASE_URL
+    without adding a python-dotenv dependency. Existing env vars win (setdefault)."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-def _kaggle_kernel_status(slug: str) -> tuple[str, str]:
-    """Return (STATE, raw_message) for the kernel.
+def run_stage2(args: argparse.Namespace) -> None:
+    """Build the Q&A dataset locally with an OpenAI-compatible (default) or Ollama
+    model — no GPU. Walks 02_standardized, extracts Q&A via qa_ingest, writes the
+    aggregated JSON to 03_aggregated."""
+    backend = args.stage2_backend
+    model = args.stage2_model or ("gpt-4o-mini" if backend == "openai" else "deepseek-r1:8b")
+    _header(f"Stage 2 — Build Q&A dataset ({backend}: {model})  "
+            "(02_standardized → 03_aggregated)")
 
-    STATE is the upper-case KernelWorkerStatus name (e.g. RUNNING, COMPLETE), or ''
-    if the CLI output didn't parse — in which case the caller shows the raw message.
-    """
-    res = subprocess.run(
-        ["kaggle", "kernels", "status", slug],
-        capture_output=True, text=True,
-    )
-    out = (res.stdout + "\n" + res.stderr).strip()
-    # Normal form: '... has status "KernelWorkerStatus.RUNNING"'. Fall back to the
-    # bare word after "status" for older/newer CLI phrasings.
-    m = re.search(r"KernelWorkerStatus\.(\w+)", out) or re.search(r'status\s+"?([A-Za-z_]+)"?', out)
-    return (m.group(1).upper() if m else ""), out
+    _load_dotenv()
+    if backend == "openai" and not os.environ.get("OPENAI_API_KEY"):
+        sys.exit("\n✗ backend 'openai' needs OPENAI_API_KEY — put it in .env or the environment.")
 
+    sys.path.insert(0, str(ROOT / "lib"))
+    import qa_ingest
 
-def run_stage2() -> None:
-    _header("Stage 2 — Build Q&A dataset on Kaggle GPU  (02_standardized → 03_aggregated)")
     AGGREGATED_DIR.mkdir(parents=True, exist_ok=True)
-    slug = _stage2_kernel_slug()
-
-    # 1. Push the notebook — Kaggle queues a fresh GPU run from kernel-metadata.json.
-    print(f"\n  ▷  Pushing kernel {slug} (folder: {SCRIPTS_DIR}) ...")
-    _run(["kaggle", "kernels", "push", "-p", str(SCRIPTS_DIR)])
-
-    # 2. Poll status until the run reaches a terminal state, streaming to the terminal.
-    #    Grace sleep first: right after a push the API can still report the PREVIOUS
-    #    version's COMPLETE for a few seconds; waiting lets it transition to QUEUED so
-    #    we don't mistake a stale "done" for this run and download last time's output.
-    print(f"\n  ▷  Polling every {STAGE2_POLL_SECONDS}s — Ctrl-C stops watching "
-          f"(the Kaggle run keeps going).")
-    print(f"     Live log: https://www.kaggle.com/code/{slug}\n")
-    time.sleep(STAGE2_POLL_SECONDS)
-    status = ""
-    try:
-        while True:
-            status, raw = _kaggle_kernel_status(slug)
-            print(f"     [{time.strftime('%H:%M:%S')}] {status or raw}")
-            if status in _KAGGLE_TERMINAL:
-                break
-            time.sleep(STAGE2_POLL_SECONDS)
-    except KeyboardInterrupt:
-        sys.exit(
-            f"\n  ⏸  Stopped watching — the kernel is still running on Kaggle.\n"
-            f"     Check later:  kaggle kernels status {slug}\n"
-            f"     Then fetch:   kaggle kernels output {slug} -p {AGGREGATED_DIR} "
-            f'--file-pattern {STAGE2_OUTPUT_NAME}'
-        )
-
-    if status != "COMPLETE":
-        sys.exit(
-            f"\n✗ Kaggle run ended with status {status!r} — no output downloaded.\n"
-            f"  Inspect the log: https://www.kaggle.com/code/{slug}"
-        )
-
-    # 3. Download just the target JSON back into 03_aggregated/ (-o forces re-download
-    #    even if a stale local copy exists; --file-pattern skips the kernel log).
-    print(f"\n  ▷  Run complete — downloading {STAGE2_OUTPUT_NAME} → {AGGREGATED_DIR}")
-    _run([
-        "kaggle", "kernels", "output", slug,
-        "-p", str(AGGREGATED_DIR),
-        "--file-pattern", STAGE2_OUTPUT_NAME,
-        "-o",
-    ])
+    print(f"\n  ▷  ingest_dir({PROCESSED_DIR})  backend={backend}  model={model}")
+    records = qa_ingest.ingest_dir(str(PROCESSED_DIR), backend=backend, model=model, verbose=True)
 
     out_path = AGGREGATED_DIR / STAGE2_OUTPUT_NAME
-    if not out_path.exists():
-        sys.exit(
-            f"\n✗ Expected {out_path} after download but it's missing.\n"
-            f"  List outputs:  kaggle kernels output {slug} -p {AGGREGATED_DIR}"
-        )
-    print(f"\n  ✓  Saved {out_path}")
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(records, f, ensure_ascii=False, indent=2)
+    print(f"\n  ✓  Wrote {len(records)} records → {out_path}")
 
 
 def run_stage3(args: argparse.Namespace) -> None:
@@ -504,6 +450,12 @@ def main() -> None:
     ap.add_argument("--no-diagrams", action="store_true", help="Stage 1: skip PyMuPDF figure crop.")
     ap.add_argument("--no-images", action="store_true", help="Stage 1: skip remote-image download.")
     ap.add_argument("--no-zip", action="store_true", help="Stage 1: skip the intermediate zip.")
+    # Stage 2 options (exams only)
+    ap.add_argument("--stage2-backend", choices=["openai", "ollama"], default="openai",
+                     help="Stage 2 (exams): extraction backend. 'openai' (default) runs locally via "
+                          "an OpenAI-compatible API (key from .env, no GPU); 'ollama' a local model.")
+    ap.add_argument("--stage2-model", default=None,
+                     help="Stage 2: model name (default gpt-4o-mini for openai, deepseek-r1:8b for ollama).")
     # Stage 3 & 5 options (exams only)
     ap.add_argument("--keep-rejected", action="store_true",
                      help="Stage 3 & 5 (exams): also write the discarded records.")
@@ -564,7 +516,7 @@ def main() -> None:
             if stage == 1:
                 run_stage1(folder, args, _EXAMS_PROCESSED, _EXAMS_RAW)
             elif stage == 2:
-                run_stage2()
+                run_stage2(args)
             elif stage == 3:
                 run_stage3(args)
             elif stage == 4:

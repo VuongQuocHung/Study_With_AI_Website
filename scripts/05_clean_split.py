@@ -83,7 +83,6 @@ def clean_record(rec):
         out[f] = v if isinstance(v, list) else []
 
     out["difficulty"] = normalize_difficulty(rec.get("difficulty"))
-    out["requires_figure"] = bool(out.get("requires_figure", False))
     return out
 
 

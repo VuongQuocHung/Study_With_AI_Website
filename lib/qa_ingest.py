@@ -10,10 +10,15 @@ Adapters
   - parse_qa_headings GitHub Q&A: TOC topics + '### Qn: ... ###' + 'Answer:'
   - parse_with_llm    stub for genuinely unstructured prose (wire in your LLM)
 
-Record schema (top-level keys, identical across sources):
-  id, uid, source_origin{..., source_type}, topic, sub_label, question_format,
-  points, difficulty, difficulty_confidence, difficulty_votes, question, answer,
-  images[...]
+Record schema (top-level keys, identical across sources). Stage 2 is strictly Q&A
+extraction — difficulty/options/answer_keys/multi_select are NOT produced here
+(difficulty + its confidence/votes are stamped later by Stage 4). The OUTPUT
+records (normalised by `to_output_record` on the way out) match the curated
+target format:
+  id (int), uid, source_origin{course, exam}, topic, sub_topic,
+  question_format, points, question, answer, images[...]
+Adapters may carry extra internal fields (context, sub_label, term, ...) but
+those are dropped by `to_output_record` before the records leave ingest_dir.
 
 Each image: {role: question|answer|context, alt, src, kind: local|url, resolved}
   - local images: resolved = local_image_base + src  (so your chatbot can serve them)
@@ -71,57 +76,21 @@ def clean(text: str) -> str:
 def _uid(filename, question):
     return hashlib.md5(f"{filename}:{question}".encode()).hexdigest()[:12]
 
-_DIFFICULTIES = ("Easy", "Medium", "Hard")
-
 def _common(record):
+    # Stage 2 is strictly Q&A extraction — no difficulty/MCQ classification. The
+    # difficulty label and its confidence/votes are added later by Stage 4, and the
+    # MCQ fields (options/answer_keys/multi_select) were dropped from the schema.
     record.setdefault("points", None)
-    record.setdefault("difficulty", None)
     record.setdefault("context", "")
-    record.setdefault("options", [])
-    record.setdefault("answer_keys", [])
-    record.setdefault("multi_select", False)
-    record.setdefault("requires_figure", False)
     record.setdefault("images", [])
-    # A source-provided (gold) difficulty is maximally confident by definition;
-    # records with no difficulty yet stay null until Stage 4 classifies them.
-    if record["difficulty"] in _DIFFICULTIES:
-        record["difficulty_confidence"] = 1.0
-        record["difficulty_votes"] = {d: (1.0 if d == record["difficulty"] else 0.0)
-                                       for d in _DIFFICULTIES}
-    else:
-        record["difficulty_confidence"] = None
-        record["difficulty_votes"] = None
     return record
 
+# `looks_mcq` is kept only to set question_format ("multiple_choice"/"short_answer");
+# the MCQ option/answer-key parsing was removed with those schema fields.
 def looks_mcq(question_text):
     opt = re.compile(r"^\s*[-*]?\s*\((?:[ivxl]{1,4}|[a-z])\)\s+", re.IGNORECASE)
     return sum(bool(opt.match(l)) for l in question_text.splitlines()) >= 2
 
-
-# ----------------------------------------------------- mcq / figure helpers ==
-
-_OPTION_LINE_RE = re.compile(
-    r"^\s*[-*]?\s*\(([ivxl]{1,4}|[a-z])\)\s+(.*\S)\s*$", re.IGNORECASE)
-_KEY_RE = re.compile(r"\(([ivxl]{1,4}|[a-z])\)", re.IGNORECASE)
-_FIG_REF_RE = re.compile(
-    r"\b(figure|fig\.|the following (network|pipeline|diagram|architecture|model)|"
-    r"shown (above|below)|depicted|presented in figure)\b", re.IGNORECASE)
-
-def parse_mcq_options(question_text):
-    opts = []
-    for ln in question_text.splitlines():
-        m = _OPTION_LINE_RE.match(ln)
-        if m:
-            opts.append({"label": m.group(1).lower(), "text": m.group(2).strip()})
-    return opts
-
-def parse_answer_keys(answer_text):
-    return [k.lower() for k in _KEY_RE.findall(answer_text or "")]
-
-def needs_figure(question_text, images):
-    if any(im["role"] in ("question", "context") for im in images):
-        return True
-    return bool(_FIG_REF_RE.search(question_text))
 
 # a bare lead-in: a labelled line with NO points that introduces shared setup
 # for the following subpart(s). We only look for these in the ANSWER tail, so MCQ
@@ -160,13 +129,6 @@ _SOLUTION_RE = re.compile(r"^\s*(?:#+\s*)?(?:\*+\s*)?(?:Solution|Answer)\s*:?\s*
 # so Stanford-style parsing (points glued to the subpart label) is never affected.
 _PROBLEM_PTS_RE = re.compile(r"^\s*\d+\.\s*\(\s*(\d+)\s*points?\s*\)", re.IGNORECASE)
 _BARE_OPENER_RE = re.compile(r"^\s*\(([a-z]{1,2}|[ivxl]{1,4})\)\s+\S", re.IGNORECASE)
-
-def difficulty_from_points(points):
-    if points <= 1:
-        return "Easy"
-    if points == 2:
-        return "Medium"
-    return "Hard"
 
 def _exam_header(lines):
     course = exam = term = institution = None
@@ -309,8 +271,6 @@ def parse_exam(md_text, filename, local_image_base=None, **_):
             continue
 
         is_mcq = looks_mcq(question)
-        options = parse_mcq_options(question) if is_mcq else []
-        answer_keys = parse_answer_keys(answer) if is_mcq else []
 
         topic, section_label = section_for(start)
         counter += 1
@@ -320,22 +280,14 @@ def parse_exam(md_text, filename, local_image_base=None, **_):
             "source_origin": {
                 "course": course, "exam": exam, "term": term,
                 "institution": institution, "section": section_label,
-                "source_type": "stanford_exam",
-                "display": " — ".join(p for p in [
-                    course, ", ".join(x for x in [exam, term, institution] if x)] if p),
             },
             "topic": topic,
             "sub_label": sub_label,
             "question_format": "multiple_choice" if is_mcq else "short_answer",
             "points": points,
-            "difficulty": difficulty_from_points(points),
             "context": ctx_text,
             "question": question,
-            "options": options,
-            "answer_keys": answer_keys,
-            "multi_select": len(answer_keys) > 1,
             "answer": answer,
-            "requires_figure": needs_figure(question + " " + ctx_text, images),
             "images": images,
         }
         records.append(_common(rec))
@@ -397,8 +349,8 @@ def parse_qa_headings(md_text, filename, local_image_base=None, **_):
             "id": f"{stem}_{counter:03d}",
             "uid": _uid(filename, qtext),
             "source_origin": {
-                "title": title, "source_type": "github", "repo": repo, "url": url,
-                "section": topic, "display": f"{title} (GitHub: {repo})" if repo else title,
+                "title": title, "repo": repo, "url": url,
+                "section": topic,
             },
             "topic": topic,
             "sub_label": f"Q{qnum}",
@@ -424,14 +376,15 @@ _LLM_SYS = (
     "You extract question-answer pairs from one chunk of an exam or problem set. "
     "The text may be messy OCR/Markdown with LaTeX. Respond with ONLY a JSON object: "
     '{"qa_pairs": [{"question": str, "answer": str, "context": str, '
-    '"topic": str|null, "points": int|null, '
-    '"difficulty": "Easy"|"Medium"|"Hard"|null}]}.\n'
+    '"topic": str|null, "sub_topic": str|null, "question_format": str|null, '
+    '"points": int|null}]}.\n'
     "Rules:\n"
     "- 'question': ONLY the specific thing being asked, kept concise. Do NOT copy "
     "the problem setup, scenario, tables, or preamble into it.\n"
     "- 'context': the shared setup needed to understand the question (the scenario, "
     "definitions, a referenced table/figure). For the sub-questions of one problem, "
-    "put the SAME setup string in each one's context. Use \"\" if there is none.\n"
+    "put the SAME setup string in each one's context. Use \"\" if there is none. "
+    "(This is used only to help you split question from setup; it is not stored.)\n"
     "- 'answer': the full worked solution/answer as written — never the problem "
     "statement.\n"
     "- Emit one pair per sub-question ((a),(b),(i),...); do not merge sub-questions.\n"
@@ -439,7 +392,25 @@ _LLM_SYS = (
     "your name'), trivial 'OK!' answers, point/score tables, and bare headings.\n"
     "- Preserve LaTeX and any Markdown image syntax ![alt](src) verbatim inside the "
     "question/answer/context strings — do not drop or rewrite them.\n"
-    "- Set 'points' only when the text states them explicitly; otherwise null.\n"
+    "- 'topic': a short subject label (a few words, no numbering) for the broad area "
+    "the question tests — take it from the nearest section heading (e.g. a section "
+    "\"II Optimistic Concurrency Control\" -> \"Optimistic Concurrency Control\") or, "
+    "if there is none, infer it from the content (e.g. \"Query Optimization\", "
+    "\"Recovery / ARIES\"). Use null only if genuinely unclear.\n"
+    "- 'sub_topic': a short, specific descriptive phrase (a few words) naming the "
+    "particular concept this question is about — MORE specific than 'topic' and NOT "
+    "the printed question number/letter (e.g. \"Selinger Optimizer Heuristics\", "
+    "\"Physical vs Logical Logging\", \"Steal/No-Force Buffer Policy\"). Use null if "
+    "genuinely unclear.\n"
+    "- 'question_format': a short snake_case label for HOW the question is answered. "
+    "Choose the best fit, e.g. \"short_answer\", \"fill_in_blank\", \"true_false\", "
+    "\"multiple_choice\", \"calculation\", \"calculation_justification\", "
+    "\"schedule_analysis\", \"log_analysis\", \"schema_design\", \"pseudocode\", "
+    "\"design_proposal\", \"concept_with_example\". Default to \"short_answer\".\n"
+    "- 'points': copy the exact integer from an explicit \"N point(s)\" marker shown "
+    "for THIS question (e.g. \"[2 points]\" -> 2, \"(5 points)\" -> 5). If the question "
+    "has no such marker, use null. NEVER guess, infer from difficulty/length, sum "
+    "across sub-parts, or use a problem/section/question number as the points.\n"
     "- Do NOT invent content. If the chunk has no real question+answer, return "
     '{"qa_pairs": []}.\n'
     "The LAST thing in your response must be the JSON object and nothing else."
@@ -448,38 +419,114 @@ _LLM_SYS = (
 
 def _llm_complete(messages, backend="ollama", model="deepseek-r1:8b",
                   host="http://localhost:11434", temperature=0.2, timeout=180,
-                  skip_think=True, num_ctx=16384, num_predict=8192):
+                  think=True, num_ctx=16384, num_predict=8192,
+                  api_key=None, base_url=None):
     """Return raw model text for one completion.
 
     backend='ollama' (default): HTTP call to a local `ollama serve` (same contract
-    as classify_difficulty.llm_complete). backend='mock': deterministic stand-in
-    that needs no GPU/server — used by the test suite and local dry-runs.
+    as classify_difficulty.llm_complete). backend='openai': OpenAI-compatible
+    /chat/completions endpoint (key/base from env). backend='mock': deterministic
+    stand-in that needs no GPU/server — used by the test suite and local dry-runs.
 
-    skip_think=True is the key to using DeepSeek-R1 for bulk extraction: it prefills
-    an EMPTY <think></think> as the assistant turn so the model treats reasoning as
-    already done and emits the JSON directly, generating zero reasoning tokens. Just
-    passing think=False doesn't help — the distill still *generates* the full
-    reasoning pass (1-3 min/chunk, and it can exhaust num_predict so `content` comes
-    back empty). num_ctx sizes the window for chunk + prompt + JSON.
+    think controls DeepSeek-R1's reasoning. think=True (default) lets the model
+    reason before answering — slower (1-3 min/chunk) but higher-quality extraction;
+    num_predict must stay generous or the reasoning pass can exhaust the budget and
+    leave `content` empty. think=False prefills an EMPTY <think></think> assistant
+    turn so the distill skips reasoning and emits JSON directly (fast bulk mode).
+    Reasoning is the slow part locally — backend='openai' with a cheap reasoning
+    model is the faster way to keep reasoning on. num_ctx sizes the window for
+    chunk + prompt + JSON. For backend='openai', think is ignored (those models
+    reason internally) and num_ctx/host are unused.
     """
     if backend == "ollama":
         import requests
-        if skip_think:
+        if not think:
             messages = messages + [{"role": "assistant",
                                     "content": "<think>\n\n</think>\n\n"}]
         resp = requests.post(
             f"{host}/api/chat",
             json={"model": model, "messages": messages, "stream": False,
-                  "think": False,
+                  "think": think,
                   "options": {"temperature": temperature,
                               "num_ctx": num_ctx, "num_predict": num_predict}},
             timeout=timeout,
         )
         resp.raise_for_status()
         return resp.json()["message"]["content"]
+    if backend == "openai":
+        return _openai_chat(messages, model=model, temperature=temperature,
+                            max_tokens=num_predict, timeout=timeout,
+                            api_key=api_key, base_url=base_url)
     if backend == "mock":
         return _mock_llm_complete(messages)
     raise NotImplementedError(f"backend={backend!r} not wired")
+
+
+# Per-model param quirks learned at runtime so we pay the probe-and-retry cost once
+# (not on every one of the hundreds of chunks in a run): "drop_temp" if the model
+# rejects temperature!=1, "rename_max" if it wants max_completion_tokens.
+_OPENAI_PARAM_FIXES = {}
+
+# Running token tally for the most recent OpenAI extraction. _openai_chat adds each
+# call's usage here so callers (e.g. the model-eval harness) can price a run without
+# re-counting tokens. reset_usage() zeroes it before a fresh measurement.
+USAGE = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "calls": 0}
+
+
+def reset_usage():
+    """Zero the cumulative OpenAI token tally (call before a measured run)."""
+    USAGE.update(prompt_tokens=0, completion_tokens=0, total_tokens=0, calls=0)
+
+
+def _openai_chat(messages, model, temperature, max_tokens, timeout,
+                 api_key=None, base_url=None):
+    """One completion from an OpenAI-compatible /chat/completions endpoint.
+
+    Key/base default to OPENAI_API_KEY / OPENAI_BASE_URL in the environment so the
+    secret never has to live in code. Reasoning models (o-series / gpt-5) reject
+    temperature!=1 and rename max_tokens -> max_completion_tokens, while classic chat
+    models want the originals; rather than hard-code which family `model` is, we send
+    the broad set and drop/translate whichever param the API 400s on. The fix is
+    cached per model in _OPENAI_PARAM_FIXES so only the first call probes.
+
+    Note: reasoning models spend max_completion_tokens on hidden reasoning first, so
+    keep max_tokens generous (callers pass num_predict) or `content` comes back empty.
+    """
+    import os
+    import requests
+    key = api_key or os.environ.get("OPENAI_API_KEY")
+    if not key:
+        raise RuntimeError("backend='openai' needs OPENAI_API_KEY (env or api_key=)")
+    url = (base_url or os.environ.get("OPENAI_BASE_URL")
+           or "https://api.openai.com/v1").rstrip("/")
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+
+    fixes = _OPENAI_PARAM_FIXES.setdefault(model, {"drop_temp": False, "rename_max": False})
+    for _ in range(4):
+        body = {"model": model, "messages": messages}
+        if not fixes["drop_temp"]:
+            body["temperature"] = temperature
+        body["max_completion_tokens" if fixes["rename_max"] else "max_tokens"] = max_tokens
+        r = requests.post(f"{url}/chat/completions", json=body,
+                          headers=headers, timeout=timeout)
+        if r.status_code == 400:
+            err = (r.json().get("error") or {}) if r.content else {}
+            msg, param = err.get("message", ""), err.get("param")
+            if not fixes["rename_max"] and ("max_tokens" in (param or "") or "max_tokens" in msg):
+                fixes["rename_max"] = True
+                continue
+            if not fixes["drop_temp"] and ("temperature" in (param or "") or "temperature" in msg):
+                fixes["drop_temp"] = True
+                continue
+        r.raise_for_status()
+        j = r.json()
+        u = j.get("usage") or {}
+        USAGE["prompt_tokens"] += u.get("prompt_tokens", 0)
+        USAGE["completion_tokens"] += u.get("completion_tokens", 0)
+        USAGE["total_tokens"] += u.get("total_tokens", 0)
+        USAGE["calls"] += 1
+        return j["choices"][0]["message"]["content"]
+    r.raise_for_status()  # exhausted retries — surface the last 400
 
 
 def _mock_llm_complete(messages):
@@ -494,7 +541,7 @@ def _mock_llm_complete(messages):
         body = body.strip()
         if body:
             pairs.append({"question": head.strip(), "answer": body[:200],
-                          "topic": None, "points": None, "difficulty": None})
+                          "context": "", "points": None})
     return "<think>mock</think>\n" + json.dumps({"qa_pairs": pairs})
 
 
@@ -577,6 +624,44 @@ def _norm_q(q):
     return re.sub(r"\s+", " ", (q or "")).strip().lower()
 
 
+# The model never sees the filename, so it can't fill source_origin by reasoning —
+# the id is built in code from the file stem. Files routed here are hash-prefixed
+# standardized exports whose stem encodes the provenance, e.g.
+# "1564725a…e2804e2_MIT6_006S20_review3_sol". Recover what the id deterministically
+# encodes: drop the leading content-hash, read the MIT course token ("MIT6_006S20")
+# as the course and the remainder ("review3_sol") as the exam. term/institution/
+# section aren't encoded in the id -> left null rather than guessed.
+_ID_HASH_RE   = re.compile(r"^[0-9a-f]{16,}_", re.IGNORECASE)
+_ID_COURSE_RE = re.compile(r"^(MIT[^_]+_[^_]+)_(.+)$", re.IGNORECASE)
+
+def _origin_from_id(stem):
+    s = _ID_HASH_RE.sub("", stem)
+    m = _ID_COURSE_RE.match(s)
+    course, exam = (m.group(1), m.group(2)) if m else (None, s or None)
+    return {"course": course, "exam": exam,
+            "term": None, "institution": None, "section": None}
+
+
+# An MIT-OCW-style title line carries cleaner provenance than the hashed filename,
+# e.g. "# 6.830 Database Systems: Fall 2008 Quiz I Solutions" -> course/exam split
+# on the colon. We read it once from the whole document and stamp every record, so
+# the source_origin matches the curated format ("6.830 Database Systems" /
+# "Fall 2008 Quiz I (Solutions)") instead of the filename tokens. Falls back to
+# _origin_from_id when no such heading exists.
+_DOC_TITLE_RE = re.compile(
+    r"^#\s+(.+?:\s*.*\b(?:quiz|exam|final|midterm|test|problem set)\b.*?)\s*$",
+    re.IGNORECASE | re.MULTILINE)
+
+def _origin_from_doc(md_text, stem):
+    course = exam = None
+    m = _DOC_TITLE_RE.search(md_text)
+    if m and ":" in m.group(1):
+        course, exam = (s.strip() for s in m.group(1).split(":", 1))
+    fallback = _origin_from_id(stem)
+    return {"course": course or fallback["course"],
+            "exam": exam or fallback["exam"]}
+
+
 # Leading exam cruft the model tends to copy verbatim into the question text: an
 # optional "Problem 2:" / "Question 3." label and/or enumerator ("1." / "(a)"),
 # optionally followed by a points marker in round or square brackets ("[6 points]:"
@@ -590,20 +675,29 @@ _LLM_Q_PREFIX_RE = re.compile(
 
 def parse_with_llm(md_text, filename, local_image_base=None, *,
                    backend="ollama", model="deepseek-r1:8b",
-                   host="http://localhost:11434", temperature=0.2, timeout=180,
+                   host="http://localhost:11434", temperature=0.2, timeout=600,
                    chunk_chars=4000, overlap_chars=600, max_retries=2,
+                   think=True, num_ctx=32768, num_predict=16384,
                    verbose=False, **_):
     """Extract Q&A pairs from an unstructured document with a local instruct model.
 
     Chunks the whole document, asks the model for {"qa_pairs": [...]} per chunk,
     validates each pair, dedupes across overlapping chunks by normalised question,
-    and emits the same common schema as the deterministic adapters (source_type
-    'llm'). Images are recovered with extract_images() from whatever Markdown image
-    syntax the model preserved in the question/answer text.
+    and emits the same common schema as the deterministic adapters, with
+    source_origin recovered from the id/stem (_origin_from_id). Images are recovered
+    with extract_images() from whatever Markdown image syntax the model preserved in
+    the question/answer text.
+
+    think=True (default) runs DeepSeek-R1 in reasoning mode so it can fill topic /
+    sub_label / points; reasoning is verbose, so num_predict is large (16384) — at the
+    old 8192 the reasoning pass exhausts the budget and `content` comes back empty.
+    These defaults (num_ctx=32768, num_predict=16384, timeout=600) are sized for a
+    Kaggle T4: locally on a small GPU the KV cache spills to CPU and a single chunk
+    can take >10 min, so run the reasoning pass on the T4, not the laptop.
     """
-    course, exam, term, institution = _exam_header(md_text.splitlines())
     stem = os.path.splitext(os.path.basename(filename))[0]
     chunks = _chunk_markdown(md_text, chunk_chars, overlap_chars)
+    origin = _origin_from_doc(md_text, stem)
 
     records, seen, counter = [], set(), 0
     for ci, chunk in enumerate(chunks):
@@ -614,7 +708,8 @@ def parse_with_llm(md_text, filename, local_image_base=None, *,
         for _attempt in range(max(max_retries, 1)):
             try:
                 raw = _llm_complete(messages, backend=backend, model=model,
-                                    host=host, temperature=temperature, timeout=timeout)
+                                    host=host, temperature=temperature, timeout=timeout,
+                                    think=think, num_ctx=num_ctx, num_predict=num_predict)
                 data = _extract_trailing_json(raw)
                 pairs = data.get("qa_pairs", []) if isinstance(data, dict) else data
                 break
@@ -647,40 +742,38 @@ def parse_with_llm(md_text, filename, local_image_base=None, *,
                       + extract_images(q_raw, "question", local_image_base)
                       + extract_images(a_raw, "answer", local_image_base))
 
-            is_mcq = looks_mcq(question)
-            options = parse_mcq_options(question) if is_mcq else []
-            answer_keys = parse_answer_keys(answer) if is_mcq else []
-
+            # Points are kept (Stage 4 classification uses them) but the model has
+            # been seen to invent them — e.g. emitting 18 for a "[2 points]" problem,
+            # or copying a problem number. Ground the value in the source: only trust
+            # it if that exact "N point(s)" marker literally appears in this chunk;
+            # otherwise drop to null rather than feed the classifier a wrong number.
             pts = p.get("points")
             pts = int(pts) if isinstance(pts, (int, float)) else None
-            diff = p.get("difficulty")
-            diff = diff if diff in _DIFFICULTIES else (
-                difficulty_from_points(pts) if pts is not None else None)
+            if pts is not None and not re.search(rf"\b{pts}\s*points?\b", chunk, re.IGNORECASE):
+                pts = None
+
+            # topic / sub_topic / question_format are extracted by the model:
+            # topic = broad area, sub_topic = the specific concept, question_format =
+            # how it's answered. Empty/"null" values fall back to None / defaults.
+            topic = clean(str(p.get("topic") or "")) or None
+            sub_topic = clean(str(p.get("sub_topic") or "")) or None
+            qfmt = clean(str(p.get("question_format") or "")) or "short_answer"
 
             counter += 1
             rec = {
                 "id": f"{stem}_{counter:03d}",
                 "uid": _uid(filename, question),
-                "source_origin": {
-                    "course": course, "exam": exam, "term": term,
-                    "institution": institution,
-                    "section": p.get("topic"),
-                    "source_type": "llm",
-                    "display": " — ".join(s for s in [
-                        course, ", ".join(x for x in [exam, term, institution] if x)] if s),
-                },
-                "topic": p.get("topic"),
-                "sub_label": "",
-                "question_format": "multiple_choice" if is_mcq else "short_answer",
+                # source_origin comes from the document title (cleaner than the hashed
+                # filename) with _origin_from_id as a fallback. topic / sub_topic /
+                # question_format come from the model; points is grounded vs the chunk.
+                "source_origin": origin,
+                "topic": topic,
+                "sub_topic": sub_topic,
+                "question_format": qfmt,
                 "points": pts,
-                "difficulty": diff,
                 "context": ctx_text,
                 "question": question,
-                "options": options,
-                "answer_keys": answer_keys,
-                "multi_select": len(answer_keys) > 1,
                 "answer": answer,
-                "requires_figure": needs_figure(question + " " + ctx_text, images),
                 "images": images,
             }
             records.append(_common(rec))
@@ -691,6 +784,33 @@ def parse_with_llm(md_text, filename, local_image_base=None, *,
                   f"pairs={len(pairs)}, added={added}, "
                   f"skipped_empty={skipped_empty}, dup={skipped_dup}")
     return records
+
+# ========================================================== output schema =====
+
+def to_output_record(rec, idx):
+    """Project an internal adapter record onto the curated OUTPUT schema.
+
+    Keeps only the curated keys in a fixed order and drops internal helpers
+    (context, term/institution/section, sub_label). `idx` is the 1-based running
+    position, written as the integer `id` so the dataset is numbered 1..N like the
+    golden set. sub_topic prefers the model's descriptive value, falling back to a
+    deterministic adapter's printed sub_label when that's all there is.
+    """
+    so = rec.get("source_origin") or {}
+    return {
+        "id": idx,
+        "uid": rec.get("uid"),
+        "source_origin": {"course": so.get("course"), "exam": so.get("exam")},
+        "topic": rec.get("topic"),
+        "sub_topic": rec.get("sub_topic") if rec.get("sub_topic") is not None
+                     else (rec.get("sub_label") or None),
+        "question_format": rec.get("question_format"),
+        "points": rec.get("points"),
+        "question": rec.get("question"),
+        "answer": rec.get("answer"),
+        "images": rec.get("images", []),
+    }
+
 
 # ============================================================== router ========
 
@@ -751,7 +871,8 @@ def ingest_dir(root_dir, local_image_base=None, verbose=True, **llm_kw):
         with_img = sum(bool(r["images"]) for r in all_pairs)
         print(f"\nTotal: {len(all_pairs)} pairs "
               f"({answered} with answers, {len(all_pairs)-answered} empty, {with_img} with images)")
-    return all_pairs
+    # Normalise to the curated output schema with sequential integer ids (1..N).
+    return [to_output_record(r, i + 1) for i, r in enumerate(all_pairs)]
 
 
 if __name__ == "__main__":
