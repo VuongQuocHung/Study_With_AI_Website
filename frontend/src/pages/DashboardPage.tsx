@@ -7,17 +7,16 @@ import {
 import { vi } from 'date-fns/locale';
 import { Card, Badge, Button, Tag } from '../components/ui';
 import {
-  dashboardStats, dailyTasks as initialTasks, topicProgressData,
-  calendarEvents, upcomingEvents, recentActivities,
+  dashboardStats,
+  calendarEvents,
 } from '../data/dashboardData';
 import type { DailyTask, TaskType } from '../data/dashboardData';
-import { fetchBktDashboard } from '../api/assessment';
-import type { BktDashboardResponse } from '../api/assessment';
-import { TOPIC_META } from '../data/bktTopics';
+import { fetchStudyPlan, fetchCourseProgress, fetchExamHistory } from '../api/assessment';
+import type { CourseProgressItem, ExamHistoryItem } from '../api/assessment';
 import {
   Flame, BookOpen, Timer, TrendingUp, ChevronRight,
   CheckCircle2, Circle, ChevronDown, ChevronUp,
-  ArrowRight, Calendar, Clock, Sparkles, Target, Loader2,
+  ArrowRight, Calendar, Clock, Sparkles, Target, Loader2, Folder,
 } from 'lucide-react';
 
 // ============================================================
@@ -201,9 +200,10 @@ function MiniCalendar() {
 interface TaskItemProps {
   task: DailyTask;
   onToggle: (id: string) => void;
+  onStart?: (id: string) => void;
 }
 
-function TaskItem({ task, onToggle }: TaskItemProps) {
+function TaskItem({ task, onToggle, onStart }: TaskItemProps) {
   const typeInfo = taskTypeConfig[task.type];
   const isCompleted = task.status === 'completed';
 
@@ -249,7 +249,12 @@ function TaskItem({ task, onToggle }: TaskItemProps) {
 
       {/* Action */}
       {!isCompleted && (
-        <Button variant="ghost" size="sm" className="!px-2 !py-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          className="!px-2 !py-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+          onClick={() => onStart?.(task.id)}
+        >
           Làm ngay <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       )}
@@ -267,23 +272,90 @@ function TaskItem({ task, onToggle }: TaskItemProps) {
 // ============================================================
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const [tasks, setTasks] = useState<DailyTask[]>(initialTasks);
+  const [tasks, setTasks] = useState<DailyTask[]>([]);
   const [showCompleted, setShowCompleted] = useState(true);
+  const [studyPlanLoading, setStudyPlanLoading] = useState(true);
 
-  // Dữ liệu BKT thật — topic còn yếu của sinh viên, tổng hợp từ các lần làm
-  // bài đánh giá năng lực / quiz đã nộp (xem assessment_router.py).
-  const [bktData, setBktData] = useState<BktDashboardResponse | null>(null);
-  const [bktLoading, setBktLoading] = useState(true);
+  // State cho tiến độ môn học (lấy từ API thay vì mock)
+  const [courseProgress, setCourseProgress] = useState<CourseProgressItem[]>([]);
+  const [progressLoading, setProgressLoading] = useState(true);
+
+  // State cho lịch sử bài thi gần nhất (thay thế mock "Hoạt động gần đây")
+  const [recentExams, setRecentExams] = useState<ExamHistoryItem[]>([]);
+  const [examsLoading, setExamsLoading] = useState(true);
+
+  // State cho accordion của các môn học trong "Tuần này cần làm"
+  const [expandedCourses, setExpandedCourses] = useState<Record<string, boolean>>({});
+
+  const toggleCourse = (subject: string) => {
+    setExpandedCourses(prev => ({ ...prev, [subject]: !prev[subject] }));
+  };
 
   useEffect(() => {
-    fetchBktDashboard()
-      .then(setBktData)
-      .catch(() => setBktData(null))
-      .finally(() => setBktLoading(false));
+    let cancelled = false;
+    fetchStudyPlan()
+      .then((res) => {
+        if (cancelled) return;
+        
+        // Lấy toàn bộ scheduled topics, xếp mức weak (p_mastery thấp) lên đầu
+        const dueTopics = [...res.scheduled]
+          .sort((a, b) => a.p_mastery - b.p_mastery);
+
+        const mappedTasks: DailyTask[] = dueTopics.map((item, index) => {
+          return {
+            id: item.skill_id,
+            type: 'quiz', // Mặc định hiển thị là quiz
+            title: `Ôn tập: ${item.skill_name || item.skill_id} (${item.level})`,
+            subject: item.subject_name || item.subject || 'Khác',
+            subjectColor: item.level === 'Yếu' ? 'danger' : item.level === 'Trung bình' ? 'warning' : 'success',
+            estimatedMinutes: 15,
+            status: 'pending'
+          };
+        });
+        setTasks(mappedTasks);
+      })
+      .catch((err) => console.error(err))
+      .finally(() => { if (!cancelled) setStudyPlanLoading(false); });
+
+    // Gọi API lấy tiến độ hoàn thành từng môn học
+    fetchCourseProgress()
+      .then((res) => {
+        if (!cancelled) setCourseProgress(res.courses);
+      })
+      .catch((err) => console.error('Lỗi khi lấy tiến độ môn học:', err))
+      .finally(() => { if (!cancelled) setProgressLoading(false); });
+
+    // Gọi API lấy 6 bài thi gần nhất
+    fetchExamHistory()
+      .then((history) => {
+        if (!cancelled) setRecentExams(history.slice(0, 6));
+      })
+      .catch((err) => console.error('Lỗi khi lấy lịch sử bài thi:', err))
+      .finally(() => { if (!cancelled) setExamsLoading(false); });
+
+    return () => { cancelled = true; };
   }, []);
 
   const pendingTasks = useMemo(() => tasks.filter((t) => t.status === 'pending'), [tasks]);
   const completedTasks = useMemo(() => tasks.filter((t) => t.status === 'completed'), [tasks]);
+
+  const groupedPendingTasks = useMemo(() => {
+    const groups: Record<string, DailyTask[]> = {};
+    pendingTasks.forEach(t => {
+      if (!groups[t.subject]) groups[t.subject] = [];
+      groups[t.subject].push(t);
+    });
+    return groups;
+  }, [pendingTasks]);
+
+  const groupedCompletedTasks = useMemo(() => {
+    const groups: Record<string, DailyTask[]> = {};
+    completedTasks.forEach(t => {
+      if (!groups[t.subject]) groups[t.subject] = [];
+      groups[t.subject].push(t);
+    });
+    return groups;
+  }, [completedTasks]);
 
   function toggleTask(id: string) {
     setTasks((prev) =>
@@ -375,13 +447,13 @@ export default function DashboardPage() {
       </div>
 
       {/* ═══════════════════════════════════════════════════
-          ROW 2 — Today's Tasks
+          ROW 2 — Weekly Tasks
          ═══════════════════════════════════════════════════ */}
       <Card padding="lg">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-bold tracking-tight text-text-primary">
-              📋 Hôm nay cần làm
+              📋 Tuần này cần làm
             </h2>
             <Badge variant="danger">{pendingTasks.length} còn lại</Badge>
           </div>
@@ -390,104 +462,96 @@ export default function DashboardPage() {
           </span>
         </div>
 
-        {/* Pending tasks */}
-        <div className="space-y-2">
-          {pendingTasks.map((task) => (
-            <TaskItem key={task.id} task={task} onToggle={toggleTask} />
-          ))}
-        </div>
-
-        {/* Completed section (collapsible) */}
-        {completedTasks.length > 0 && (
-          <div className="mt-4">
-            <button
-              onClick={() => setShowCompleted(!showCompleted)}
-              className="flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors mb-2"
-            >
-              {showCompleted ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-              Đã hoàn thành ({completedTasks.length})
-            </button>
-
-            {showCompleted && (
-              <div className="space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
-                {completedTasks.map((task) => (
-                  <TaskItem key={task.id} task={task} onToggle={toggleTask} />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </Card>
-
-      {/* ═══════════════════════════════════════════════════
-          ROW 2.5 — Topic cần ôn tập (theo BKT)
-         ═══════════════════════════════════════════════════ */}
-      <Card padding="lg">
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Target className="h-5 w-5 text-danger" />
-            <h2 className="text-lg font-bold tracking-tight text-text-primary">
-              Topic cần ôn tập (theo BKT)
-            </h2>
-          </div>
-          {bktData && bktData.priority_review.length > 0 && (
-            <span className="text-xs text-text-secondary">
-              Năng lực tổng quan: {Math.round(bktData.overall_mastery * 100)}%
-            </span>
-          )}
-        </div>
-
-        {bktLoading ? (
+        {studyPlanLoading ? (
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-secondary">
-            <Loader2 className="h-4 w-4 animate-spin" /> Đang tải dữ liệu BKT...
+            <Loader2 className="h-4 w-4 animate-spin" /> Đang tải danh sách bài tập...
           </div>
-        ) : !bktData || bktData.priority_review.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
-            <p className="text-sm text-text-secondary">
-              Chưa có dữ liệu năng lực. Hãy làm bài đánh giá năng lực đầu vào để hệ thống
-              xác định các topic bạn cần ôn tập.
-            </p>
-            <Button variant="primary" size="sm" onClick={() => navigate('/quiz')}>
-              Làm bài đánh giá ngay <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
+        ) : tasks.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <Sparkles className="h-10 w-10 text-text-secondary/50 mb-3" />
+            <p className="text-sm font-semibold text-text-primary mb-1">Tuần này thảnh thơi!</p>
+            <p className="text-xs text-text-secondary">Hiện tại không có chủ đề nào cần ôn tập gấp.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {bktData.priority_review.map((item) => {
-              const meta = TOPIC_META[item.skill_id];
-              const variant = item.level === 'Yếu' ? 'danger' : item.level === 'Trung bình' ? 'warning' : 'success';
-              return (
-                <div
-                  key={item.skill_id}
-                  className="rounded-xl border border-border p-3.5 transition-colors hover:bg-gray-50/50"
+          <>
+            {/* Pending tasks */}
+            <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2 scrollbar-thin">
+              {Object.entries(groupedPendingTasks).map(([subject, subjectTasks]) => {
+                const isExpanded = !!expandedCourses[subject];
+                return (
+                  <div key={subject} className="space-y-2">
+                    <button 
+                      onClick={() => toggleCourse(subject)}
+                      className="w-full text-left text-sm font-semibold text-text-primary flex items-center justify-between border-b border-border pb-1 mb-2 hover:text-primary transition-colors"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Folder className="h-4 w-4 text-primary" />
+                        {subject}
+                      </span>
+                      {isExpanded ? <ChevronUp className="h-4 w-4 text-text-secondary" /> : <ChevronDown className="h-4 w-4 text-text-secondary" />}
+                    </button>
+                    {isExpanded && (
+                      <div className="space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                        {subjectTasks.map((task) => (
+                          <TaskItem key={task.id} task={task} onToggle={toggleTask} onStart={() => navigate(`/lesson/${task.id}`)} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Completed section (collapsible) */}
+            {completedTasks.length > 0 && (
+              <div className="mt-4">
+                <button
+                  onClick={() => setShowCompleted(!showCompleted)}
+                  className="flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors mb-2"
                 >
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-text-primary truncate">
-                      {meta?.name ?? item.skill_id}
-                    </span>
-                    <Badge variant={variant}>{item.level}</Badge>
+                  {showCompleted ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                  Đã hoàn thành ({completedTasks.length})
+                </button>
+
+                {showCompleted && (
+                  <div className="space-y-4 animate-in fade-in slide-in-from-top-1 duration-200 mt-3 max-h-[300px] overflow-y-auto pr-2 scrollbar-thin">
+                    {Object.entries(groupedCompletedTasks).map(([subject, subjectTasks]) => {
+                      const key = `completed-${subject}`;
+                      const isExpanded = !!expandedCourses[key];
+                      return (
+                        <div key={subject} className="space-y-2">
+                          <button 
+                            onClick={() => toggleCourse(key)}
+                            className="w-full text-left text-sm font-semibold text-text-primary flex items-center justify-between border-b border-border pb-1 mb-2 hover:text-primary transition-colors"
+                          >
+                            <span className="flex items-center gap-1.5">
+                              <Folder className="h-4 w-4 text-primary" />
+                              {subject}
+                            </span>
+                            {isExpanded ? <ChevronUp className="h-4 w-4 text-text-secondary" /> : <ChevronDown className="h-4 w-4 text-text-secondary" />}
+                          </button>
+                          {isExpanded && (
+                            <div className="space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                              {subjectTasks.map((task) => (
+                                <TaskItem key={task.id} task={task} onToggle={toggleTask} />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                  <p className="text-[11px] text-text-secondary mb-2">
-                    {item.subject ?? 'Chưa phân loại'} · {item.attempts} lần làm bài
-                  </p>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
-                    <div
-                      className={`h-full rounded-full ${
-                        variant === 'danger' ? 'bg-danger' : variant === 'warning' ? 'bg-warning' : 'bg-success'
-                      }`}
-                      style={{ width: `${Math.round(item.p_mastery * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </Card>
+
 
       {/* ═══════════════════════════════════════════════════
           ROW 3 — Topic Progress (60%) + Calendar (40%)
@@ -509,31 +573,42 @@ export default function DashboardPage() {
               </Button>
             </div>
 
+            {progressLoading ? (
+              <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-secondary">
+                <Loader2 className="h-4 w-4 animate-spin" /> Đang tải tiến độ...
+              </div>
+            ) : courseProgress.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 text-center">
+                <Target className="h-10 w-10 text-text-secondary/50 mb-3" />
+                <p className="text-sm font-semibold text-text-primary mb-1">Chưa có dữ liệu</p>
+                <p className="text-xs text-text-secondary">Hãy làm bài đánh giá để xem tiến độ môn học.</p>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {topicProgressData.map((topic) => (
+              {courseProgress.map((course) => (
                 <button
-                  key={topic.id}
-                  onClick={() => navigate(`/study-plan/${topic.id}`)}
+                  key={course.course_id}
+                  onClick={() => navigate('/study-plan')}
                   className="group flex items-center gap-3 rounded-xl border border-border p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/20 bg-white"
                 >
-                  <DonutProgress value={topic.progress} />
+                  <DonutProgress value={course.progress} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-base">{topic.icon}</span>
+                      <span className="text-base">{course.icon}</span>
                       <p className="text-sm font-semibold text-text-primary truncate group-hover:text-primary transition-colors">
-                        {topic.name}
+                        {course.name}
                       </p>
                     </div>
                     <p className="text-[11px] text-text-secondary">
-                      {topic.completedLessons}/{topic.totalLessons} bài học
+                      {course.mastered_count}/{course.total_count} chủ đề thành thạo
                     </p>
                     {/* Mini progress bar */}
                     <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-gray-100">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{
-                          width: `${topic.progress}%`,
-                          backgroundColor: getProgressColor(topic.progress),
+                          width: `${course.progress}%`,
+                          backgroundColor: getProgressColor(course.progress),
                         }}
                       />
                     </div>
@@ -541,6 +616,7 @@ export default function DashboardPage() {
                 </button>
               ))}
             </div>
+            )}
           </Card>
         </div>
 
@@ -551,71 +627,69 @@ export default function DashboardPage() {
             <MiniCalendar />
           </Card>
 
-          {/* Upcoming events */}
-          <Card padding="md">
-            <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-1.5">
-              <Sparkles className="h-4 w-4 text-warning" />
-              Sắp tới
-            </h3>
-            <div className="space-y-2.5">
-              {upcomingEvents.map((evt) => (
-                <div
-                  key={evt.id}
-                  className="flex items-center gap-3 rounded-lg border border-border p-2.5 transition-colors hover:bg-gray-50/50"
-                >
-                  <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                    evt.type === 'quiz'
-                      ? 'bg-danger/10 text-danger'
-                      : 'bg-secondary/10 text-secondary'
-                  }`}>
-                    {evt.type === 'quiz' ? (
-                      <span className="text-sm">📝</span>
-                    ) : (
-                      <span className="text-sm">📖</span>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-text-primary truncate">{evt.title}</p>
-                    <p className="text-[11px] text-text-secondary">
-                      {format(parseISO(evt.date), "dd/MM • HH:mm")}
-                    </p>
-                  </div>
-                  <Tag label={evt.subject} color={evt.subjectColor} />
-                </div>
-              ))}
-            </div>
-          </Card>
+
         </div>
       </div>
 
       {/* ═══════════════════════════════════════════════════
-          ROW 4 — Recent Activity (horizontal scroll)
+          ROW 4 — Bài thi gần đây (lấy từ API)
          ═══════════════════════════════════════════════════ */}
       <Card padding="lg">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold tracking-tight text-text-primary">
-            ⏰ Hoạt động gần đây
+            ⏰ Bài thi gần đây
           </h2>
-          <span className="text-xs text-text-secondary">5 hoạt động gần nhất</span>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/exam-history')}>
+            Xem tất cả <ChevronRight className="h-3.5 w-3.5" />
+          </Button>
         </div>
 
-        <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-thin">
-          {recentActivities.map((act) => (
-            <div
-              key={act.id}
-              className="flex-shrink-0 w-56 rounded-xl border border-border bg-white p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm"
-            >
-              <span className="text-2xl block mb-2">{act.icon}</span>
-              <p className="text-sm font-medium text-text-primary leading-snug line-clamp-2 mb-1.5">
-                {act.text}
-              </p>
-              <p className="text-[11px] text-text-secondary flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                {timeAgo(act.timestamp)}
-              </p>
-            </div>
-          ))}
-        </div>
+        {examsLoading ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-secondary">
+            <Loader2 className="h-4 w-4 animate-spin" /> Đang tải...
+          </div>
+        ) : recentExams.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <BookOpen className="h-10 w-10 text-text-secondary/50 mb-3" />
+            <p className="text-sm font-semibold text-text-primary mb-1">Chưa có bài thi nào</p>
+            <p className="text-xs text-text-secondary">Hãy làm bài đánh giá đầu tiên để bắt đầu!</p>
+          </div>
+        ) : (
+          <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-thin">
+            {recentExams.map((exam) => {
+              // Xác định màu sắc dựa trên điểm số
+              const scoreColor = exam.score >= 0.8 ? 'text-success' : exam.score >= 0.5 ? 'text-warning' : 'text-danger';
+              const scoreBg = exam.score >= 0.8 ? 'bg-success/10' : exam.score >= 0.5 ? 'bg-warning/10' : 'bg-danger/10';
+              return (
+                <div
+                  key={exam.id}
+                  onClick={() => navigate(`/exam-history/${exam.id}`)}
+                  className="flex-shrink-0 w-56 rounded-xl border border-border bg-white p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/20 cursor-pointer"
+                >
+                  {/* Điểm số dạng tròn */}
+                  <div className={`inline-flex items-center justify-center h-10 w-10 rounded-full ${scoreBg} mb-2`}>
+                    <span className={`text-sm font-bold ${scoreColor}`}>
+                      {Math.round(exam.score * 100)}%
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold text-text-primary leading-snug line-clamp-1 mb-0.5">
+                    {exam.examName}
+                  </p>
+                  <p className="text-[11px] text-text-secondary mb-1.5">
+                    {exam.courseName}
+                  </p>
+                  <div className="flex items-center justify-between text-[11px] text-text-secondary">
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      {timeAgo(exam.submittedAt)}
+                    </span>
+                    <span>{exam.correctCount}/{exam.totalQuestions} đúng</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Card>
     </div>
   );

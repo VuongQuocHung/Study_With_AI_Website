@@ -13,6 +13,9 @@ from src.modules.fsrs.schemas import (
     FSRSInitFromBKTResponse,
     FSRSTopicSchedule,
     FSRSDueTopicsResponse,
+    StudyPlanResponse,
+    StudyPlanScheduledItem,
+    StudyPlanOptionalItem,
 )
 
 
@@ -122,6 +125,171 @@ class FSRSService:
             course_id=course_id,
             due_topics=topics,
             total=len(topics),
+        )
+
+
+    def get_study_plan(self, *, user_id: str) -> StudyPlanResponse:
+        """Tạo lộ trình ôn tập từ tất cả user_topic_states của sinh viên.
+
+        - scheduled: topic weak/average/good — cần ôn, có lịch FSRS
+        - optional: topic very_good/excellent — đã chắc, ôn thêm nếu muốn
+        """
+        # Lấy tất cả user_topic_states cho user này (mọi course)
+        docs = list(self.repository.collection.find({"user_id": user_id}))
+        now = _now_utc()
+
+        # Map mastery_level sang tên tiếng Việt cho frontend
+        level_vi = {
+            "weak": "Yếu",
+            "average": "Trung bình",
+            "good": "Tốt",
+            "very_good": "Tốt",
+            "excellent": "Thành thạo",
+        }
+
+        scheduled: list[StudyPlanScheduledItem] = []
+        optional: list[StudyPlanOptionalItem] = []
+
+        course_infos = {}
+        topic_names = {}
+
+        for doc in docs:
+            bkt = doc.get("bkt") or {}
+            fsrs = doc.get("fsrs") or {}
+            mastery_level = bkt.get("mastery_level", "weak")
+            p_know = float(bkt.get("p_know", 0.0))
+            topic_id = to_public_id(doc.get("topic_id", ""))
+            course_id = to_public_id(doc.get("course_id", ""))
+            level_name = level_vi.get(mastery_level, "Yếu")
+
+            if course_id not in course_infos:
+                c_info = self.repository.get_course_info(course_id) or {}
+                course_infos[course_id] = {
+                    "name": c_info.get("name", "Môn học không xác định"),
+                    "icon": c_info.get("icon", "📚"),
+                    "color": c_info.get("color", "primary"),
+                }
+            if topic_id not in topic_names:
+                topic_names[topic_id] = self.repository.get_topic_name(topic_id) or topic_id
+
+            ci = course_infos[course_id]
+            t_name = topic_names[topic_id]
+
+            if mastery_level in {"very_good", "excellent"}:
+                # Optional — topic đã chắc
+                last_review = fsrs.get("last_review_at")
+                last_review_str = last_review.isoformat() if last_review else None
+                is_stale = False
+                if last_review:
+                    try:
+                        days_since = (now - last_review).days
+                    except Exception:
+                        days_since = 0
+                    is_stale = days_since > 60
+
+                optional.append(StudyPlanOptionalItem(
+                    skill_id=topic_id,
+                    skill_name=t_name,
+                    subject=course_id,
+                    subject_name=ci["name"],
+                    subject_icon=ci["icon"],
+                    subject_color=ci["color"],
+                    level=level_name,
+                    p_mastery=round(p_know, 4),
+                    last_reviewed_at=last_review_str,
+                    is_stale=is_stale,
+                ))
+            else:
+                # Scheduled — topic cần ôn
+                due_at = fsrs.get("due_at")
+                next_review_str = due_at.isoformat() if due_at else now.isoformat()
+
+                scheduled.append(StudyPlanScheduledItem(
+                    skill_id=topic_id,
+                    skill_name=t_name,
+                    subject=course_id,
+                    subject_name=ci["name"],
+                    subject_icon=ci["icon"],
+                    subject_color=ci["color"],
+                    level=level_name,
+                    p_mastery=round(p_know, 4),
+                    next_review=next_review_str,
+                    interval_days=int(fsrs.get("scheduled_days", 0)),
+                    stability=float(fsrs.get("stability", 0.0)),
+                    difficulty=float(fsrs.get("difficulty", 5.0)),
+                ))
+
+        # Sort: scheduled theo p_mastery thấp nhất trước (ưu tiên ôn), optional theo p_mastery cao nhất
+        scheduled.sort(key=lambda x: x.p_mastery)
+        optional.sort(key=lambda x: -x.p_mastery)
+
+        return StudyPlanResponse(
+            student_id=user_id,
+            subject=None,
+            scheduled=scheduled,
+            optional=optional,
+            generated_at=now.isoformat(),
+        )
+
+    def get_course_progress(self, *, user_id: str) -> "CourseProgressResponse":
+        """Tính tiến độ hoàn thành từng môn học cho dashboard.
+
+        Logic đơn giản:
+        - Lấy tất cả user_topic_states của sinh viên
+        - Nhóm theo course_id
+        - Đếm topic có bkt.mastery_level là "very_good" hoặc "excellent"
+        - Chia cho tổng số topic → ra phần trăm
+        """
+        from src.modules.fsrs.schemas import CourseProgressItem, CourseProgressResponse
+
+        # Lấy tất cả trạng thái topic của user
+        docs = list(self.repository.collection.find({"user_id": user_id}))
+
+        # Nhóm các topic theo course_id
+        course_groups: dict[str, list[dict]] = {}
+        for doc in docs:
+            course_id = to_public_id(doc.get("course_id", ""))
+            if course_id not in course_groups:
+                course_groups[course_id] = []
+            course_groups[course_id].append(doc)
+
+        # Tính tiến độ cho từng course
+        courses: list[CourseProgressItem] = []
+        for course_id, topics in course_groups.items():
+            # Lấy thông tin tên + icon của course từ DB
+            c_info = self.repository.get_course_info(course_id) or {}
+            name = c_info.get("name", "Môn học không xác định")
+            icon = c_info.get("icon", "📚")
+
+            # Tổng số topic trong course
+            total = len(topics)
+
+            # Đếm số topic đã thành thạo (mastery_level = "very_good" hoặc "excellent")
+            mastered = 0
+            for doc in topics:
+                bkt = doc.get("bkt") or {}
+                level = bkt.get("mastery_level", "weak")
+                if level in ("very_good", "excellent"):
+                    mastered += 1
+
+            # Tính phần trăm, tránh chia cho 0
+            progress = round(mastered / total * 100) if total > 0 else 0
+
+            courses.append(CourseProgressItem(
+                course_id=course_id,
+                name=name,
+                icon=icon,
+                mastered_count=mastered,
+                total_count=total,
+                progress=progress,
+            ))
+
+        # Sắp xếp theo phần trăm thấp nhất lên đầu (ưu tiên môn yếu)
+        courses.sort(key=lambda c: c.progress)
+
+        return CourseProgressResponse(
+            student_id=user_id,
+            courses=courses,
         )
 
 

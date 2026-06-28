@@ -65,3 +65,68 @@ class FSRSDueTopicsResponse(BaseModel):
     course_id: str | None = None
     due_topics: list[FSRSTopicSchedule]
     total: int = Field(ge=0)
+
+
+# ── Study Plan Response (khớp với frontend StudyPlanResponse) ──
+
+class StudyPlanScheduledItem(BaseModel):
+    """Topic cần ôn (yếu/trung bình/tốt), có lịch FSRS."""
+
+    skill_id: str
+    skill_name: str | None = None
+    subject: str | None = None
+    subject_name: str | None = None
+    subject_icon: str | None = None
+    subject_color: str | None = None
+    level: str
+    p_mastery: float
+    next_review: str  # ISO datetime
+    interval_days: int = 0
+    stability: float = 0.0
+    difficulty: float = 0.0
+
+
+class StudyPlanOptionalItem(BaseModel):
+    """Topic đã chắc (very_good/excellent), ôn thêm nếu muốn."""
+
+    skill_id: str
+    skill_name: str | None = None
+    subject: str | None = None
+    subject_name: str | None = None
+    subject_icon: str | None = None
+    subject_color: str | None = None
+    level: str
+    p_mastery: float
+    last_reviewed_at: str | None = None
+    is_stale: bool = False
+
+
+class StudyPlanResponse(BaseModel):
+    """Response cho GET /study-plan/{student_id}."""
+
+    student_id: str
+    subject: str | None = None
+    scheduled: list[StudyPlanScheduledItem]
+    optional: list[StudyPlanOptionalItem]
+    generated_at: str
+
+
+# ── Tiến độ môn học (Course Progress) ──
+
+class CourseProgressItem(BaseModel):
+    """Tiến độ hoàn thành của 1 môn học."""
+
+    course_id: str           # ID gốc của course
+    name: str                # Tên hiển thị (VD: "Cơ sở dữ liệu")
+    icon: str                # Emoji icon (VD: "🗄️")
+    mastered_count: int      # Số topic đã thành thạo (very_good / excellent)
+    total_count: int         # Tổng số topic trong course
+    progress: int            # Phần trăm hoàn thành (0–100)
+
+
+class CourseProgressResponse(BaseModel):
+    """Response cho GET /course-progress/{student_id}."""
+
+    student_id: str
+    courses: list[CourseProgressItem]
+

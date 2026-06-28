@@ -87,3 +87,12 @@ class FSRSRepository:
             .sort("fsrs.due_at", 1)
             .limit(limit)
         )
+
+    def get_course_info(self, course_id: Any) -> dict | None:
+        """Lấy thông tin course từ DB để trả về frontend."""
+        return self.db["courses"].find_one({"_id": to_mongo_id(course_id)}, {"name": 1, "icon": 1, "color": 1})
+
+    def get_topic_name(self, topic_id: Any) -> str | None:
+        """Lấy tên topic từ DB để trả về frontend."""
+        topic = self.db["topics"].find_one({"_id": to_mongo_id(topic_id)}, {"name": 1})
+        return topic.get("name") if topic else None
