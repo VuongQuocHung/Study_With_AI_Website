@@ -29,8 +29,9 @@ export default function SubjectListPage() {
   const navigate = useNavigate();
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  // Trạng thái lưu xem môn học nào đang được mở rộng hiển thị toàn bộ topics
   const [expandedCourses, setExpandedCourses] = useState<Record<string, boolean>>({});
+  // Trạng thái lưu kỳ thi được chọn của từng môn học (mặc định là 'assessment')
+  const [selectedExams, setSelectedExams] = useState<Record<string, string>>({});
 
   useEffect(() => {
     // Hàm gọi API lấy danh sách môn học từ backend
@@ -77,10 +78,10 @@ export default function SubjectListPage() {
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-text-primary">
-              Đánh giá năng lực đầu vào
+              Đánh giá năng lực môn học
             </h1>
             <p className="text-sm text-text-secondary leading-relaxed">
-              Chọn một môn học để bắt đầu bài kiểm tra đánh giá năng lực. Kết quả sẽ giúp hệ thống xây dựng lộ trình học tập phù hợp.
+              Chọn môn học và hình thức kiểm tra dưới đây để đánh giá năng lực của bạn.
             </p>
           </div>
         </div>
@@ -186,42 +187,73 @@ export default function SubjectListPage() {
                   )}
                 </div>
 
-                {/* Danh sách các kỳ thi (exams) */}
-                {subject.exams && subject.exams.length > 0 && (
-                  <div className="mb-4 space-y-2 mt-auto">
-                    <p className="text-xs font-semibold text-text-secondary uppercase">Các kỳ thi:</p>
-                    {subject.exams.map((exam: any, idx: number) => (
-                      <div
-                        key={idx}
-                        onClick={() => navigate(`/quiz/${subject.id}?examId=${exam.id}`)}
-                        className="flex items-center justify-between bg-surface-hover rounded-lg p-2 border border-border/50 hover:border-primary/50 cursor-pointer transition-all hover:bg-surface-hover/80"
-                      >
-                        <span className="text-sm font-medium text-text-primary">{exam.name}</span>
-                        <div className="flex items-center gap-3 text-xs text-text-secondary">
-                          <span className="flex items-center gap-1">
-                            <FileQuestion className="h-3.5 w-3.5" />
-                            {exam.questionCount} câu
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5" />
-                            {exam.duration}p
-                          </span>
+                {/* Lựa chọn hình thức kiểm tra (Kì thi cụ thể) */}
+                {(() => {
+                  const selectedId = selectedExams[subject.id] || (subject.exams && subject.exams.length > 0 ? subject.exams[0].id : '');
+                  return (
+                    <>
+                      {subject.exams && subject.exams.length > 0 ? (
+                        <div className="mb-4 space-y-2 mt-auto">
+                          <p className="text-xs font-bold text-text-secondary uppercase tracking-wider">Chọn hình thức làm bài:</p>
+                          <div className="space-y-2">
+                            {/* Các lựa chọn kỳ thi thực tế từ Database */}
+                            {subject.exams.map((exam: any, idx: number) => (
+                              <label
+                                key={exam.id || idx}
+                                className={`flex items-start gap-2.5 bg-surface-hover rounded-lg p-2.5 border cursor-pointer transition-all hover:bg-surface-hover/80 ${
+                                  selectedId === exam.id ? 'border-primary bg-primary/5 shadow-sm' : 'border-border/50'
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name={`exam-select-${subject.id}`}
+                                  checked={selectedId === exam.id}
+                                  onChange={() => setSelectedExams(prev => ({ ...prev, [subject.id]: exam.id }))}
+                                  className="mt-0.5 h-3.5 w-3.5 text-primary focus:ring-primary border-gray-300 cursor-pointer"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <span className="text-xs font-semibold text-text-primary block truncate">{exam.name}</span>
+                                  <div className="flex items-center gap-2 mt-1 text-[10px] text-text-secondary">
+                                    <span className="flex items-center gap-0.5">
+                                      <FileQuestion className="h-3 w-3" />
+                                      {exam.questionCount} câu
+                                    </span>
+                                    <span>•</span>
+                                    <span className="flex items-center gap-0.5">
+                                      <Clock className="h-3 w-3" />
+                                      {exam.duration} phút
+                                    </span>
+                                  </div>
+                                </div>
+                              </label>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ) : (
+                        // Đối với các môn chưa có kỳ thi nào trong DB
+                        <div className="mt-auto mb-4">
+                          <p className="text-xs text-text-secondary leading-relaxed">
+                            Môn học này hiện chưa có kỳ thi chính thức nào.
+                          </p>
+                        </div>
+                      )}
 
-                {/* Nút bấm để chuyển sang trang làm bài thi */}
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => navigate(`/quiz/${subject.id}`)}
-                  className="group/btn mt-4 w-full"
-                >
-                  Bắt đầu làm bài
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-0.5" />
-                </Button>
+                      {/* Nút bấm để chuyển sang trang làm bài thi */}
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={!selectedId}
+                        onClick={() => {
+                          navigate(`/quiz/${subject.id}?examId=${selectedId}`);
+                        }}
+                        className="group/btn mt-4 w-full"
+                      >
+                        Bắt đầu làm bài
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-0.5" />
+                      </Button>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           </Card>

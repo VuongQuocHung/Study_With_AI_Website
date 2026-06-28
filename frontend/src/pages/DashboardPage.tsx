@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
-  eachDayOfInterval, isSameMonth, isSameDay, isToday, parseISO,
+  eachDayOfInterval, isSameMonth, isToday, parseISO,
 } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { Card, Badge, Button, Tag } from '../components/ui';
@@ -448,11 +448,11 @@ export default function DashboardPage() {
         ) : !bktData || bktData.priority_review.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
             <p className="text-sm text-text-secondary">
-              Chưa có dữ liệu năng lực. Hãy làm bài đánh giá năng lực đầu vào để hệ thống
+              Chưa có dữ liệu năng lực. Hãy hoàn thành một bài thi hoặc bài luyện tập để hệ thống
               xác định các topic bạn cần ôn tập.
             </p>
             <Button variant="primary" size="sm" onClick={() => navigate('/quiz')}>
-              Làm bài đánh giá ngay <ArrowRight className="h-3.5 w-3.5" />
+              Làm bài thi ngay <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           </div>
         ) : (

@@ -165,7 +165,7 @@ export default function QuizPage() {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center justify-center py-20 text-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
-        <h2 className="text-lg font-semibold text-text-primary">Đang tải đề đánh giá năng lực...</h2>
+        <h2 className="text-lg font-semibold text-text-primary">Đang tải đề đánh giá...</h2>
         <p className="text-sm text-text-secondary mt-1">{subject.name}</p>
       </div>
     );

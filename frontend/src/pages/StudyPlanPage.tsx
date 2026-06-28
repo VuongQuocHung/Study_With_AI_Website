@@ -372,10 +372,10 @@ export default function StudyPlanPage() {
         <Sparkles className="h-10 w-10 text-text-secondary/50 mb-3" />
         <p className="text-sm font-semibold text-text-primary mb-1">Chưa có dữ liệu lộ trình</p>
         <p className="text-xs text-text-secondary mb-4">
-          Hãy làm bài đánh giá năng lực đầu vào để hệ thống xây dựng lộ trình ôn tập cho bạn.
+          Hãy hoàn thành một bài thi hoặc bài luyện tập để hệ thống xây dựng lộ trình ôn tập cho bạn.
         </p>
         <Button variant="primary" onClick={() => navigate('/quiz')}>
-          Làm bài đánh giá ngay <ArrowRight className="h-4 w-4" />
+          Chọn bài thi ngay <ArrowRight className="h-4 w-4" />
         </Button>
       </div>
     );
