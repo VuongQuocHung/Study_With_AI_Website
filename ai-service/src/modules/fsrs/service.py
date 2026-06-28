@@ -231,6 +231,67 @@ class FSRSService:
             generated_at=now.isoformat(),
         )
 
+    def get_course_progress(self, *, user_id: str) -> "CourseProgressResponse":
+        """Tính tiến độ hoàn thành từng môn học cho dashboard.
+
+        Logic đơn giản:
+        - Lấy tất cả user_topic_states của sinh viên
+        - Nhóm theo course_id
+        - Đếm topic có bkt.mastery_level là "very_good" hoặc "excellent"
+        - Chia cho tổng số topic → ra phần trăm
+        """
+        from src.modules.fsrs.schemas import CourseProgressItem, CourseProgressResponse
+
+        # Lấy tất cả trạng thái topic của user
+        docs = list(self.repository.collection.find({"user_id": user_id}))
+
+        # Nhóm các topic theo course_id
+        course_groups: dict[str, list[dict]] = {}
+        for doc in docs:
+            course_id = to_public_id(doc.get("course_id", ""))
+            if course_id not in course_groups:
+                course_groups[course_id] = []
+            course_groups[course_id].append(doc)
+
+        # Tính tiến độ cho từng course
+        courses: list[CourseProgressItem] = []
+        for course_id, topics in course_groups.items():
+            # Lấy thông tin tên + icon của course từ DB
+            c_info = self.repository.get_course_info(course_id) or {}
+            name = c_info.get("name", "Môn học không xác định")
+            icon = c_info.get("icon", "📚")
+
+            # Tổng số topic trong course
+            total = len(topics)
+
+            # Đếm số topic đã thành thạo (mastery_level = "very_good" hoặc "excellent")
+            mastered = 0
+            for doc in topics:
+                bkt = doc.get("bkt") or {}
+                level = bkt.get("mastery_level", "weak")
+                if level in ("very_good", "excellent"):
+                    mastered += 1
+
+            # Tính phần trăm, tránh chia cho 0
+            progress = round(mastered / total * 100) if total > 0 else 0
+
+            courses.append(CourseProgressItem(
+                course_id=course_id,
+                name=name,
+                icon=icon,
+                mastered_count=mastered,
+                total_count=total,
+                progress=progress,
+            ))
+
+        # Sắp xếp theo phần trăm thấp nhất lên đầu (ưu tiên môn yếu)
+        courses.sort(key=lambda c: c.progress)
+
+        return CourseProgressResponse(
+            student_id=user_id,
+            courses=courses,
+        )
+
 
 def _state_from_doc(doc: dict | None) -> FSRSState:
     """Chuyển document MongoDB thành FSRSState."""

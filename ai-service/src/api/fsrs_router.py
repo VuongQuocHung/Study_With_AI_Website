@@ -13,6 +13,7 @@ from src.modules.fsrs.schemas import (
     FSRSTopicSchedule,
     FSRSDueTopicsResponse,
     StudyPlanResponse,
+    CourseProgressResponse,
 )
 from src.modules.fsrs.service import FSRSService
 
@@ -72,5 +73,17 @@ async def get_study_plan(student_id: str) -> StudyPlanResponse:
     """
     return await run_in_threadpool(
         lambda: FSRSService().get_study_plan(user_id=student_id)
+    )
+
+
+@router.get("/course-progress/{student_id}", response_model=CourseProgressResponse)
+async def get_course_progress(student_id: str) -> CourseProgressResponse:
+    """Lấy tiến độ hoàn thành từng môn học cho dashboard.
+
+    Đếm số topic có mastery_level = "very_good" hoặc "excellent"
+    chia cho tổng số topic → ra phần trăm hoàn thành mỗi course.
+    """
+    return await run_in_threadpool(
+        lambda: FSRSService().get_course_progress(user_id=student_id)
     )
 

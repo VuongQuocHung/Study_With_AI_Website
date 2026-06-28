@@ -7,11 +7,12 @@ import {
 import { vi } from 'date-fns/locale';
 import { Card, Badge, Button, Tag } from '../components/ui';
 import {
-  dashboardStats, topicProgressData,
-  calendarEvents, upcomingEvents, recentActivities,
+  dashboardStats,
+  calendarEvents,
 } from '../data/dashboardData';
 import type { DailyTask, TaskType } from '../data/dashboardData';
-import { fetchStudyPlan } from '../api/assessment';
+import { fetchStudyPlan, fetchCourseProgress, fetchExamHistory } from '../api/assessment';
+import type { CourseProgressItem, ExamHistoryItem } from '../api/assessment';
 import {
   Flame, BookOpen, Timer, TrendingUp, ChevronRight,
   CheckCircle2, Circle, ChevronDown, ChevronUp,
@@ -275,6 +276,14 @@ export default function DashboardPage() {
   const [showCompleted, setShowCompleted] = useState(true);
   const [studyPlanLoading, setStudyPlanLoading] = useState(true);
 
+  // State cho tiến độ môn học (lấy từ API thay vì mock)
+  const [courseProgress, setCourseProgress] = useState<CourseProgressItem[]>([]);
+  const [progressLoading, setProgressLoading] = useState(true);
+
+  // State cho lịch sử bài thi gần nhất (thay thế mock "Hoạt động gần đây")
+  const [recentExams, setRecentExams] = useState<ExamHistoryItem[]>([]);
+  const [examsLoading, setExamsLoading] = useState(true);
+
   // State cho accordion của các môn học trong "Tuần này cần làm"
   const [expandedCourses, setExpandedCourses] = useState<Record<string, boolean>>({});
 
@@ -307,6 +316,22 @@ export default function DashboardPage() {
       })
       .catch((err) => console.error(err))
       .finally(() => { if (!cancelled) setStudyPlanLoading(false); });
+
+    // Gọi API lấy tiến độ hoàn thành từng môn học
+    fetchCourseProgress()
+      .then((res) => {
+        if (!cancelled) setCourseProgress(res.courses);
+      })
+      .catch((err) => console.error('Lỗi khi lấy tiến độ môn học:', err))
+      .finally(() => { if (!cancelled) setProgressLoading(false); });
+
+    // Gọi API lấy 6 bài thi gần nhất
+    fetchExamHistory()
+      .then((history) => {
+        if (!cancelled) setRecentExams(history.slice(0, 6));
+      })
+      .catch((err) => console.error('Lỗi khi lấy lịch sử bài thi:', err))
+      .finally(() => { if (!cancelled) setExamsLoading(false); });
 
     return () => { cancelled = true; };
   }, []);
@@ -548,31 +573,42 @@ export default function DashboardPage() {
               </Button>
             </div>
 
+            {progressLoading ? (
+              <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-secondary">
+                <Loader2 className="h-4 w-4 animate-spin" /> Đang tải tiến độ...
+              </div>
+            ) : courseProgress.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 text-center">
+                <Target className="h-10 w-10 text-text-secondary/50 mb-3" />
+                <p className="text-sm font-semibold text-text-primary mb-1">Chưa có dữ liệu</p>
+                <p className="text-xs text-text-secondary">Hãy làm bài đánh giá để xem tiến độ môn học.</p>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {topicProgressData.map((topic) => (
+              {courseProgress.map((course) => (
                 <button
-                  key={topic.id}
-                  onClick={() => navigate(`/study-plan/${topic.id}`)}
+                  key={course.course_id}
+                  onClick={() => navigate('/study-plan')}
                   className="group flex items-center gap-3 rounded-xl border border-border p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/20 bg-white"
                 >
-                  <DonutProgress value={topic.progress} />
+                  <DonutProgress value={course.progress} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-base">{topic.icon}</span>
+                      <span className="text-base">{course.icon}</span>
                       <p className="text-sm font-semibold text-text-primary truncate group-hover:text-primary transition-colors">
-                        {topic.name}
+                        {course.name}
                       </p>
                     </div>
                     <p className="text-[11px] text-text-secondary">
-                      {topic.completedLessons}/{topic.totalLessons} bài học
+                      {course.mastered_count}/{course.total_count} chủ đề thành thạo
                     </p>
                     {/* Mini progress bar */}
                     <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-gray-100">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{
-                          width: `${topic.progress}%`,
-                          backgroundColor: getProgressColor(topic.progress),
+                          width: `${course.progress}%`,
+                          backgroundColor: getProgressColor(course.progress),
                         }}
                       />
                     </div>
@@ -580,6 +616,7 @@ export default function DashboardPage() {
                 </button>
               ))}
             </div>
+            )}
           </Card>
         </div>
 
@@ -590,71 +627,69 @@ export default function DashboardPage() {
             <MiniCalendar />
           </Card>
 
-          {/* Upcoming events */}
-          <Card padding="md">
-            <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-1.5">
-              <Sparkles className="h-4 w-4 text-warning" />
-              Sắp tới
-            </h3>
-            <div className="space-y-2.5">
-              {upcomingEvents.map((evt) => (
-                <div
-                  key={evt.id}
-                  className="flex items-center gap-3 rounded-lg border border-border p-2.5 transition-colors hover:bg-gray-50/50"
-                >
-                  <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                    evt.type === 'quiz'
-                      ? 'bg-danger/10 text-danger'
-                      : 'bg-secondary/10 text-secondary'
-                  }`}>
-                    {evt.type === 'quiz' ? (
-                      <span className="text-sm">📝</span>
-                    ) : (
-                      <span className="text-sm">📖</span>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-text-primary truncate">{evt.title}</p>
-                    <p className="text-[11px] text-text-secondary">
-                      {format(parseISO(evt.date), "dd/MM • HH:mm")}
-                    </p>
-                  </div>
-                  <Tag label={evt.subject} color={evt.subjectColor} />
-                </div>
-              ))}
-            </div>
-          </Card>
+
         </div>
       </div>
 
       {/* ═══════════════════════════════════════════════════
-          ROW 4 — Recent Activity (horizontal scroll)
+          ROW 4 — Bài thi gần đây (lấy từ API)
          ═══════════════════════════════════════════════════ */}
       <Card padding="lg">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold tracking-tight text-text-primary">
-            ⏰ Hoạt động gần đây
+            ⏰ Bài thi gần đây
           </h2>
-          <span className="text-xs text-text-secondary">5 hoạt động gần nhất</span>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/exam-history')}>
+            Xem tất cả <ChevronRight className="h-3.5 w-3.5" />
+          </Button>
         </div>
 
-        <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-thin">
-          {recentActivities.map((act) => (
-            <div
-              key={act.id}
-              className="flex-shrink-0 w-56 rounded-xl border border-border bg-white p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm"
-            >
-              <span className="text-2xl block mb-2">{act.icon}</span>
-              <p className="text-sm font-medium text-text-primary leading-snug line-clamp-2 mb-1.5">
-                {act.text}
-              </p>
-              <p className="text-[11px] text-text-secondary flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                {timeAgo(act.timestamp)}
-              </p>
-            </div>
-          ))}
-        </div>
+        {examsLoading ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-secondary">
+            <Loader2 className="h-4 w-4 animate-spin" /> Đang tải...
+          </div>
+        ) : recentExams.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <BookOpen className="h-10 w-10 text-text-secondary/50 mb-3" />
+            <p className="text-sm font-semibold text-text-primary mb-1">Chưa có bài thi nào</p>
+            <p className="text-xs text-text-secondary">Hãy làm bài đánh giá đầu tiên để bắt đầu!</p>
+          </div>
+        ) : (
+          <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-thin">
+            {recentExams.map((exam) => {
+              // Xác định màu sắc dựa trên điểm số
+              const scoreColor = exam.score >= 0.8 ? 'text-success' : exam.score >= 0.5 ? 'text-warning' : 'text-danger';
+              const scoreBg = exam.score >= 0.8 ? 'bg-success/10' : exam.score >= 0.5 ? 'bg-warning/10' : 'bg-danger/10';
+              return (
+                <div
+                  key={exam.id}
+                  onClick={() => navigate(`/exam-history/${exam.id}`)}
+                  className="flex-shrink-0 w-56 rounded-xl border border-border bg-white p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/20 cursor-pointer"
+                >
+                  {/* Điểm số dạng tròn */}
+                  <div className={`inline-flex items-center justify-center h-10 w-10 rounded-full ${scoreBg} mb-2`}>
+                    <span className={`text-sm font-bold ${scoreColor}`}>
+                      {Math.round(exam.score * 100)}%
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold text-text-primary leading-snug line-clamp-1 mb-0.5">
+                    {exam.examName}
+                  </p>
+                  <p className="text-[11px] text-text-secondary mb-1.5">
+                    {exam.courseName}
+                  </p>
+                  <div className="flex items-center justify-between text-[11px] text-text-secondary">
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      {timeAgo(exam.submittedAt)}
+                    </span>
+                    <span>{exam.correctCount}/{exam.totalQuestions} đúng</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Card>
     </div>
   );

@@ -215,6 +215,32 @@ export async function fetchStudyPlan(studentId?: string, subject?: string): Prom
   return res.json();
 }
 
+// ── Tiến độ môn học (Course Progress) ──
+
+export interface CourseProgressItem {
+  course_id: string;       // ID của course
+  name: string;            // Tên hiển thị (VD: "Cơ sở dữ liệu")
+  icon: string;            // Emoji icon
+  mastered_count: number;  // Số topic đã thành thạo
+  total_count: number;     // Tổng số topic
+  progress: number;        // Phần trăm hoàn thành (0–100)
+}
+
+export interface CourseProgressResponse {
+  student_id: string;
+  courses: CourseProgressItem[];
+}
+
+/** Gọi API lấy tiến độ hoàn thành từng môn học. */
+export async function fetchCourseProgress(studentId?: string): Promise<CourseProgressResponse> {
+  const id = studentId || getOrCreateStudentId();
+  const res = await fetch(`${API_BASE}/api/v1/fsrs/course-progress/${id}`, {
+    credentials: 'include'
+  });
+  if (!res.ok) throw new Error(`Không tải được tiến độ môn học (${res.status})`);
+  return res.json();
+}
+
 // ── Lưu tạm kết quả 1 lần nộp bài để ResultPage đọc lại (sống qua reload trong session) ──
 export interface StoredAssessmentResult {
   submitResponse: AssessmentSubmitResponse;

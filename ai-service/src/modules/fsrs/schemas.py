@@ -110,3 +110,23 @@ class StudyPlanResponse(BaseModel):
     optional: list[StudyPlanOptionalItem]
     generated_at: str
 
+
+# ── Tiến độ môn học (Course Progress) ──
+
+class CourseProgressItem(BaseModel):
+    """Tiến độ hoàn thành của 1 môn học."""
+
+    course_id: str           # ID gốc của course
+    name: str                # Tên hiển thị (VD: "Cơ sở dữ liệu")
+    icon: str                # Emoji icon (VD: "🗄️")
+    mastered_count: int      # Số topic đã thành thạo (very_good / excellent)
+    total_count: int         # Tổng số topic trong course
+    progress: int            # Phần trăm hoàn thành (0–100)
+
+
+class CourseProgressResponse(BaseModel):
+    """Response cho GET /course-progress/{student_id}."""
+
+    student_id: str
+    courses: list[CourseProgressItem]
+
