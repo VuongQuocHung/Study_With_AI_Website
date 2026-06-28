@@ -13,13 +13,13 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from core.config import get_settings
-from core.logger import get_logger
-from embedding.openai_embedder import OpenAIEmbedder
-from indexing.bm25_index import BM25Index
-from models.schemas import SearchResult
-from retrieval.rrf_fusion import rrf_fusion
-from vectordb.qdrant_client import QdrantDB
+from src.modules.content.core.config import get_settings
+from src.modules.content.core.logger import get_logger
+from src.modules.content.embedding.openai_embedder import OpenAIEmbedder
+from src.modules.content.indexing.bm25_index import BM25Index
+from src.modules.content.models.schemas import SearchResult
+from src.modules.content.retrieval.rrf_fusion import rrf_fusion
+from src.modules.content.vectordb.qdrant_client import QdrantDB
 
 logger = get_logger(__name__)
 
@@ -193,3 +193,8 @@ class HybridSearcher:
                 filtered.append(result)
 
         return filtered
+
+if __name__ == "__main__":
+    import pprint
+    searcher = HybridSearcher()
+    pprint.pprint(searcher.search(query = "thuật toán Dijkstra"))

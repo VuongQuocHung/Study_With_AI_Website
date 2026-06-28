@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from openai import OpenAI
 
-from core.config import get_settings
-from core.logger import get_logger
+from src.modules.content.core.config import get_settings
+from src.modules.content.core.logger import get_logger
 
 logger = get_logger(__name__)
 

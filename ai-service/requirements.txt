@@ -58,3 +58,6 @@ scipy>=1.14.0,<2                     # BKT fitting (optimize, stats)
 
 # ── System utils ─────────────────────────────────────────────────────
 psutil>=6.1.1,<7                     # ép tối thiểu cho tương thích crawl4ai trong env chung
+
+# ── Database ─────────────────────────────────────────────────────────
+pymongo

@@ -11,14 +11,14 @@ Luồng xử lý (đã bỏ compressor):
 
 from __future__ import annotations
 
-from core.config import get_settings
-from core.logger import get_logger
-from models.schemas import SearchResult
-from retrieval.hybrid_searcher import HybridSearcher
-from retrieval.query_transformer import transform_query
-from retrieval.reranker import get_reranker
-from retrieval.rrf_fusion import rrf_fusion
-from student.profile import StudentProfile
+from src.modules.content.core.config import get_settings
+from src.modules.content.core.logger import get_logger
+from src.modules.content.models.schemas import SearchResult
+from src.modules.content.retrieval.hybrid_searcher import HybridSearcher
+from src.modules.content.retrieval.query_transformer import transform_query
+from src.modules.content.retrieval.reranker import get_reranker
+from src.modules.content.retrieval.rrf_fusion import rrf_fusion
+from src.modules.content.student.profile import StudentProfile
 
 logger = get_logger(__name__)
 
@@ -52,7 +52,7 @@ class RetrievalPipeline:
         self,
         query: str,
         student_profile: StudentProfile,
-        top_k: int = 5,
+        top_k: int = 10,
         strategy: str = "decompose",
     ) -> list[SearchResult]:
         """Chạy toàn bộ pipeline retrieval.
@@ -99,7 +99,7 @@ class RetrievalPipeline:
             results = self._searcher.search(
                 query=sub_query,
                 top_k=search_top_k,
-                filters=filters,
+                # filters=filters,
             )
             all_search_results.append(results)
 
@@ -136,7 +136,7 @@ class RetrievalPipeline:
 
         logger.info(
             "Retrieval complete | query='%s' | final_results=%d | "
-            "top_score=%.4f",
+            "top_score=%.8f",
             query[:60],
             len(reranked_results),
             reranked_results[0].score if reranked_results else 0.0,
@@ -184,3 +184,9 @@ class RetrievalPipeline:
         )
 
         return filters
+    
+if __name__ == "__main__":
+    stupro = StudentProfile(student_id="123")
+    retriever = RetrievalPipeline()
+    import pprint
+    pprint.pprint(retriever.retrieve(query="thuật toán Dijkstra", student_profile=stupro))
