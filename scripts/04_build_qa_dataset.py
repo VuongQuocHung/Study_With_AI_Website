@@ -4,7 +4,7 @@ Routes each `.md` file under the standardized folder to the right adapter
 (Stanford-style exam / GitHub Q&A / LLM fallback) via `lib/qa_ingest.py` and
 writes one flat JSON list in the curated output schema:
 
-    id, uid, source_origin{course, exam}, topic, sub_topic,
+    id, uid, source_origin{institution, course, exam}, topic, sub_topic,
     question_format, points, question, answer, images[...]
 
 Extraction runs against a cheap, fast OpenAI model by default (key from `.env`,

@@ -15,7 +15,7 @@ extraction — difficulty/options/answer_keys/multi_select are NOT produced here
 (difficulty + its confidence/votes are stamped later by Stage 4). The OUTPUT
 records (normalised by `to_output_record` on the way out) match the curated
 target format:
-  id (int), uid, source_origin{course, exam}, topic, sub_topic,
+  id (int), uid, source_origin{institution, course, exam}, topic, sub_topic,
   question_format, points, question, answer, images[...]
 Adapters may carry extra internal fields (context, sub_label, term, ...) but
 those are dropped by `to_output_record` before the records leave ingest_dir.
@@ -60,6 +60,34 @@ def extract_images(text, role, local_image_base=None):
     for m in _IMG_HTML_RE.finditer(text):
         out.append(_image_obj(role, "", m.group(1), local_image_base))
     return out
+
+# =========================================================== institution =====
+
+# Known facility / institution names. The exams come from MIT OCW, but the
+# detector also recognises the other schools whose problem sets fall through to
+# the LLM adapter, so source_origin.institution is filled for them too. Each
+# pattern is tried in order; the first hit wins. The MIT pattern uses
+# letter-boundaries (not \b) so it matches both the prose "MIT" and the
+# course-token form "..._MIT6_006S20" — where "_" is a word char, so \b never
+# fires — while still rejecting words like "mitigation"/"submit".
+_INSTITUTIONS = [
+    ("MIT",       r"(?<![a-z])MIT(?![a-z])|Massachusetts\s+Institute\s+of\s+Technology"),
+    ("Stanford",  r"\bStanford\b"),
+    ("Berkeley",  r"\b(?:UC\s*)?Berkeley\b"),
+    ("CMU",       r"\bCarnegie\s+Mellon\b|\bCMU\b"),
+    ("Harvard",   r"\bHarvard\b"),
+    ("Princeton", r"\bPrinceton\b"),
+]
+
+def _detect_institution(*texts):
+    """Best-effort facility name (MIT, Stanford, ...) from any of the given
+    strings — typically the document text and/or the file-stem provenance token
+    (e.g. "MIT6_006S20"). Returns None when no known institution is recognised."""
+    blob = " ".join(t for t in texts if t)
+    for name, pat in _INSTITUTIONS:
+        if re.search(pat, blob, re.IGNORECASE):
+            return name
+    return None
 
 # =============================================================== shared ======
 
@@ -152,6 +180,9 @@ def _exam_header(lines):
 def parse_exam(md_text, filename, local_image_base=None, **_):
     lines = md_text.splitlines()
     course, exam, term, institution = _exam_header(lines)
+    # The header heuristic only finds an institution when one trails the term line;
+    # fall back to a name-scan over the whole document so the facility is still set.
+    institution = institution or _detect_institution(md_text)
 
     sections = []
     for i, ln in enumerate(lines):
@@ -638,8 +669,10 @@ def _origin_from_id(stem):
     s = _ID_HASH_RE.sub("", stem)
     m = _ID_COURSE_RE.match(s)
     course, exam = (m.group(1), m.group(2)) if m else (None, s or None)
-    return {"course": course, "exam": exam,
-            "term": None, "institution": None, "section": None}
+    # The facility (e.g. "MIT") is encoded in the stem's course token — recover it
+    # rather than leaving institution null.
+    return {"course": course, "exam": exam, "term": None,
+            "institution": _detect_institution(stem), "section": None}
 
 
 # An MIT-OCW-style title line carries cleaner provenance than the hashed filename,
@@ -658,8 +691,11 @@ def _origin_from_doc(md_text, stem):
     if m and ":" in m.group(1):
         course, exam = (s.strip() for s in m.group(1).split(":", 1))
     fallback = _origin_from_id(stem)
+    # institution: prefer a name found in the document, falling back to whatever the
+    # stem's course token encodes (_origin_from_id).
     return {"course": course or fallback["course"],
-            "exam": exam or fallback["exam"]}
+            "exam": exam or fallback["exam"],
+            "institution": _detect_institution(md_text) or fallback["institution"]}
 
 
 # Leading exam cruft the model tends to copy verbatim into the question text: an
@@ -791,7 +827,8 @@ def to_output_record(rec, idx):
     """Project an internal adapter record onto the curated OUTPUT schema.
 
     Keeps only the curated keys in a fixed order and drops internal helpers
-    (context, term/institution/section, sub_label). `idx` is the 1-based running
+    (context, term/section, sub_label); source_origin keeps institution/course/
+    exam. `idx` is the 1-based running
     position, written as the integer `id` so the dataset is numbered 1..N like the
     golden set. sub_topic prefers the model's descriptive value, falling back to a
     deterministic adapter's printed sub_label when that's all there is.
@@ -800,7 +837,11 @@ def to_output_record(rec, idx):
     return {
         "id": idx,
         "uid": rec.get("uid"),
-        "source_origin": {"course": so.get("course"), "exam": so.get("exam")},
+        "source_origin": {
+            "institution": so.get("institution"),
+            "course": so.get("course"),
+            "exam": so.get("exam"),
+        },
         "topic": rec.get("topic"),
         "sub_topic": rec.get("sub_topic") if rec.get("sub_topic") is not None
                      else (rec.get("sub_label") or None),
