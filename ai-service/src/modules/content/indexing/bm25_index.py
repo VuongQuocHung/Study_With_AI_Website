@@ -20,8 +20,8 @@ from pathlib import Path
 import numpy as np
 from rank_bm25 import BM25Okapi
 
-from core.logger import get_logger
-from models.schemas import Chunk, SearchResult
+from src.modules.content.core.logger import get_logger
+from src.modules.content.models.schemas import Chunk, SearchResult
 
 logger = get_logger(__name__)
 

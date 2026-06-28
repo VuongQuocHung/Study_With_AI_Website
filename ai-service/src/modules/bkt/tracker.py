@@ -1,375 +1,237 @@
-"""Bộ theo dõi BKT cho nhiều kỹ năng của một sinh viên.
+"""BKT service mới dựa trên `exam_attempts` và `user_topic_states`.
 
-Module này quản lý nhiều trạng thái BKT cùng lúc, mỗi trạng thái tương ứng
-với một kỹ năng hoặc chủ đề. Thiết kế được điều khiển bằng dữ liệu: tham số
-BKT được nạp từ file `bkt_topics.json`, nên khi thêm môn học hoặc chủ đề mới
-chỉ cần cập nhật JSON thay vì sửa logic Python.
+Luồng chính:
+1. Sinh viên nộp bài, backend đã có document trong `exam_attempts`.
+2. BKT đọc `answers` của attempt đó.
+3. Mỗi answer tạo một hoặc nhiều observation theo `topic_ids`.
+4. Với mỗi topic, BKT cập nhật `p_know` từ state cũ trong `user_topic_states`.
+5. State mới được upsert lại vào `user_topic_states.bkt`.
+
+Lưu ý quan trọng:
+- BKT chỉ chạy cho attempt có status `submitted` hoặc `timed_out`.
+- Đáp án bỏ qua vẫn được đưa vào thuật toán như một câu sai.
+- Một câu hỏi có nhiều topic thì mỗi topic nhận một observation riêng.
 """
 
-import json
-from datetime import datetime
-from pathlib import Path
-from typing import Dict, Optional
+from __future__ import annotations
 
-from src.modules.bkt.model import BKTModel, BKTParams, SkillState
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any
 
-
-# ═══════════════════════════════════════════════════════════════════════════
-# Bộ nạp cấu hình — đọc bkt_topics.json và tạo bảng tham số
-# ═══════════════════════════════════════════════════════════════════════════
-
-_CONFIG_PATH = Path(__file__).parent / "bkt_topics.json"
-
-# Bảng đăng ký toàn cục: topic_id → BKTParams
-_TOPIC_PARAMS: Dict[str, BKTParams] = {}
-
-# Metadata môn học: topic_id → thông tin môn học
-_TOPIC_SUBJECTS: Dict[str, str] = {}
-
-# Tham số mặc định dùng khi không tìm thấy topic
-_DEFAULT_PARAMS = BKTParams()
-
-# Tên nhóm khi topic chưa có metadata môn học.
-_UNKNOWN_SUBJECT = "Chưa phân loại"
-
-# Các chiến lược học tương ứng với từng khoảng P(L).
-REVIEW_FOUNDATION = "review_foundation"
-REINFORCE = "reinforce"
-ADVANCE = "advance"
-CHALLENGE = "challenge"
-
-LEARNING_ACTIONS = (
-    REVIEW_FOUNDATION,
-    REINFORCE,
-    ADVANCE,
-    CHALLENGE,
+from src.modules.bkt.model import (
+    BKTParams,
+    is_review_optional_for,
+    mastery_level_for,
+    update_p_know,
 )
+from src.modules.bkt.repository import BKTRepository, to_public_id
+from src.modules.bkt.schemas import BKTAttemptResult, BKTTopicUpdate
 
 
-def _resolve_topic_params(topic_cfg: dict, presets: dict) -> BKTParams:
-    """Chuyển cấu hình một chủ đề trong JSON thành `BKTParams`.
+@dataclass
+class TopicObservation:
+    """Một quan sát đúng/sai của sinh viên trên một topic."""
 
-    Nếu chủ đề khai báo `preset`, hàm lấy bộ tham số nền từ `presets`. Sau đó
-    các khóa cụ thể như `p_init`, `p_learn`, `p_guess`, `p_slip` sẽ ghi đè
-    lên bộ tham số nền. Cách này giúp cấu hình ngắn gọn cho phần lớn chủ đề
-    nhưng vẫn cho phép tinh chỉnh riêng từng kỹ năng khi có dữ liệu tốt hơn.
-
-    Tham số:
-        topic_cfg: Cấu hình JSON của một chủ đề.
-        presets: Các bộ tham số mẫu được khai báo trong file cấu hình.
-
-    Trả về:
-        Một đối tượng `BKTParams` đã hợp nhất bộ tham số nền và phần ghi đè
-        của chủ đề.
-    """
-    if "preset" in topic_cfg:
-        preset_name = topic_cfg["preset"]
-        base = dict(presets.get(preset_name, presets.get("medium", {})))
-    else:
-        base = {}
-
-    # Áp dụng ghi đè riêng của chủ đề (mọi khóa trừ "preset")
-    for key in ("p_init", "p_learn", "p_guess", "p_slip"):
-        if key in topic_cfg:
-            base[key] = topic_cfg[key]
-
-    return BKTParams(**base) if base else BKTParams()
+    is_correct: bool
+    is_skipped: bool
 
 
-def load_config(config_path: Optional[Path] = None) -> None:
-    """Nạp tham số chủ đề từ file JSON vào bảng đăng ký toàn cục.
+class BKTAttemptProcessor:
+    """Điều phối việc chạy BKT cho một exam_attempt."""
 
-    Hàm đọc cấu hình mặc định, danh sách môn học và danh sách chủ đề từ JSON,
-    sau đó cập nhật `_TOPIC_PARAMS` và `_TOPIC_SUBJECTS`. Có thể gọi nhiều
-    lần để nạp lại cấu hình sau khi chỉnh `bkt_topics.json`, ví dụ trong quá
-    trình phát triển hoặc khi muốn thay đổi tham số mà không khởi động lại
-    toàn bộ ứng dụng.
+    def __init__(self, repository: BKTRepository | None = None) -> None:
+        self.repository = repository or BKTRepository()
 
-    Tham số:
-        config_path: Đường dẫn tới file JSON cấu hình. Nếu không truyền vào,
-            hàm dùng `bkt_topics.json` nằm cùng thư mục với module này.
+    def process_attempt(self, exam_attempt_id: str) -> BKTAttemptResult:
+        """Chạy BKT cho toàn bộ answers của một exam_attempt.
 
-    Trả về:
-        Không trả về giá trị. Tác dụng chính là cập nhật bảng đăng ký trong
-        module.
-    """
-    global _DEFAULT_PARAMS
+        Args:
+            exam_attempt_id: `_id` của document trong collection
+                `exam_attempts`. Có thể là ObjectId string hoặc string id.
 
-    path = config_path or _CONFIG_PATH
-    if not path.exists():
-        return
+        Returns:
+            `BKTAttemptResult` chứa danh sách topic vừa được cập nhật.
 
-    with open(path, "r", encoding="utf-8") as f:
-        config = json.load(f)
-
-    presets = config.get("presets", {})
-
-    # Nạp tham số mặc định
-    if "default" in config:
-        _DEFAULT_PARAMS = BKTParams(**config["default"])
-
-    # Nạp toàn bộ môn học → chủ đề
-    for subject_key, subject_data in config.get("subjects", {}).items():
-        subject_name = subject_data.get("name", subject_key)
-
-        for topic_id, topic_cfg in subject_data.get("topics", {}).items():
-            _TOPIC_PARAMS[topic_id] = _resolve_topic_params(topic_cfg, presets)
-            _TOPIC_SUBJECTS[topic_id] = subject_name
-
-
-def get_topic_params(topic_id: str) -> BKTParams:
-    """Lấy bộ tham số BKT cho một chủ đề.
-
-    Nếu `topic_id` đã được đăng ký trong bảng toàn cục, hàm trả về tham số
-    riêng của chủ đề đó. Nếu chưa có, hàm dùng `_DEFAULT_PARAMS` để hệ thống
-    vẫn có thể theo dõi kỹ năng mới mà không bị lỗi.
-    """
-    return _TOPIC_PARAMS.get(topic_id, _DEFAULT_PARAMS)
-
-
-def get_topic_subject(topic_id: str) -> Optional[str]:
-    """Lấy tên môn học chứa chủ đề.
-
-    Trả về tên môn học đã được nạp từ JSON nếu chủ đề tồn tại trong bảng đăng
-    ký. Nếu chủ đề chưa được đăng ký hoặc không có metadata môn học, hàm trả về
-    `None`.
-    """
-    return _TOPIC_SUBJECTS.get(topic_id)
-
-
-# Tự động nạp cấu hình khi module được import
-load_config()
-
-
-def _subject_for_skill(skill_id: str) -> str:
-    """Trả về tên môn học của skill, hoặc nhóm mặc định nếu chưa biết."""
-    return get_topic_subject(skill_id) or _UNKNOWN_SUBJECT
-
-
-def _subject_matches(skill_id: str, subject: Optional[str]) -> bool:
-    """Kiểm tra skill có thuộc môn đang lọc không.
-
-    Nếu `subject` là `None`, mọi skill đều được nhận. So sánh không phân biệt
-    hoa thường để caller có thể truyền tên môn từ API hoặc database dễ hơn.
-    """
-    if subject is None:
-        return True
-    return _subject_for_skill(skill_id).casefold() == subject.strip().casefold()
-
-
-def learning_action_for_mastery(p_mastery: float) -> str:
-    """Chọn chiến lược học tiếp theo dựa trên xác suất thành thạo.
-
-    Các khoảng đang dùng:
-    - dưới 0.40: ôn lại nền tảng
-    - từ 0.40 đến dưới 0.70: củng cố
-    - từ 0.70 đến dưới 0.95: học nâng cao
-    - từ 0.95 trở lên: thử thách hoặc có thể bỏ qua ôn tập thường
-    """
-    if p_mastery < 0.4:
-        return REVIEW_FOUNDATION
-    if p_mastery < 0.7:
-        return REINFORCE
-    if p_mastery < 0.95:
-        return ADVANCE
-    return CHALLENGE
-
-
-# ═══════════════════════════════════════════════════════════════════════════
-# Bộ theo dõi sinh viên
-# ═══════════════════════════════════════════════════════════════════════════
-
-
-class StudentTracker:
-    """Theo dõi trạng thái kiến thức của một sinh viên trên nhiều kỹ năng.
-
-    Mỗi `StudentTracker` gắn với một `student_id` và lưu các `SkillState`
-    riêng cho từng `skill_id`. Khi gặp kỹ năng mới, bộ theo dõi tự tạo trạng
-    thái ban đầu, lấy tham số BKT tương ứng từ bảng đăng ký đã nạp từ
-    `bkt_topics.json`, rồi tạo `BKTModel` để cập nhật kỹ năng đó.
-
-    Lớp này là lớp điều phối ở tầng ứng dụng: bên ngoài chỉ cần gọi
-    `record_response` với kết quả đúng/sai, còn việc chọn tham số, cập nhật
-    xác suất, tổng hợp mức thành thạo và tìm kỹ năng yếu được xử lý bên trong.
-    """
-
-    def __init__(self, student_id: str):
-        self.student_id = student_id
-        self._skills: Dict[str, SkillState] = {}
-        self._models: Dict[str, BKTModel] = {}
-
-    def get_skill(self, skill_id: str) -> SkillState:
-        """Lấy trạng thái của một kỹ năng, hoặc tạo mới nếu chưa tồn tại.
-
-        Khi `skill_id` xuất hiện lần đầu, tracker tạo `SkillState` mặc định
-        và khởi tạo `BKTModel` bằng tham số lấy từ bảng đăng ký toàn cục. Nếu
-        chủ đề chưa được đăng ký trong JSON, hàm vẫn dùng tham số mặc định để
-        luồng ghi nhận câu trả lời không bị gián đoạn.
-
-        Tham số:
-            skill_id: Định danh kỹ năng hoặc chủ đề cần truy xuất.
-
-        Trả về:
-            Trạng thái `SkillState` đang được tracker quản lý cho kỹ năng đó.
+        Raises:
+            ValueError: Nếu attempt không tồn tại hoặc vẫn đang in_progress.
         """
-        if skill_id not in self._skills:
-            self._skills[skill_id] = SkillState(skill_id=skill_id)
-            params = get_topic_params(skill_id)
-            self._models[skill_id] = BKTModel(params)
-        return self._skills[skill_id]
+        attempt = self.repository.get_exam_attempt(exam_attempt_id)
+        if not attempt:
+            raise ValueError(f"Không tìm thấy exam_attempt: {exam_attempt_id}")
 
-    def record_response(
-        self,
-        skill_id: str,
-        is_correct: bool,
-        review_date: Optional[datetime] = None,
-    ) -> SkillState:
-        """Ghi nhận một câu trả lời của sinh viên và cập nhật mức thành thạo.
+        status = attempt.get("status")
+        if status not in {"submitted", "timed_out"}:
+            raise ValueError(
+                "BKT chỉ xử lý attempt đã submitted hoặc timed_out; "
+                f"status hiện tại là {status!r}."
+            )
 
-        Đây là phương thức chính mà các phần khác của hệ thống nên gọi sau
-        khi sinh viên làm xong một câu hỏi. Bộ theo dõi sẽ lấy đúng mô hình
-        của `skill_id`, cập nhật xác suất thành thạo theo BKT và trả về
-        trạng thái mới nhất.
+        user_id = attempt["user_id"]
+        course_id = attempt["course_id"]
+        observations_by_topic = self._collect_observations(attempt.get("answers", []))
 
-        Tham số:
-            skill_id: Kỹ năng hoặc chủ đề mà câu trả lời thuộc về.
-            is_correct: `True` nếu câu trả lời đúng, `False` nếu sai.
-            review_date: Thời điểm câu trả lời này xảy ra (ghi vào
-                `last_reviewed_at` của skill). Nếu không truyền vào, dùng
-                thời điểm hiện tại.
-
-        Trả về:
-            `SkillState` đã được cập nhật sau quan sát này.
-        """
-        state = self.get_skill(skill_id)
-        model = self._models[skill_id]
-        return model.update(state, is_correct, review_date)
-
-    def get_all_mastery(self) -> Dict[str, dict]:
-        """Tổng hợp mức thành thạo của toàn bộ kỹ năng đang được theo dõi.
-
-        Mỗi phần tử kết quả chứa xác suất thành thạo đã làm tròn, nhãn mức
-        độ, trạng thái đã thành thạo hay chưa, số lượt làm, độ chính xác thực
-        tế, xác suất dự đoán đúng ở lượt tiếp theo và tên môn học nếu có.
-        Hàm này phù hợp để trả dữ liệu cho bảng điều khiển hoặc API hồ sơ học
-        tập.
-        """
-        result = {}
-        for skill_id, state in self._skills.items():
-            model = self._models[skill_id]
-            result[skill_id] = {
-                "p_mastery": round(state.p_mastery, 4),
-                "level": model.mastery_level(state),
-                "is_mastered": model.is_mastered(state),
-                "attempts": state.attempts,
-                "accuracy": round(state.correct / max(state.attempts, 1), 3),
-                "predict_correct": round(model.predict_correct(state), 4),
-                "subject": get_topic_subject(skill_id),
-                "learning_action": learning_action_for_mastery(state.p_mastery),
-            }
-        return result
-
-    def get_weak_skills(self, threshold: float = 0.4) -> list[str]:
-        """Lấy danh sách kỹ năng cần ôn nền tảng.
-
-        Hàm này được giữ để tương thích với router hiện tại. Với luồng mới,
-        nên dùng `get_learning_plan` để nhận cả kỹ năng yếu, trung bình, tốt
-        và thành thạo theo từng môn học.
-        """
-        return [
-            skill_id
-            for skill_id, state in self._skills.items()
-            if state.p_mastery < threshold
+        updated_topics = [
+            self._update_topic(
+                user_id=user_id,
+                course_id=course_id,
+                topic_id=topic_id,
+                observations=observations,
+            )
+            for topic_id, observations in observations_by_topic.items()
         ]
 
-    def get_learning_plan(
+        return BKTAttemptResult(
+            exam_attempt_id=to_public_id(attempt["_id"]),
+            user_id=to_public_id(user_id),
+            course_id=to_public_id(course_id),
+            updated_topics=updated_topics,
+        )
+
+    def _collect_observations(
         self,
-        subject: Optional[str] = None,
-        include_challenge: bool = True,
-    ) -> Dict[str, Dict[str, Dict[str, SkillState]]]:
-        """Nhóm kỹ năng theo môn học và chiến lược học tiếp theo.
+        answers: list[dict],
+    ) -> dict[Any, list[TopicObservation]]:
+        """Gom answers thành observation theo topic.
 
-        Kết quả có dạng:
-        `{môn học: {chiến lược học: {skill_id: SkillState}}}`.
-
-        Đây là output phù hợp cho module sinh content: cùng một môn học có thể
-        có skill cần ôn lại nền tảng, skill cần củng cố, skill nên học nâng cao
-        và skill đã đủ tốt để đưa vào bài thử thách. Nếu `subject` được truyền
-        vào, hàm chỉ trả các skill thuộc môn đó.
-
-        Tham số:
-            subject: Tên môn học cần lọc. Nếu bỏ trống, trả toàn bộ môn học.
-            include_challenge: Có đưa nhóm `challenge` vào kết quả hay không.
-
-        Trả về:
-            Dict lồng nhau, trong đó leaf value là chính `SkillState` để các
-            module nội bộ có thể dùng đầy đủ `p_mastery`, `attempts`, `correct`
-            và `history`.
+        Mỗi answer có thể chứa nhiều `topic_ids`, vì vậy một answer có thể
+        tạo nhiều observation. Nếu `selected_option_ids` rỗng hoặc thiếu,
+        answer được xem là bỏ qua; BKT vẫn xử lý như sai nhưng thống kê riêng
+        bằng `skipped_observations`.
         """
-        plan: Dict[str, Dict[str, Dict[str, SkillState]]] = {}
+        observations_by_topic: dict[Any, list[TopicObservation]] = defaultdict(list)
 
-        for skill_id, state in self._skills.items():
-            if not _subject_matches(skill_id, subject):
+        for answer in answers:
+            topic_ids = answer.get("topic_ids") or []
+            if not topic_ids:
                 continue
 
-            action = learning_action_for_mastery(state.p_mastery)
-            if action == CHALLENGE and not include_challenge:
-                continue
+            selected_option_ids = answer.get("selected_option_ids") or []
+            is_skipped = len(selected_option_ids) == 0
+            is_correct = False if is_skipped else self._answer_is_correct(answer)
 
-            subject_name = _subject_for_skill(skill_id)
-            subject_plan = plan.setdefault(
-                subject_name,
-                {action_name: {} for action_name in LEARNING_ACTIONS},
+            observation = TopicObservation(
+                is_correct=is_correct,
+                is_skipped=is_skipped,
             )
-            subject_plan[action][skill_id] = state
 
-        return plan
+            for topic_id in topic_ids:
+                observations_by_topic[topic_id].append(observation)
 
-    def get_learning_plan_summary(
-        self,
-        subject: Optional[str] = None,
-        include_challenge: bool = True,
-    ) -> Dict[str, Dict[str, list[str]]]:
-        """Trả learning plan bản gọn chỉ gồm danh sách `skill_id`.
+        return observations_by_topic
 
-        Dùng hàm này khi caller không cần toàn bộ `SkillState`, ví dụ chuẩn bị
-        payload ngắn cho API hoặc log.
+    @staticmethod
+    def _answer_is_correct(answer: dict) -> bool:
+        """Xác định answer đúng/sai.
+
+        Nếu document đã snapshot `is_correct`, dùng trực tiếp giá trị đó.
+        Nếu chưa có, so sánh tập `selected_option_ids` với
+        `correct_option_ids`. So sánh theo tập để hỗ trợ cả single choice và
+        multiple choice.
         """
-        plan = self.get_learning_plan(subject, include_challenge)
-        return {
-            subject_name: {
-                action: list(skills.keys())
-                for action, skills in action_groups.items()
-            }
-            for subject_name, action_groups in plan.items()
+        if "is_correct" in answer:
+            return bool(answer["is_correct"])
+
+        selected = {str(option_id) for option_id in answer.get("selected_option_ids", [])}
+        correct = {str(option_id) for option_id in answer.get("correct_option_ids", [])}
+        return bool(selected) and selected == correct
+
+    def _update_topic(
+        self,
+        *,
+        user_id: Any,
+        course_id: Any,
+        topic_id: Any,
+        observations: list[TopicObservation],
+    ) -> BKTTopicUpdate:
+        """Cập nhật BKT cho một topic và ghi lại vào MongoDB."""
+        current_state = self.repository.get_user_topic_state(
+            user_id=user_id,
+            course_id=course_id,
+            topic_id=topic_id,
+        )
+
+        params = self._resolve_params(topic_id, current_state)
+        bkt_state = (current_state or {}).get("bkt", {})
+
+        previous_p_know = float(bkt_state.get("p_know", params.p_init))
+        p_know = previous_p_know
+
+        correct_count = int(bkt_state.get("correct_observations", 0))
+        incorrect_count = int(bkt_state.get("incorrect_observations", 0))
+        skipped_count = int(bkt_state.get("skipped_observations", 0))
+
+        for observation in observations:
+            p_know = update_p_know(p_know, observation.is_correct, params)
+            if observation.is_skipped:
+                skipped_count += 1
+            elif observation.is_correct:
+                correct_count += 1
+            else:
+                incorrect_count += 1
+
+        num_observations = correct_count + incorrect_count + skipped_count
+        mastery_level = mastery_level_for(p_know)
+        is_review_optional = is_review_optional_for(mastery_level)
+        updated_at = datetime.now(timezone.utc)
+
+        bkt_payload = {
+            "p_know": round(p_know, 6),
+            "mastery_level": mastery_level,
+            "p_init": params.p_init,
+            "p_transit": params.p_transit,
+            "p_slip": params.p_slip,
+            "p_guess": params.p_guess,
+            "num_observations": num_observations,
+            "correct_observations": correct_count,
+            "incorrect_observations": incorrect_count,
+            "skipped_observations": skipped_count,
         }
 
-    def get_priority_review(self, n: int = 5) -> list[dict]:
-        """Lấy top-N kỹ năng cần ưu tiên ôn tập nhất.
+        self.repository.upsert_user_topic_state(
+            user_id=user_id,
+            course_id=course_id,
+            topic_id=topic_id,
+            bkt_payload=bkt_payload,
+            is_review_optional=is_review_optional,
+            updated_at=updated_at,
+        )
 
-        Hàm bỏ qua các kỹ năng đã đạt ngưỡng thành thạo, sau đó sắp xếp các
-        kỹ năng còn lại theo P(L) tăng dần để đưa kỹ năng yếu nhất lên trước.
-        Mỗi mục trả về gồm `skill_id`, xác suất thành thạo, nhãn mức độ, số
-        lượt đã làm và môn học nếu có. Đây là dữ liệu phù hợp cho tính năng
-        gợi ý "nên ôn gì tiếp theo".
+        return BKTTopicUpdate(
+            user_id=to_public_id(user_id),
+            course_id=to_public_id(course_id),
+            topic_id=to_public_id(topic_id),
+            previous_p_know=round(previous_p_know, 6),
+            p_know=round(p_know, 6),
+            mastery_level=mastery_level,
+            p_init=params.p_init,
+            p_transit=params.p_transit,
+            p_slip=params.p_slip,
+            p_guess=params.p_guess,
+            num_observations=num_observations,
+            correct_observations=correct_count,
+            incorrect_observations=incorrect_count,
+            skipped_observations=skipped_count,
+            is_review_optional=is_review_optional,
+            updated_at=updated_at,
+        )
 
-        Tham số:
-            n: Số kỹ năng tối đa cần trả về.
+    def _resolve_params(self, topic_id: Any, current_state: dict | None) -> BKTParams:
+        """Lấy tham số BKT theo thứ tự ưu tiên state cũ → topic → default."""
+        bkt_state = (current_state or {}).get("bkt", {})
+        if all(key in bkt_state for key in ("p_init", "p_transit", "p_slip", "p_guess")):
+            return BKTParams(
+                p_init=bkt_state["p_init"],
+                p_transit=bkt_state["p_transit"],
+                p_slip=bkt_state["p_slip"],
+                p_guess=bkt_state["p_guess"],
+            )
 
-        Trả về:
-            Danh sách tối đa `n` dict, đã sắp xếp từ cần ôn nhất đến ít cần
-            hơn.
-        """
-        skills = [
-            {
-                "skill_id": sid,
-                "p_mastery": round(state.p_mastery, 4),
-                "level": self._models[sid].mastery_level(state),
-                "attempts": state.attempts,
-                "subject": get_topic_subject(sid),
-            }
-            for sid, state in self._skills.items()
-            if not self._models[sid].is_mastered(state)
-        ]
-        skills.sort(key=lambda x: x["p_mastery"])
-        return skills[:n]
+        topic_params = self.repository.get_topic_default_params(topic_id) or {}
+        return BKTParams(
+            p_init=topic_params.get("p_init", BKTParams.p_init),
+            p_transit=topic_params.get("p_transit", BKTParams.p_transit),
+            p_slip=topic_params.get("p_slip", BKTParams.p_slip),
+            p_guess=topic_params.get("p_guess", BKTParams.p_guess),
+        )

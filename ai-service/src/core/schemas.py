@@ -109,9 +109,9 @@ class ContentResponse(BaseModel):
 
 
 class StudyPackageRequest(BaseModel):
-    """Yêu cầu sinh nội dung ôn tập + quiz + flashcard cho một topic BKT."""
+    """Yêu cầu sinh nội dung ôn tập + quiz + flashcard cho một topic."""
     student_id: str = "guest"
-    topic_id: str = Field(description="topic_id theo bkt_topics.json, ví dụ 'binary_tree'")
+    topic_id: str = Field(description="topic_id trong MongoDB topics collection")
 
 
 class QARequest(BaseModel):

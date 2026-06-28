@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import sys
 from functools import lru_cache
-from core.config import get_settings
+from src.modules.content.core.config import get_settings
 
 _GREEN = "\033[32m"
 _RED = "\033[31m"

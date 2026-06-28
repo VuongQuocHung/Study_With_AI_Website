@@ -2,17 +2,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core.config import PROJECT_ROOT
-from core.logger import get_logger
-from generation.generation_pipeline import GenerationPipeline
-from ingestion.pipeline import IngestionPipeline
-from models.schemas import AssessmentResult, Quiz, StudyPackage
-from output.content_generator import generate_spaced_repetition_plan
-from output.flashcard_generator import generate_flashcards
-from output.quiz_generator import generate_quiz
-from retrieval.retrieval_pipeline import RetrievalPipeline
-from student.assessment import evaluate_quiz
-from student.profile import StudentProfile
+from src.modules.content.core.config import PROJECT_ROOT
+from src.modules.content.core.logger import get_logger
+from src.modules.content.generation.generation_pipeline import GenerationPipeline
+from src.modules.content.ingestion.pipeline import IngestionPipeline
+from src.modules.content.models.schemas import AssessmentResult, Quiz, StudyPackage
+from src.modules.content.output.content_generator import generate_spaced_repetition_plan
+from src.modules.content.output.flashcard_generator import generate_flashcards
+from src.modules.content.output.quiz_generator import generate_quiz
+from src.modules.content.retrieval.retrieval_pipeline import RetrievalPipeline
+from src.modules.content.student.assessment import evaluate_quiz
+from src.modules.content.student.profile import StudentProfile
 
 logger = get_logger(__name__)
 

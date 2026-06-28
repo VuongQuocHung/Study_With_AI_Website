@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from core.logger import get_logger
-from generation.openai_client import OpenAIClient
+from src.modules.content.core.logger import get_logger
+from src.modules.content.generation.openai_client import OpenAIClient
 # from generation.hallucination_checker import check_hallucination  # tắt tạm để tiết kiệm quota
-from generation.prompt_builder import (
+from src.modules.content.generation.prompt_builder import (
     build_qa_prompt,
     build_study_content_prompt,
 )
-from models.schemas import SearchResult
-from student.profile import StudentProfile
+from src.modules.content.models.schemas import SearchResult
+from src.modules.content.student.profile import StudentProfile
 
 logger = get_logger(__name__)
 

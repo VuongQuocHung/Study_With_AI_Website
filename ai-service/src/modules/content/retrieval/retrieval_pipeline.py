@@ -11,14 +11,14 @@ Luồng xử lý (đã bỏ compressor):
 
 from __future__ import annotations
 
-from core.config import get_settings
-from core.logger import get_logger
-from models.schemas import SearchResult
-from retrieval.hybrid_searcher import HybridSearcher
-from retrieval.query_transformer import transform_query
-from retrieval.reranker import get_reranker
-from retrieval.rrf_fusion import rrf_fusion
-from student.profile import StudentProfile
+from src.modules.content.core.config import get_settings
+from src.modules.content.core.logger import get_logger
+from src.modules.content.models.schemas import SearchResult
+from src.modules.content.retrieval.hybrid_searcher import HybridSearcher
+from src.modules.content.retrieval.query_transformer import transform_query
+from src.modules.content.retrieval.reranker import get_reranker
+from src.modules.content.retrieval.rrf_fusion import rrf_fusion
+from src.modules.content.student.profile import StudentProfile
 
 logger = get_logger(__name__)
 

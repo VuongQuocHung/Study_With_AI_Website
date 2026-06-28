@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from models.schemas import AssessmentResult, Quiz
+from src.modules.content.models.schemas import AssessmentResult, Quiz
 
 
 def evaluate_quiz(quiz: Quiz, answers: list[int]) -> AssessmentResult:

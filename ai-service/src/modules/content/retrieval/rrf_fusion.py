@@ -15,8 +15,8 @@ from __future__ import annotations
 import logging
 from dataclasses import replace
 
-from core.logger import get_logger
-from models.schemas import SearchResult
+from src.modules.content.core.logger import get_logger
+from src.modules.content.models.schemas import SearchResult
 
 logger = get_logger(__name__)
 
