@@ -6,6 +6,15 @@ import type { ExamHistoryItem } from '../api/assessment';
 import { FileText, Award, Calendar, Clock, Loader2, TrendingUp } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 
+// Ánh xạ ID từ database sang ID tương ứng trên Frontend
+const idMap: Record<string, string> = {
+  'dsa': 'thuat-toan',
+  'oop': 'lap-trinh-oop',
+  'network': 'mang-may-tinh',
+  'os': 'he-dieu-hanh',
+  'database': 'co-so-du-lieu'
+};
+
 export default function ExamHistoryPage() {
   const navigate = useNavigate();
   const [history, setHistory] = useState<ExamHistoryItem[]>([]);
@@ -132,7 +141,7 @@ export default function ExamHistoryPage() {
                 <Award className="h-6 w-6 text-primary" />
               </div>
               <div>
-                <p className="text-2xl font-extrabold text-text-primary">{averageScore.toFixed(1)} / 10</p>
+                <p className="text-2xl font-extrabold text-text-primary">{Number(averageScore.toFixed(2))} điểm</p>
                 <p className="text-xs text-text-secondary font-medium">🏆 Điểm số trung bình</p>
               </div>
             </Card>
@@ -169,7 +178,11 @@ export default function ExamHistoryPage() {
                 </thead>
                 <tbody className="divide-y divide-border text-sm text-text-primary">
                   {history.map((item) => (
-                    <tr key={item.id} className="hover:bg-gray-50/30 transition-colors">
+                    <tr
+                      key={item.id}
+                      className="hover:bg-gray-50/30 transition-colors cursor-pointer"
+                      onClick={() => navigate(`/result/${idMap[item.courseId] || item.courseId}?attemptId=${item.id}`)}
+                    >
                       <td className="px-6 py-4">
                         <div className="font-semibold text-text-primary">{item.examName}</div>
                         <div className="text-xs text-text-secondary mt-0.5">{item.courseName}</div>
@@ -194,7 +207,7 @@ export default function ExamHistoryPage() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <Badge variant={getScoreBadgeVariant(item.score)}>
-                          {(item.score * 10).toFixed(1)} / 10
+                          {Number((item.score * 10).toFixed(2))} điểm
                         </Badge>
                       </td>
                     </tr>
@@ -206,14 +219,18 @@ export default function ExamHistoryPage() {
             {/* Giao diện Mobile dạng Danh sách Card xếp chồng */}
             <div className="block md:hidden divide-y divide-border">
               {history.map((item) => (
-                <div key={item.id} className="p-5 hover:bg-gray-50/30 transition-colors">
+                <div
+                  key={item.id}
+                  className="p-5 hover:bg-gray-50/30 transition-colors cursor-pointer"
+                  onClick={() => navigate(`/result/${idMap[item.courseId] || item.courseId}?attemptId=${item.id}`)}
+                >
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <div>
                       <h3 className="text-sm font-bold text-text-primary leading-tight">{item.examName}</h3>
                       <p className="text-xs text-text-secondary mt-0.5">{item.courseName}</p>
                     </div>
                     <Badge variant={getScoreBadgeVariant(item.score)}>
-                      {(item.score * 10).toFixed(1)} điểm
+                      {Number((item.score * 10).toFixed(2))} điểm
                     </Badge>
                   </div>
                   

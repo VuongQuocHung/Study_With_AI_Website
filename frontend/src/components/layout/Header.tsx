@@ -1,5 +1,5 @@
 import React from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Bell, ChevronRight, Search, Menu } from 'lucide-react';
 import { useSidebar } from './Sidebar';
 
@@ -14,7 +14,13 @@ const routeLabels: Record<string, string> = {
 
 const Header: React.FC = () => {
   const location = useLocation();
-  const currentLabel = routeLabels[location.pathname] || 'Trang chủ';
+  const navigate = useNavigate();
+  let currentLabel = routeLabels[location.pathname] || 'Trang chủ';
+  // Nếu đang xem kết quả của một lượt thi lịch sử, đổi nhãn breadcrumb thành "Lịch sử bài thi"
+  const isHistoryView = location.pathname.startsWith('/result/') && new URLSearchParams(location.search).get('attemptId');
+  if (isHistoryView) {
+    currentLabel = 'Lịch sử bài thi';
+  }
   const { toggleMobile } = useSidebar();
 
   return (
@@ -32,7 +38,16 @@ const Header: React.FC = () => {
 
         <span className="hidden text-text-secondary sm:inline">Hệ thống</span>
         <ChevronRight className="hidden h-3.5 w-3.5 text-text-secondary/50 sm:block" />
-        <span className="font-medium text-text-primary">{currentLabel}</span>
+        {isHistoryView ? (
+          <span 
+            className="font-medium text-text-primary cursor-pointer hover:text-primary transition-colors hover:underline"
+            onClick={() => navigate('/exam-history')}
+          >
+            {currentLabel}
+          </span>
+        ) : (
+          <span className="font-medium text-text-primary">{currentLabel}</span>
+        )}
       </div>
 
       {/* Right: actions */}

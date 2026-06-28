@@ -259,6 +259,7 @@ module.exports.getExamHistory = async (req, res) => {
       return {
         id: attempt._id,
         examId: attempt.exam_id,
+        courseId: attempt.course_id, // Trả về courseId để Frontend chuyển hướng chính xác
         examName: exam ? exam.name : "Kỳ thi không xác định",
         courseName: course ? course.name : "Môn học không xác định",
         attemptNumber: attempt.attempt_number,
@@ -275,6 +276,48 @@ module.exports.getExamHistory = async (req, res) => {
     res.json(formattedHistory);
   } catch (error) {
     console.error("Lỗi khi lấy lịch sử bài thi:", error);
+    res.status(500).json({ message: "Lỗi server" });
+  }
+};
+
+// API lấy chi tiết một lượt làm bài thi cụ thể theo ID
+module.exports.getExamAttemptDetails = async (req, res) => {
+  try {
+    const { attemptId } = req.params;
+
+    // Tìm lượt làm bài trong database
+    const attempt = await ExamAttempt.findById(attemptId).lean();
+    if (!attempt) {
+      return res.status(404).json({ message: "Không tìm thấy chi tiết lượt làm bài" });
+    }
+
+    // Lấy thông tin môn học và kỳ thi để hiển thị tiêu đề/icon/color
+    const [exam, course] = await Promise.all([
+      Exam.findOne({ _id: attempt.exam_id }).lean(),
+      Course.findOne({ _id: attempt.course_id }).lean()
+    ]);
+
+    res.json({
+      id: attempt._id,
+      examId: attempt.exam_id,
+      courseId: attempt.course_id,
+      examName: exam ? exam.name : "Kỳ thi không xác định",
+      courseName: course ? course.name : "Môn học không xác định",
+      courseIcon: course ? (course.icon || "📝") : "📝",
+      courseColor: course ? (course.color || "primary") : "primary",
+      attemptNumber: attempt.attempt_number,
+      status: attempt.status,
+      score: attempt.score,
+      totalQuestions: attempt.total_questions,
+      correctCount: attempt.correct_count,
+      accuracy: attempt.accuracy,
+      answers: attempt.answers || [],
+      startedAt: attempt.started_at,
+      submittedAt: attempt.submitted_at,
+      durationMs: attempt.duration_ms
+    });
+  } catch (error) {
+    console.error("Lỗi khi lấy chi tiết lượt làm bài:", error);
     res.status(500).json({ message: "Lỗi server" });
   }
 };

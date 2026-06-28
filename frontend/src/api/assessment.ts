@@ -211,6 +211,7 @@ export function loadAssessmentResult(subjectId: string): StoredAssessmentResult 
 export interface ExamHistoryItem {
   id: string;
   examId: string;
+  courseId: string; // Thêm trường courseId để phục vụ dẫn link kết quả
   examName: string;
   courseName: string;
   attemptNumber: number;
@@ -228,5 +229,39 @@ export async function fetchExamHistory(studentId?: string): Promise<ExamHistoryI
   // Gọi tới endpoint Express backend
   const res = await fetch(`http://localhost:8000/courses/exams/attempts/history?student_id=${id}`);
   if (!res.ok) throw new Error(`Không tải được lịch sử làm bài (${res.status})`);
+  return res.json();
+}
+
+// ── Định nghĩa kiểu dữ liệu và hàm lấy chi tiết một lượt làm bài ──
+export interface ExamAttemptDetails {
+  id: string;
+  examId: string;
+  courseId: string;
+  examName: string;
+  courseName: string;
+  courseIcon: string;
+  courseColor: string;
+  attemptNumber: number;
+  status: string;
+  score: number;
+  totalQuestions: number;
+  correctCount: number;
+  accuracy: number;
+  answers: {
+    question_id: string;
+    topic_ids: string[];
+    correct_option_ids: string[];
+    selected_option_ids: string[];
+    is_correct: boolean;
+    response_time_ms: number;
+  }[];
+  startedAt: string;
+  submittedAt: string;
+  durationMs: number;
+}
+
+export async function fetchExamAttemptDetails(attemptId: string): Promise<ExamAttemptDetails> {
+  const res = await fetch(`http://localhost:8000/courses/exams/attempts/${attemptId}`);
+  if (!res.ok) throw new Error(`Không tải được chi tiết lượt làm bài (${res.status})`);
   return res.json();
 }

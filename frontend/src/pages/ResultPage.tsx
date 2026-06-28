@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
   ResponsiveContainer, Tooltip,
@@ -7,11 +7,13 @@ import {
 import { Card, Badge, Button, Tag } from '../components/ui';
 import { getResultBySubjectId, buildResultFromAssessment } from '../data/resultData';
 import type { SkillResult } from '../data/resultData';
-import { loadAssessmentResult } from '../api/assessment';
+import { loadAssessmentResult, fetchExamAttemptDetails } from '../api/assessment';
+import { TOPIC_META } from '../data/bktTopics';
+import { getRating, type SubjectResult } from '../data/resultData';
 import {
   Clock, CheckCircle2, XCircle, MinusCircle,
   ArrowRight, Download, TrendingUp, Sparkles, RotateCcw,
-  ArrowLeft,
+  ArrowLeft, Loader2,
 } from 'lucide-react';
 
 // ============================================================
@@ -63,20 +65,135 @@ function groupByDifficulty(skills: SkillResult[]) {
 export default function ResultPage() {
   const { subjectId } = useParams<{ subjectId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const attemptId = searchParams.get('attemptId');
 
-  // Ưu tiên kết quả thật (đã chấm qua ngân hàng câu hỏi + BKT) lưu từ QuizPage;
-  // nếu chưa làm bài (hoặc môn dùng mock như OOP) thì rơi về dữ liệu mock cũ.
-  const stored = subjectId ? loadAssessmentResult(subjectId) : null;
-  const result = stored
-    ? buildResultFromAssessment(subjectId!, stored)
-    : getResultBySubjectId(subjectId || '');
-
+  const [customResult, setCustomResult] = useState<SubjectResult | null>(null);
+  const [loading, setLoading] = useState(!!attemptId);
+  const [error, setError] = useState<string | null>(null);
   const [barsVisible, setBarsVisible] = useState(false);
 
+  // 1. Tải chi tiết lượt làm bài thi từ database nếu có attemptId
+  useEffect(() => {
+    if (!attemptId) return;
+
+    setLoading(true);
+    fetchExamAttemptDetails(attemptId)
+      .then((detail) => {
+        // Gom nhóm thống kê số câu đúng/tổng số câu theo từng topic
+        const topicStats: Record<string, { correct: number; total: number }> = {};
+        detail.answers.forEach((ans) => {
+          const topics = ans.topic_ids || [];
+          topics.forEach((t) => {
+            if (!topicStats[t]) {
+              topicStats[t] = { correct: 0, total: 0 };
+            }
+            topicStats[t].total += 1;
+            if (ans.is_correct) {
+              topicStats[t].correct += 1;
+            }
+          });
+        });
+
+        // Tạo danh sách kết quả kĩ năng tương ứng
+        const skills = Object.entries(topicStats).map(([topicId, stat]) => {
+          const meta = TOPIC_META[topicId];
+          const percent = Math.round((stat.correct / stat.total) * 100);
+          return {
+            name: meta?.name ?? topicId,
+            score: stat.correct,
+            total: stat.total,
+            percent: percent,
+            level: percent >= 70 ? 'Tốt' as const : percent >= 50 ? 'Trung bình' as const : 'Yếu' as const,
+            difficulty: meta?.difficulty ?? ('Trung bình' as const),
+          };
+        });
+
+        const totalScore = Math.round(detail.score * 100);
+        const timeMinutes = Math.max(1, Math.round(detail.durationMs / 60000));
+        const skipped = detail.answers.filter(ans => !ans.selected_option_ids || ans.selected_option_ids.length === 0).length;
+        const wrong = detail.totalQuestions - detail.correctCount - skipped;
+
+        const strengths = skills.filter((s) => s.level === 'Tốt').map((s) => s.name);
+        const weaknesses = skills.filter((s) => s.level === 'Yếu').map((s) => s.name);
+
+        const aiComment = weaknesses.length > 0
+          ? `Hệ thống ghi nhận bạn cần tập trung ôn tập ${weaknesses.length} chủ đề: ${weaknesses.slice(0, 3).join(', ')}${weaknesses.length > 3 ? '...' : ''}. Hãy luyện tập thêm để cải thiện điểm số.`
+          : 'Chúc mừng! Bạn đã hoàn thành rất tốt bài thi này. Hãy tiếp tục phát huy ở các lần làm bài tiếp theo.';
+
+        setCustomResult({
+          subjectId: subjectId || detail.courseId,
+          subjectName: detail.examName, // Hiển thị tên bài kiểm tra thay vì tên môn chung chung
+          icon: detail.courseIcon || "📝",
+          color: detail.courseColor || "primary",
+          totalScore,
+          totalMax: 100,
+          correct: detail.correctCount,
+          wrong,
+          skipped,
+          totalQuestions: detail.totalQuestions,
+          timeMinutes,
+          rating: getRating(totalScore),
+          ratingPercent: totalScore,
+          skills,
+          aiComment,
+          strengths,
+          weaknesses,
+        });
+      })
+      .catch((err) => {
+        console.error(err);
+        setError(err.message || 'Không thể tải chi tiết lượt làm bài.');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [attemptId, subjectId]);
+
+  // Kích hoạt hiệu ứng hiển thị thanh tiến trình sau khi tải xong
   useEffect(() => {
     const timer = setTimeout(() => setBarsVisible(true), 300);
     return () => clearTimeout(timer);
-  }, []);
+  }, [loading]);
+
+  // Ưu tiên kết quả thật lưu từ QuizPage (nếu thi trực tiếp), nếu không có và không xem lịch sử thì lấy mock
+  const stored = subjectId ? loadAssessmentResult(subjectId) : null;
+  const fallbackResult = stored
+    ? buildResultFromAssessment(subjectId!, stored)
+    : getResultBySubjectId(subjectId || '');
+
+  // Lựa chọn kết quả hiển thị (kết quả cũ hoặc kết quả từ lịch sử)
+  const result = attemptId ? customResult : fallbackResult;
+
+  // Gọi hook useCountUp trước tất cả các điều kiện return để đảm bảo thứ tự gọi hook ổn định
+  const scoreToAnimate = result?.totalScore ?? 0;
+  const correctToAnimate = result?.correct ?? 0;
+  const animatedScore = useCountUp(scoreToAnimate, 1500);
+  const animatedCorrect = useCountUp(correctToAnimate, 1200);
+
+  // ── 2. Hiển thị trạng thái đang tải lượt làm bài ──
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
+        <p className="text-sm text-text-secondary">Đang tải kết quả chi tiết của lượt thi...</p>
+      </div>
+    );
+  }
+
+  // ── 3. Hiển thị trạng thái khi gặp lỗi tải ──
+  if (error) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col items-center justify-center py-20 text-center">
+        <span className="text-5xl mb-4">⚠️</span>
+        <h2 className="text-xl font-bold text-text-primary mb-2">Lỗi tải kết quả chi tiết</h2>
+        <p className="text-sm text-text-secondary mb-6">{error}</p>
+        <Button variant="primary" onClick={() => window.location.reload()}>
+          Tải lại trang
+        </Button>
+      </div>
+    );
+  }
 
   // Guard: không tìm thấy kết quả
   if (!result) {
@@ -93,9 +210,6 @@ export default function ResultPage() {
       </div>
     );
   }
-
-  const animatedScore = useCountUp(result.totalScore, 1500);
-  const animatedCorrect = useCountUp(result.correct, 1200);
 
   // Radar chart data — chọn top 8 skills cho radar (tránh quá đông)
   const radarSkills = result.skills.length > 8
@@ -117,7 +231,7 @@ export default function ResultPage() {
       {/* Page header */}
       <div className="mb-6 flex items-center gap-3">
         <button
-          onClick={() => navigate('/quiz')}
+          onClick={() => navigate(attemptId ? '/exam-history' : '/quiz')}
           className="flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-gray-100 hover:text-text-primary"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -151,10 +265,10 @@ export default function ResultPage() {
                 <div className="flex flex-col items-center">
                   <div className="flex items-baseline gap-1">
                     <span className="text-6xl font-extrabold tracking-tight text-primary">
-                      {animatedScore}
+                      {Number(animatedScore.toFixed(2))}
                     </span>
-                    <span className="text-2xl font-semibold text-text-secondary">
-                      / {result.totalMax}
+                    <span className="text-2xl font-semibold text-text-secondary ml-1">
+                      điểm
                     </span>
                   </div>
                   <p className="mt-1 flex items-center gap-1.5 text-sm text-text-secondary">
