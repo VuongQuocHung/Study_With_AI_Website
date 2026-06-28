@@ -25,10 +25,12 @@ Two dataset modes are supported:
                          via an LLM (same backend contract as Stage 2); attaches a
                          labeling probability and splits on --min-confidence (0.8)
                          into a confident file + a low-confidence review file.
-                Stage 4  06_clean_split.py
+                Stage 4  06_clean.py
                          04_normalized → 05_curated
+                         Cleans/deduplicates into a single cleaned.json (no label
+                         split — records have no source difficulty).
                 Stage 5  07_classify_difficulty.py
-                         05_curated (unlabeled.json) → 06_llm_labeled
+                         05_curated (cleaned.json) → 06_llm_labeled
                 Stage 6  08_filter_confident.py
                          06_llm_labeled → 07_confident
 
@@ -115,20 +117,20 @@ _S1_IMAGES = SCRIPTS_DIR / "03_download_images.py"
 STAGE2_OUTPUT_NAME = "dataset_qa_all.json"  # written by qa_ingest.ingest_dir
 STAGE3_OUTPUT_NAME = "dataset_qa_normalized.json"  # written by 05_normalize_topics.py
 STAGE3_SCRIPT   = SCRIPTS_DIR / "05_normalize_topics.py"
-STAGE4_SCRIPT   = SCRIPTS_DIR / "06_clean_split.py"
+STAGE4_SCRIPT   = SCRIPTS_DIR / "06_clean.py"
 STAGE5_SCRIPT   = SCRIPTS_DIR / "07_classify_difficulty.py"
 STAGE6_SCRIPT   = SCRIPTS_DIR / "08_filter_confident.py"
 
 QA_JSON          = _EXAMS_AGGR / "dataset_qa_all.json"
 NORMALIZED_JSON  = _EXAMS_NORMALIZED / "dataset_qa_normalized.json"
-UNLABELED_JSON   = _EXAMS_CURATED / "unlabeled.json"
+CLEANED_JSON     = _EXAMS_CURATED / "cleaned.json"
 LLM_LABELED_JSON = _EXAMS_LLM_LABELED / "labeled_llm.json"
 
 STAGE_LABELS = {
     1: ("Standardize",         "01_raw → 02_standardized"),
     2: ("Build Q&A dataset",   "02_standardized → 03_aggregated"),
     3: ("Normalize topics",    "03_aggregated → 04_normalized"),
-    4: ("Clean & split",       "04_normalized → 05_curated"),
+    4: ("Clean",               "04_normalized → 05_curated"),
     5: ("Classify difficulty", "05_curated → 06_llm_labeled"),
     6: ("Filter by confidence", "06_llm_labeled → 07_confident"),
 }
@@ -350,7 +352,7 @@ def run_stage3(args: argparse.Namespace) -> None:
 
 
 def run_stage4(args: argparse.Namespace) -> None:
-    _header("Stage 4 — Clean & split  (04_normalized → 05_curated)")
+    _header("Stage 4 — Clean  (04_normalized → 05_curated)")
     if not NORMALIZED_JSON.exists():
         sys.exit(
             f"\n✗ Stage 4 requires {NORMALIZED_JSON}\n"
@@ -365,16 +367,16 @@ def run_stage4(args: argparse.Namespace) -> None:
 
 def run_stage5(args: argparse.Namespace) -> None:
     _header("Stage 5 — Classify difficulty  (05_curated → 06_llm_labeled)")
-    if not UNLABELED_JSON.exists():
+    if not CLEANED_JSON.exists():
         sys.exit(
-            f"\n✗ Stage 5 requires {UNLABELED_JSON}\n"
-            "  Run Stage 4 first to generate the unlabeled-records JSON."
+            f"\n✗ Stage 5 requires {CLEANED_JSON}\n"
+            "  Run Stage 4 first to generate the cleaned-records JSON."
         )
     LLM_LABELED_DIR.mkdir(parents=True, exist_ok=True)
     # -u: unbuffered stdout, so progress prints live even if this run is piped/redirected
     # (e.g. `| tee log.txt`) rather than only when stdout happens to be an interactive TTY.
     cmd = [sys.executable, "-u", str(STAGE5_SCRIPT),
-           "--input", str(UNLABELED_JSON), "--outdir", str(LLM_LABELED_DIR)]
+           "--input", str(CLEANED_JSON), "--outdir", str(LLM_LABELED_DIR)]
     if args.force:
         cmd.append("--force")
     _run(cmd)

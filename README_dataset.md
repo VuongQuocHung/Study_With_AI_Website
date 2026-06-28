@@ -23,9 +23,9 @@ algebra, and other STEM exam topics, built from Stanford CS230 exam papers, MIT
 |------|--------|------|
 | 37   | 141    | 90   |
 
-The 30 unlabeled records (GitHub source, no source-provided difficulty) go through
-an additional LLM-classification + confidence-filtering pass — see Stages 4 and 5
-below — before they're safe to treat as labels.
+The records carry no source-provided difficulty, so they go through an additional
+LLM-classification + confidence-filtering pass — see Stages 4–6 below — before
+they're safe to treat as labels.
 
 ---
 
@@ -108,9 +108,8 @@ MIT OCW search →  data/{exams,documents}/01_raw/
    (Stage 0)
 
 data/exams/01_raw/   →  02_standardized/  →  03_aggregated/      →  04_normalized/             →  05_curated/         →  06_llm_labeled/     →  07_confident/
-  PDFs + .md             clean Markdown        dataset_qa_all.json     dataset_qa_normalized.json     labeled.json            labeled_llm.json       confident_llm.json
-                         + local images                                (canonical topic/sub_topic)    unlabeled.json
-                                                                                                       rejected.json
+  PDFs + .md             clean Markdown        dataset_qa_all.json     dataset_qa_normalized.json     cleaned.json            labeled_llm.json       confident_llm.json
+                         + local images                                (canonical topic/sub_topic)    rejected.json
 ```
 
 | Stage | Script | What it does |
@@ -121,8 +120,8 @@ data/exams/01_raw/   →  02_standardized/  →  03_aggregated/      →  04_nor
 | 1c | `scripts/03_download_images.py` | Download remote images and rewrite links to local paths |
 | 2  | `scripts/04_build_qa_dataset.py` | Parse all Markdown files → unified JSON schema (auto-detects exam vs GitHub format; LLM fallback uses a cheap OpenAI model, no GPU) |
 | 3  | `scripts/05_normalize_topics.py` | Map free-form `topic`/`sub_topic` onto a fixed curated taxonomy (4 topics × canonical sub_topics) via an LLM (cheap OpenAI model, no GPU); preserves the originals as `topic_raw`/`sub_topic_raw`, attaches a labeling probability (`topic_confidence`, `sub_topic_confidence`, `label_confidence`), and splits on `--min-confidence` (default `0.8`) into a confident file + a low-confidence review file |
-| 4  | `scripts/06_clean_split.py` | Clean records, deduplicate, split into labeled / unlabeled / rejected |
-| 5  | `scripts/07_classify_difficulty.py` | Classify `unlabeled.json` via a local Ollama model (self-consistency sampling for a confidence score); checkpoints + resumes, since this is the slow, expensive stage |
+| 4  | `scripts/06_clean.py` | Clean records and deduplicate into a single `cleaned.json` (records have no source difficulty, so there's no label split); broken records go to `rejected.json` |
+| 5  | `scripts/07_classify_difficulty.py` | Classify `cleaned.json` via a local Ollama model (self-consistency sampling for a confidence score); checkpoints + resumes, since this is the slow, expensive stage |
 | 6  | `scripts/08_filter_confident.py` | Keep only Stage 5 records with `difficulty_confidence` above a cutoff (default `0.8`) — these are the ones safe to treat as a label |
 
 **Stage 5 also has a `.ipynb` twin** (`07_classify_difficulty.ipynb`) for Kaggle: it
@@ -230,14 +229,13 @@ adjusts paths accordingly.
 | `data/exams/03_aggregated/dataset_qa_all.json` | All 312 records, unified schema |
 | `data/exams/04_normalized/dataset_qa_normalized.json` | Stage 3 output — records with `topic`/`sub_topic` snapped to the curated taxonomy (originals kept as `topic_raw`/`sub_topic_raw`) whose `label_confidence` ≥ threshold (default `0.8`) → feeds Stage 4 |
 | `data/exams/04_normalized/dataset_qa_low_confidence.json` | Stage 3's low-confidence split (`label_confidence` < threshold) → review before trusting the label |
-| `data/exams/05_curated/labeled.json` | 268 records with gold difficulty labels → fine-tuning |
-| `data/exams/05_curated/unlabeled.json` | 30 records without labels → Stage 5 input |
-| `data/exams/05_curated/rejected.json` | 14 records too broken to use → inspection only |
-| `data/exams/06_llm_labeled/labeled_llm.json` | Stage 5 output — every unlabeled record, with `difficulty` + `difficulty_confidence` |
+| `data/exams/05_curated/cleaned.json` | Cleaned, de-duplicated records (no source difficulty) → Stage 5 input |
+| `data/exams/05_curated/rejected.json` | Records too broken to use (only written with `--keep-rejected`) → inspection only |
+| `data/exams/06_llm_labeled/labeled_llm.json` | Stage 5 output — every cleaned record, with `difficulty` + `difficulty_confidence` |
 | `data/exams/07_confident/confident_llm.json` | Stage 6 output — only records that cleared the confidence cutoff → safe to merge into fine-tuning |
 | `data/exams/07_confident/low_confidence_llm.json` | Stage 6's discard pile (only written with `--keep-rejected`) → inspection only |
 
-`confident_llm.json` is intentionally **not** auto-merged into `labeled.json` — decide
+`confident_llm.json` is intentionally **not** auto-merged into the training set — decide
 your own confidence cutoff and merge deliberately.
 
 ---
@@ -253,7 +251,7 @@ scripts/
 ├── 03_download_images.py                      # stage 1c: localise images
 ├── 04_build_qa_dataset.py                     # stage 2: Markdown → JSON (cheap OpenAI model, no GPU)
 ├── 05_normalize_topics.py                     # stage 3: snap topic/sub_topic to the curated taxonomy (LLM, no GPU)
-├── 06_clean_split.py                          # stage 4: clean, deduplicate, split
+├── 06_clean.py                                # stage 4: clean, deduplicate
 ├── 07_classify_difficulty.py / .ipynb         # stage 5: LLM difficulty classification (CLI / Kaggle)
 ├── 08_filter_confident.py                     # stage 6: keep only high-confidence LLM labels
 ├── kernel-metadata.classify-difficulty.json   # Kaggle push config (stage 5)
@@ -269,7 +267,7 @@ data/exams/
 ├── 02_standardized/          # stage 1 output: clean Markdown + images
 ├── 03_aggregated/            # stage 2 output: dataset_qa_all.json
 ├── 04_normalized/            # stage 3 output: dataset_qa_normalized.json
-├── 05_curated/               # stage 4 output: labeled / unlabeled / rejected
+├── 05_curated/               # stage 4 output: cleaned / rejected
 ├── 06_llm_labeled/           # stage 5 output: labeled_llm.json
 └── 07_confident/             # stage 6 output: confident_llm.json
 ```

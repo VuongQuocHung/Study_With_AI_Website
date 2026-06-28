@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Stage 5 — classify difficulty for unlabeled exam records via a local Ollama model.
+Stage 5 — classify difficulty for cleaned exam records via a local Ollama model.
 
 CLI twin of 07_classify_difficulty.ipynb for headless/automated runs. run.py calls
 this directly so progress streams live to the terminal — nbconvert only writes a
@@ -25,13 +25,13 @@ ROOT = SCRIPTS_DIR.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import classify_difficulty as cd
 
-DEFAULT_INPUT  = ROOT / "data" / "exams" / "05_curated" / "unlabeled.json"
+DEFAULT_INPUT  = ROOT / "data" / "exams" / "05_curated" / "cleaned.json"
 DEFAULT_OUTDIR = ROOT / "data" / "exams" / "06_llm_labeled"
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Classify difficulty for unlabeled exam records.")
-    ap.add_argument("--input", default=str(DEFAULT_INPUT), help="Path to unlabeled.json.")
+    ap = argparse.ArgumentParser(description="Classify difficulty for cleaned exam records.")
+    ap.add_argument("--input", default=str(DEFAULT_INPUT), help="Path to cleaned.json.")
     ap.add_argument("--outdir", default=str(DEFAULT_OUTDIR), help="Directory to write labeled_llm.json into.")
     ap.add_argument("--model", default="deepseek-r1:8b", help="Ollama model name.")
     ap.add_argument("--host", default="http://localhost:11434", help="Ollama server URL.")
@@ -50,7 +50,7 @@ def main() -> None:
 
     with open(input_path, encoding="utf-8") as f:
         records = json.load(f)
-    print(f"Loaded {len(records)} unlabeled records from: {input_path}")
+    print(f"Loaded {len(records)} cleaned records from: {input_path}")
 
     # Preflight: fail fast and loud if `model` isn't actually reachable/pulled, instead
     # of burning through k x N silent per-sample failures (see classify_difficulty.py —

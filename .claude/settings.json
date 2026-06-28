@@ -33,7 +33,10 @@
       "Bash(python3 scripts/05_normalize_topics.py --backend mock --no-save)",
       "Bash(python3 scripts/run.py --dataset exams)",
       "Bash(python3 -m py_compile scripts/run.py scripts/05_normalize_topics.py)",
-      "Bash(python3 scripts/05_normalize_topics.py --backend mock --no-save --min-confidence 0.0)"
+      "Bash(python3 scripts/05_normalize_topics.py --backend mock --no-save --min-confidence 0.0)",
+      "Bash(python3 scripts/06_clean.py data/exams/04_normalized/dataset_qa_normalized.json --outdir /tmp/claude-1000/-home-wanderer210-Documents-AI-C2-App-164/420ecba2-c862-4449-bff5-c6f31097277b/scratchpad/curated_test --keep-rejected)",
+      "Bash(python3 scripts/06_clean.py data/exams/04_normalized/dataset_qa_normalized.json --outdir data/exams/05_curated)",
+      "Bash(python3 -m py_compile scripts/06_clean.py scripts/07_classify_difficulty.py scripts/run.py)"
     ]
   },
   "hooks": {
