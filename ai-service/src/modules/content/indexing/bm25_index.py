@@ -20,10 +20,22 @@ from pathlib import Path
 import numpy as np
 from rank_bm25 import BM25Okapi
 
-from core.logger import get_logger
-from models.schemas import Chunk, SearchResult
+from src.modules.content.core.logger import get_logger
+from src.modules.content.models.schemas import Chunk, SearchResult
 
 logger = get_logger(__name__)
+
+
+class _LegacyBM25Unpickler(pickle.Unpickler):
+    """Load BM25 pickle files created before content imports were namespaced."""
+
+    _MODULE_ALIASES = {
+        "models.schemas": "src.modules.content.models.schemas",
+    }
+
+    def find_class(self, module: str, name: str):
+        module = self._MODULE_ALIASES.get(module, module)
+        return super().find_class(module, name)
 
 
 class BM25Index:
@@ -187,7 +199,8 @@ class BM25Index:
 
         try:
             with open(load_path, "rb") as f:
-                data = pickle.load(f)  # noqa: S301
+                # data = pickle.load(f)
+                data = _LegacyBM25Unpickler(f).load()  # noqa: S301
 
             if "bm25" not in data or "chunks" not in data:
                 raise ValueError("File không chứa BM25 index hợp lệ.")
@@ -201,7 +214,13 @@ class BM25Index:
                 load_path, len(self._chunks),
             )
 
-        except (pickle.UnpicklingError, KeyError, EOFError) as exc:
+        except (
+            pickle.UnpicklingError,
+            KeyError,
+            EOFError,
+            ModuleNotFoundError,
+            AttributeError,
+        ) as exc:
             raise ValueError(
                 f"File không phải BM25 index hợp lệ: {exc}"
             ) from exc

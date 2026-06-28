@@ -22,9 +22,9 @@ from dataclasses import replace
 import cohere
 import requests
 
-from core.config import get_settings
-from core.logger import get_logger
-from models.schemas import SearchResult
+from src.modules.content.core.config import get_settings
+from src.modules.content.core.logger import get_logger
+from src.modules.content.models.schemas import SearchResult
 
 logger = get_logger(__name__)
 

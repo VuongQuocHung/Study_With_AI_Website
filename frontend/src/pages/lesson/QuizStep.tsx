@@ -78,7 +78,6 @@ export default function QuizStep({ questions, topicId }: Props) {
 
   const q = questions[currentQ];
   const isCorrect = checked && selected === q?.correctAnswer;
-  const isWrong = checked && selected !== q?.correctAnswer;
   const total = questions.length;
   const correctCount = Object.entries(answers).filter(
     ([qId, ans]) => questions.find((qq) => qq.id === qId)?.correctAnswer === ans

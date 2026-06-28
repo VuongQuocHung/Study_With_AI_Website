@@ -17,10 +17,10 @@ from qdrant_client.models import (
     VectorParams,
 )
 
-from core.config import get_settings
-from core.logger import get_logger
-from models.schemas import Chunk, SearchResult
-from vectordb.base import AbstractVectorDB
+from src.modules.content.core.config import get_settings
+from src.modules.content.core.logger import get_logger
+from src.modules.content.models.schemas import Chunk, SearchResult
+from src.modules.content.vectordb.base import AbstractVectorDB
 
 logger = get_logger(__name__)
 

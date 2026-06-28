@@ -1,4 +1,4 @@
-# 🎨 Design System — Hệ thống Học tập Sinh viên (PTIT)
+# 🎨 Design System — Hệ thống Học tập Sinh viên (VinUni)
 
 > Tài liệu mô tả chi tiết hệ thống thiết kế (Design System) cho ứng dụng học tập sinh viên, lấy cảm hứng từ S-Link PTIT.
 

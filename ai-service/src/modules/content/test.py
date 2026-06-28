@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 
-from rag_engine import RAGEngine
+from src.modules.content.rag_engine import RAGEngine
 
 _EXIT_COMMANDS = {"exit", "quit", ":q"}
 
