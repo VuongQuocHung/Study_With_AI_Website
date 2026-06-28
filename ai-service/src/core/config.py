@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     # ── Server ──
     APP_ENV: str = "development"
     DEBUG: bool | str = True
-    ALLOWED_ORIGINS: list[str] = ["http://localhost:5173"]
+    ALLOWED_ORIGINS: list[str] = ["http://localhost:5173", "https://c2-app-164.onrender.com"]
 
     # ── MongoDB Atlas ──
     MONGODB_URL: str = ""

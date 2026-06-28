@@ -14,7 +14,7 @@ const port = 8000
 
 // Cấu hình CORS để hỗ trợ gửi nhận Cookie (credentials: true)
 app.use(cors({
-  origin: ['http://localhost:5173'],
+  origin: ['http://localhost:5173', 'https://c2-app-164.onrender.com'],
   credentials: true
 }));
 
