@@ -191,7 +191,11 @@ export default function SubjectListPage() {
                   <div className="mb-4 space-y-2 mt-auto">
                     <p className="text-xs font-semibold text-text-secondary uppercase">Các kỳ thi:</p>
                     {subject.exams.map((exam: any, idx: number) => (
-                      <div key={idx} className="flex items-center justify-between bg-surface-hover rounded-lg p-2 border border-border/50">
+                      <div
+                        key={idx}
+                        onClick={() => navigate(`/quiz/${subject.id}?examId=${exam.id}`)}
+                        className="flex items-center justify-between bg-surface-hover rounded-lg p-2 border border-border/50 hover:border-primary/50 cursor-pointer transition-all hover:bg-surface-hover/80"
+                      >
                         <span className="text-sm font-medium text-text-primary">{exam.name}</span>
                         <div className="flex items-center gap-3 text-xs text-text-secondary">
                           <span className="flex items-center gap-1">

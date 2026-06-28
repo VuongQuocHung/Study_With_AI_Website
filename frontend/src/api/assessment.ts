@@ -27,6 +27,7 @@ export interface AssessmentQuestion {
 export interface AssessmentResponse {
   subject: string;
   questions: AssessmentQuestion[];
+  duration?: number;
 }
 
 export interface AssessmentResultItem {
@@ -62,6 +63,12 @@ export async function fetchAssessment(subject: string): Promise<AssessmentRespon
   return res.json();
 }
 
+export async function fetchExamQuestions(examId: string): Promise<AssessmentResponse> {
+  const res = await fetch(`http://localhost:8000/courses/exams/${examId}/questions`);
+  if (!res.ok) throw new Error(`Không tải được đề thi (${res.status})`);
+  return res.json();
+}
+
 export async function submitAssessment(
   subject: string,
   answers: { question_id: string; selected: string }[],
@@ -72,6 +79,19 @@ export async function submitAssessment(
     body: JSON.stringify({ student_id: getOrCreateStudentId(), subject, answers }),
   });
   if (!res.ok) throw new Error(`Không nộp được bài (${res.status})`);
+  return res.json();
+}
+
+export async function submitExam(
+  examId: string,
+  answers: { question_id: string; selected: string }[],
+): Promise<AssessmentSubmitResponse> {
+  const res = await fetch(`http://localhost:8000/courses/exams/${examId}/submit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ student_id: getOrCreateStudentId(), answers }),
+  });
+  if (!res.ok) throw new Error(`Không nộp được bài thi (${res.status})`);
   return res.json();
 }
 

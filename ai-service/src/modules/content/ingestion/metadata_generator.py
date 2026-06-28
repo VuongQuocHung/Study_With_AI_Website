@@ -219,7 +219,7 @@ class LLMMetadataGenerator:
             parts.append(f"Tiêu đề section: {chunk.section_title}")
 
         parts.append(f"Nội dung chunk:\n\n{chunk.content}")
-        parts.append(f"Id môn học: {chunk.metadata.get("id_subject")}")
+        parts.append(f"Id môn học: {chunk.metadata.get('id_subject')}")
         parts.append(f"Chunk thuộc file: {chunk.doc_id}")
 
         return "\n\n".join(parts)
