@@ -10,6 +10,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
+
 const difficultyVariant = {
   'Cơ bản': 'success' as const,
   'Trung bình': 'warning' as const,
@@ -37,7 +39,7 @@ export default function SubjectListPage() {
     // Hàm gọi API lấy danh sách môn học từ backend
     const fetchCourses = async () => {
       try {
-        const res = await fetch('http://localhost:8000/courses', {
+        const res = await fetch(`${BACKEND_URL}/courses`, {
           credentials: 'include'
         });
         const data = await res.json();
@@ -202,9 +204,8 @@ export default function SubjectListPage() {
                             {subject.exams.map((exam: any, idx: number) => (
                               <label
                                 key={exam.id || idx}
-                                className={`flex items-start gap-2.5 bg-surface-hover rounded-lg p-2.5 border cursor-pointer transition-all hover:bg-surface-hover/80 ${
-                                  selectedId === exam.id ? 'border-primary bg-primary/5 shadow-sm' : 'border-border/50'
-                                }`}
+                                className={`flex items-start gap-2.5 bg-surface-hover rounded-lg p-2.5 border cursor-pointer transition-all hover:bg-surface-hover/80 ${selectedId === exam.id ? 'border-primary bg-primary/5 shadow-sm' : 'border-border/50'
+                                  }`}
                               >
                                 <input
                                   type="radio"

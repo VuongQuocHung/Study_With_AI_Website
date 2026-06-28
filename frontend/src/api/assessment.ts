@@ -2,7 +2,8 @@
 // API Client — Assessment & BKT (ai-service backend)
 // ============================================================
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001';
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 const STUDENT_ID_KEY = 'student_id';
 
 export function getOrCreateStudentId(): string {
@@ -78,7 +79,7 @@ export async function fetchAssessment(subject: string): Promise<AssessmentRespon
 }
 
 export async function fetchExamQuestions(examId: string): Promise<AssessmentResponse> {
-  const res = await fetch(`http://localhost:8000/courses/exams/${examId}/questions`, {
+  const res = await fetch(`${BACKEND_URL}/courses/exams/${examId}/questions`, {
     credentials: 'include'
   });
   if (!res.ok) throw new Error(`Không tải được đề thi (${res.status})`);
@@ -104,7 +105,7 @@ export async function submitExam(
   answers: { question_id: string; selected: string }[],
   durationMs?: number, // Truyền thời gian làm bài (ms)
 ): Promise<AssessmentSubmitResponse> {
-  const res = await fetch(`http://localhost:8000/courses/exams/${examId}/submit`, {
+  const res = await fetch(`${BACKEND_URL}/courses/exams/${examId}/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -284,7 +285,7 @@ export interface ExamHistoryItem {
 export async function fetchExamHistory(studentId?: string): Promise<ExamHistoryItem[]> {
   const id = studentId || getOrCreateStudentId();
   // Gọi tới endpoint Express backend
-  const res = await fetch(`http://localhost:8000/courses/exams/attempts/history?student_id=${id}`, {
+  const res = await fetch(`${BACKEND_URL}/courses/exams/attempts/history?student_id=${id}`, {
     credentials: 'include'
   });
   if (!res.ok) throw new Error(`Không tải được lịch sử làm bài (${res.status})`);
@@ -320,7 +321,7 @@ export interface ExamAttemptDetails {
 }
 
 export async function fetchExamAttemptDetails(attemptId: string): Promise<ExamAttemptDetails> {
-  const res = await fetch(`http://localhost:8000/courses/exams/attempts/${attemptId}`, {
+  const res = await fetch(`${BACKEND_URL}/courses/exams/attempts/${attemptId}`, {
     credentials: 'include'
   });
   if (!res.ok) throw new Error(`Không tải được chi tiết lượt làm bài (${res.status})`);
