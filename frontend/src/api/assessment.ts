@@ -171,7 +171,11 @@ export async function fetchBktDashboard(studentId?: string): Promise<BktDashboar
 // ── Study plan (BKT → FSRS bridge, khớp StudyPlanResponse trong ai-service) ──
 export interface ScheduledReviewItem {
   skill_id: string;
+  skill_name: string | null;
   subject: string | null;
+  subject_name: string | null;
+  subject_icon: string | null;
+  subject_color: string | null;
   level: string;
   p_mastery: number;
   next_review: string; // ISO datetime
@@ -182,7 +186,11 @@ export interface ScheduledReviewItem {
 
 export interface OptionalReviewItem {
   skill_id: string;
+  skill_name: string | null;
   subject: string | null;
+  subject_name: string | null;
+  subject_icon: string | null;
+  subject_color: string | null;
   level: string;
   p_mastery: number;
   last_reviewed_at: string | null; // ISO datetime

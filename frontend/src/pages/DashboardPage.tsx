@@ -7,17 +7,15 @@ import {
 import { vi } from 'date-fns/locale';
 import { Card, Badge, Button, Tag } from '../components/ui';
 import {
-  dashboardStats, dailyTasks as initialTasks, topicProgressData,
+  dashboardStats, topicProgressData,
   calendarEvents, upcomingEvents, recentActivities,
 } from '../data/dashboardData';
 import type { DailyTask, TaskType } from '../data/dashboardData';
-import { fetchBktDashboard } from '../api/assessment';
-import type { BktDashboardResponse } from '../api/assessment';
-import { TOPIC_META } from '../data/bktTopics';
+import { fetchStudyPlan } from '../api/assessment';
 import {
   Flame, BookOpen, Timer, TrendingUp, ChevronRight,
   CheckCircle2, Circle, ChevronDown, ChevronUp,
-  ArrowRight, Calendar, Clock, Sparkles, Target, Loader2,
+  ArrowRight, Calendar, Clock, Sparkles, Target, Loader2, Folder,
 } from 'lucide-react';
 
 // ============================================================
@@ -201,9 +199,10 @@ function MiniCalendar() {
 interface TaskItemProps {
   task: DailyTask;
   onToggle: (id: string) => void;
+  onStart?: (id: string) => void;
 }
 
-function TaskItem({ task, onToggle }: TaskItemProps) {
+function TaskItem({ task, onToggle, onStart }: TaskItemProps) {
   const typeInfo = taskTypeConfig[task.type];
   const isCompleted = task.status === 'completed';
 
@@ -249,7 +248,12 @@ function TaskItem({ task, onToggle }: TaskItemProps) {
 
       {/* Action */}
       {!isCompleted && (
-        <Button variant="ghost" size="sm" className="!px-2 !py-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          className="!px-2 !py-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+          onClick={() => onStart?.(task.id)}
+        >
           Làm ngay <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       )}
@@ -267,23 +271,66 @@ function TaskItem({ task, onToggle }: TaskItemProps) {
 // ============================================================
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const [tasks, setTasks] = useState<DailyTask[]>(initialTasks);
+  const [tasks, setTasks] = useState<DailyTask[]>([]);
   const [showCompleted, setShowCompleted] = useState(true);
+  const [studyPlanLoading, setStudyPlanLoading] = useState(true);
 
-  // Dữ liệu BKT thật — topic còn yếu của sinh viên, tổng hợp từ các lần làm
-  // bài đánh giá năng lực / quiz đã nộp (xem assessment_router.py).
-  const [bktData, setBktData] = useState<BktDashboardResponse | null>(null);
-  const [bktLoading, setBktLoading] = useState(true);
+  // State cho accordion của các môn học trong "Tuần này cần làm"
+  const [expandedCourses, setExpandedCourses] = useState<Record<string, boolean>>({});
+
+  const toggleCourse = (subject: string) => {
+    setExpandedCourses(prev => ({ ...prev, [subject]: !prev[subject] }));
+  };
 
   useEffect(() => {
-    fetchBktDashboard()
-      .then(setBktData)
-      .catch(() => setBktData(null))
-      .finally(() => setBktLoading(false));
+    let cancelled = false;
+    fetchStudyPlan()
+      .then((res) => {
+        if (cancelled) return;
+        
+        // Lấy toàn bộ scheduled topics, xếp mức weak (p_mastery thấp) lên đầu
+        const dueTopics = [...res.scheduled]
+          .sort((a, b) => a.p_mastery - b.p_mastery);
+
+        const mappedTasks: DailyTask[] = dueTopics.map((item, index) => {
+          return {
+            id: item.skill_id,
+            type: 'quiz', // Mặc định hiển thị là quiz
+            title: `Ôn tập: ${item.skill_name || item.skill_id} (${item.level})`,
+            subject: item.subject_name || item.subject || 'Khác',
+            subjectColor: item.level === 'Yếu' ? 'danger' : item.level === 'Trung bình' ? 'warning' : 'success',
+            estimatedMinutes: 15,
+            status: 'pending'
+          };
+        });
+        setTasks(mappedTasks);
+      })
+      .catch((err) => console.error(err))
+      .finally(() => { if (!cancelled) setStudyPlanLoading(false); });
+
+    return () => { cancelled = true; };
   }, []);
 
   const pendingTasks = useMemo(() => tasks.filter((t) => t.status === 'pending'), [tasks]);
   const completedTasks = useMemo(() => tasks.filter((t) => t.status === 'completed'), [tasks]);
+
+  const groupedPendingTasks = useMemo(() => {
+    const groups: Record<string, DailyTask[]> = {};
+    pendingTasks.forEach(t => {
+      if (!groups[t.subject]) groups[t.subject] = [];
+      groups[t.subject].push(t);
+    });
+    return groups;
+  }, [pendingTasks]);
+
+  const groupedCompletedTasks = useMemo(() => {
+    const groups: Record<string, DailyTask[]> = {};
+    completedTasks.forEach(t => {
+      if (!groups[t.subject]) groups[t.subject] = [];
+      groups[t.subject].push(t);
+    });
+    return groups;
+  }, [completedTasks]);
 
   function toggleTask(id: string) {
     setTasks((prev) =>
@@ -375,13 +422,13 @@ export default function DashboardPage() {
       </div>
 
       {/* ═══════════════════════════════════════════════════
-          ROW 2 — Today's Tasks
+          ROW 2 — Weekly Tasks
          ═══════════════════════════════════════════════════ */}
       <Card padding="lg">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-bold tracking-tight text-text-primary">
-              📋 Hôm nay cần làm
+              📋 Tuần này cần làm
             </h2>
             <Badge variant="danger">{pendingTasks.length} còn lại</Badge>
           </div>
@@ -390,104 +437,96 @@ export default function DashboardPage() {
           </span>
         </div>
 
-        {/* Pending tasks */}
-        <div className="space-y-2">
-          {pendingTasks.map((task) => (
-            <TaskItem key={task.id} task={task} onToggle={toggleTask} />
-          ))}
-        </div>
-
-        {/* Completed section (collapsible) */}
-        {completedTasks.length > 0 && (
-          <div className="mt-4">
-            <button
-              onClick={() => setShowCompleted(!showCompleted)}
-              className="flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors mb-2"
-            >
-              {showCompleted ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-              Đã hoàn thành ({completedTasks.length})
-            </button>
-
-            {showCompleted && (
-              <div className="space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
-                {completedTasks.map((task) => (
-                  <TaskItem key={task.id} task={task} onToggle={toggleTask} />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </Card>
-
-      {/* ═══════════════════════════════════════════════════
-          ROW 2.5 — Topic cần ôn tập (theo BKT)
-         ═══════════════════════════════════════════════════ */}
-      <Card padding="lg">
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Target className="h-5 w-5 text-danger" />
-            <h2 className="text-lg font-bold tracking-tight text-text-primary">
-              Topic cần ôn tập (theo BKT)
-            </h2>
-          </div>
-          {bktData && bktData.priority_review.length > 0 && (
-            <span className="text-xs text-text-secondary">
-              Năng lực tổng quan: {Math.round(bktData.overall_mastery * 100)}%
-            </span>
-          )}
-        </div>
-
-        {bktLoading ? (
+        {studyPlanLoading ? (
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-secondary">
-            <Loader2 className="h-4 w-4 animate-spin" /> Đang tải dữ liệu BKT...
+            <Loader2 className="h-4 w-4 animate-spin" /> Đang tải danh sách bài tập...
           </div>
-        ) : !bktData || bktData.priority_review.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
-            <p className="text-sm text-text-secondary">
-              Chưa có dữ liệu năng lực. Hãy hoàn thành một bài thi hoặc bài luyện tập để hệ thống
-              xác định các topic bạn cần ôn tập.
-            </p>
-            <Button variant="primary" size="sm" onClick={() => navigate('/quiz')}>
-              Làm bài thi ngay <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
+        ) : tasks.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <Sparkles className="h-10 w-10 text-text-secondary/50 mb-3" />
+            <p className="text-sm font-semibold text-text-primary mb-1">Tuần này thảnh thơi!</p>
+            <p className="text-xs text-text-secondary">Hiện tại không có chủ đề nào cần ôn tập gấp.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {bktData.priority_review.map((item) => {
-              const meta = TOPIC_META[item.skill_id];
-              const variant = item.level === 'Yếu' ? 'danger' : item.level === 'Trung bình' ? 'warning' : 'success';
-              return (
-                <div
-                  key={item.skill_id}
-                  className="rounded-xl border border-border p-3.5 transition-colors hover:bg-gray-50/50"
+          <>
+            {/* Pending tasks */}
+            <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2 scrollbar-thin">
+              {Object.entries(groupedPendingTasks).map(([subject, subjectTasks]) => {
+                const isExpanded = !!expandedCourses[subject];
+                return (
+                  <div key={subject} className="space-y-2">
+                    <button 
+                      onClick={() => toggleCourse(subject)}
+                      className="w-full text-left text-sm font-semibold text-text-primary flex items-center justify-between border-b border-border pb-1 mb-2 hover:text-primary transition-colors"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Folder className="h-4 w-4 text-primary" />
+                        {subject}
+                      </span>
+                      {isExpanded ? <ChevronUp className="h-4 w-4 text-text-secondary" /> : <ChevronDown className="h-4 w-4 text-text-secondary" />}
+                    </button>
+                    {isExpanded && (
+                      <div className="space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                        {subjectTasks.map((task) => (
+                          <TaskItem key={task.id} task={task} onToggle={toggleTask} onStart={() => navigate(`/lesson/${task.id}`)} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Completed section (collapsible) */}
+            {completedTasks.length > 0 && (
+              <div className="mt-4">
+                <button
+                  onClick={() => setShowCompleted(!showCompleted)}
+                  className="flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors mb-2"
                 >
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-text-primary truncate">
-                      {meta?.name ?? item.skill_id}
-                    </span>
-                    <Badge variant={variant}>{item.level}</Badge>
+                  {showCompleted ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                  Đã hoàn thành ({completedTasks.length})
+                </button>
+
+                {showCompleted && (
+                  <div className="space-y-4 animate-in fade-in slide-in-from-top-1 duration-200 mt-3 max-h-[300px] overflow-y-auto pr-2 scrollbar-thin">
+                    {Object.entries(groupedCompletedTasks).map(([subject, subjectTasks]) => {
+                      const key = `completed-${subject}`;
+                      const isExpanded = !!expandedCourses[key];
+                      return (
+                        <div key={subject} className="space-y-2">
+                          <button 
+                            onClick={() => toggleCourse(key)}
+                            className="w-full text-left text-sm font-semibold text-text-primary flex items-center justify-between border-b border-border pb-1 mb-2 hover:text-primary transition-colors"
+                          >
+                            <span className="flex items-center gap-1.5">
+                              <Folder className="h-4 w-4 text-primary" />
+                              {subject}
+                            </span>
+                            {isExpanded ? <ChevronUp className="h-4 w-4 text-text-secondary" /> : <ChevronDown className="h-4 w-4 text-text-secondary" />}
+                          </button>
+                          {isExpanded && (
+                            <div className="space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                              {subjectTasks.map((task) => (
+                                <TaskItem key={task.id} task={task} onToggle={toggleTask} />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                  <p className="text-[11px] text-text-secondary mb-2">
-                    {item.subject ?? 'Chưa phân loại'} · {item.attempts} lần làm bài
-                  </p>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
-                    <div
-                      className={`h-full rounded-full ${
-                        variant === 'danger' ? 'bg-danger' : variant === 'warning' ? 'bg-warning' : 'bg-success'
-                      }`}
-                      style={{ width: `${Math.round(item.p_mastery * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </Card>
+
 
       {/* ═══════════════════════════════════════════════════
           ROW 3 — Topic Progress (60%) + Calendar (40%)

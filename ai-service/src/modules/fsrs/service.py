@@ -150,6 +150,9 @@ class FSRSService:
         scheduled: list[StudyPlanScheduledItem] = []
         optional: list[StudyPlanOptionalItem] = []
 
+        course_infos = {}
+        topic_names = {}
+
         for doc in docs:
             bkt = doc.get("bkt") or {}
             fsrs = doc.get("fsrs") or {}
@@ -159,13 +162,25 @@ class FSRSService:
             course_id = to_public_id(doc.get("course_id", ""))
             level_name = level_vi.get(mastery_level, "Yếu")
 
+            if course_id not in course_infos:
+                c_info = self.repository.get_course_info(course_id) or {}
+                course_infos[course_id] = {
+                    "name": c_info.get("name", "Môn học không xác định"),
+                    "icon": c_info.get("icon", "📚"),
+                    "color": c_info.get("color", "primary"),
+                }
+            if topic_id not in topic_names:
+                topic_names[topic_id] = self.repository.get_topic_name(topic_id) or topic_id
+
+            ci = course_infos[course_id]
+            t_name = topic_names[topic_id]
+
             if mastery_level in {"very_good", "excellent"}:
                 # Optional — topic đã chắc
                 last_review = fsrs.get("last_review_at")
                 last_review_str = last_review.isoformat() if last_review else None
                 is_stale = False
                 if last_review:
-                    days_since = (now - last_review).days if hasattr(last_review, 'days') else 0
                     try:
                         days_since = (now - last_review).days
                     except Exception:
@@ -174,7 +189,11 @@ class FSRSService:
 
                 optional.append(StudyPlanOptionalItem(
                     skill_id=topic_id,
+                    skill_name=t_name,
                     subject=course_id,
+                    subject_name=ci["name"],
+                    subject_icon=ci["icon"],
+                    subject_color=ci["color"],
                     level=level_name,
                     p_mastery=round(p_know, 4),
                     last_reviewed_at=last_review_str,
@@ -187,7 +206,11 @@ class FSRSService:
 
                 scheduled.append(StudyPlanScheduledItem(
                     skill_id=topic_id,
+                    skill_name=t_name,
                     subject=course_id,
+                    subject_name=ci["name"],
+                    subject_icon=ci["icon"],
+                    subject_color=ci["color"],
                     level=level_name,
                     p_mastery=round(p_know, 4),
                     next_review=next_review_str,

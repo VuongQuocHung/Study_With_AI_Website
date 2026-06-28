@@ -73,7 +73,11 @@ class StudyPlanScheduledItem(BaseModel):
     """Topic cần ôn (yếu/trung bình/tốt), có lịch FSRS."""
 
     skill_id: str
+    skill_name: str | None = None
     subject: str | None = None
+    subject_name: str | None = None
+    subject_icon: str | None = None
+    subject_color: str | None = None
     level: str
     p_mastery: float
     next_review: str  # ISO datetime
@@ -86,7 +90,11 @@ class StudyPlanOptionalItem(BaseModel):
     """Topic đã chắc (very_good/excellent), ôn thêm nếu muốn."""
 
     skill_id: str
+    skill_name: str | None = None
     subject: str | None = None
+    subject_name: str | None = None
+    subject_icon: str | None = None
+    subject_color: str | None = None
     level: str
     p_mastery: float
     last_reviewed_at: str | None = None
