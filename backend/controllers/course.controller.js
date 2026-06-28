@@ -93,7 +93,7 @@ module.exports.getExamQuestions = async (req, res) => {
 module.exports.submitExam = async (req, res) => {
   try {
     const { examId } = req.params;
-    const { student_id, answers } = req.body; // answers: [ { question_id, selected } ]
+    const { student_id, answers, duration_ms } = req.body; // answers: [ { question_id, selected } ], duration_ms: thời gian làm bài (ms)
     
     // 1. Tìm thông tin kỳ thi
     const exam = await Exam.findOne({ _id: examId }).lean();
@@ -194,9 +194,10 @@ module.exports.submitExam = async (req, res) => {
           response_time_ms: 0
         };
       }),
-      started_at: new Date(Date.now() - 30 * 60 * 1000), // Giả lập thời gian làm bài 30 phút
+      // Tính toán thời gian thực tế (mặc định 30 phút nếu không truyền lên)
+      started_at: new Date(Date.now() - (duration_ms || 30 * 60 * 1000)),
       submitted_at: new Date(),
-      duration_ms: 30 * 60 * 1000
+      duration_ms: duration_ms || (30 * 60 * 1000)
     });
     
     await attempt.save();
@@ -212,6 +213,68 @@ module.exports.submitExam = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
+    res.status(500).json({ message: "Lỗi server" });
+  }
+};
+
+// API lấy lịch sử làm bài thi của học sinh
+module.exports.getExamHistory = async (req, res) => {
+  try {
+    const { student_id } = req.query;
+
+    // Kiểm tra xem đầu vào có student_id không
+    if (!student_id) {
+      return res.status(400).json({ message: "Thiếu student_id" });
+    }
+
+    // 1. Tìm tất cả các lượt làm bài của học sinh này, xếp mới nhất lên đầu
+    const attempts = await ExamAttempt.find({ user_id: student_id })
+      .sort({ submitted_at: -1 })
+      .lean();
+
+    // Nếu học sinh chưa từng làm bài thi nào, trả về mảng rỗng
+    if (!attempts || attempts.length === 0) {
+      return res.json([]);
+    }
+
+    // 2. Lấy danh sách ID kỳ thi và môn học từ các lượt làm bài để truy vấn tên hiển thị
+    const examIds = [...new Set(attempts.map(a => a.exam_id))];
+    const courseIds = [...new Set(attempts.map(a => a.course_id))];
+
+    // Lấy song song dữ liệu Exams và Courses để tối ưu hiệu năng
+    const [exams, courses] = await Promise.all([
+      Exam.find({ _id: { $in: examIds } }).lean(),
+      Course.find({ _id: { $in: courseIds } }).lean()
+    ]);
+
+    // Tạo Map để tra cứu nhanh hơn, tránh việc duyệt O(N^2)
+    const examsMap = new Map(exams.map(e => [e._id, e]));
+    const coursesMap = new Map(courses.map(c => [c._id, c]));
+
+    // 3. Map thông tin tên kỳ thi và môn học vào từng lượt làm bài
+    const formattedHistory = attempts.map(attempt => {
+      const exam = examsMap.get(attempt.exam_id);
+      const course = coursesMap.get(attempt.course_id);
+
+      return {
+        id: attempt._id,
+        examId: attempt.exam_id,
+        examName: exam ? exam.name : "Kỳ thi không xác định",
+        courseName: course ? course.name : "Môn học không xác định",
+        attemptNumber: attempt.attempt_number,
+        status: attempt.status,
+        score: attempt.score,
+        totalQuestions: attempt.total_questions,
+        correctCount: attempt.correct_count,
+        accuracy: attempt.accuracy,
+        submittedAt: attempt.submitted_at,
+        durationMs: attempt.duration_ms
+      };
+    });
+
+    res.json(formattedHistory);
+  } catch (error) {
+    console.error("Lỗi khi lấy lịch sử bài thi:", error);
     res.status(500).json({ message: "Lỗi server" });
   }
 };

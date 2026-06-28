@@ -3,6 +3,7 @@ const router = express.Router();
 const controller = require('../controllers/course.controller');
 
 router.get('/', controller.getCourses);
+router.get('/exams/attempts/history', controller.getExamHistory);
 router.get('/exams/:examId/questions', controller.getExamQuestions);
 router.post('/exams/:examId/submit', controller.submitExam);
 

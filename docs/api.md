@@ -292,6 +292,44 @@ Dịch vụ backend được xây dựng trên **Node.js + Express** và kết n
     }
     ```
 
+### 2.7. Lấy lịch sử làm bài thi (Get Exam History)
+*   **Endpoint**: `GET /courses/exams/attempts/history`
+*   **Mô tả**: Lấy danh sách toàn bộ các lượt làm bài thi (attempts) của học sinh từ database, tự động map thông tin tên môn học và tên kỳ thi tương ứng.
+*   **Query Parameters**:
+    *   `student_id` (string, required): ID của sinh viên (ví dụ: `sv_9f2a4b8c`).
+*   **Response**: (200 OK)
+    *   Trả về danh sách các lượt làm bài thi:
+        *   `id` (string): ID lượt làm bài.
+        *   `examId` (string): ID bài thi.
+        *   `examName` (string): Tên bài thi.
+        *   `courseName` (string): Tên môn học.
+        *   `attemptNumber` (integer): Số thứ tự lượt làm bài.
+        *   `status` (string): Trạng thái (`submitted`, v.v.).
+        *   `score` (float): Điểm số tỉ lệ (từ 0.0 đến 1.0).
+        *   `totalQuestions` (integer): Tổng số câu hỏi của đề thi.
+        *   `correctCount` (integer): Số câu làm đúng.
+        *   `accuracy` (float): Tỉ lệ chính xác.
+        *   `submittedAt` (string): Ngày giờ nộp bài (ISO Datetime).
+        *   `durationMs` (integer): Thời gian làm bài thực tế (mili giây).
+    ```json
+    [
+      {
+        "id": "667eba6878abcd1234567890",
+        "examId": "exam_oop_mock_2026",
+        "examName": "Luyện tập tổng hợp - Lập trình hướng đối tượng",
+        "courseName": "Lập trình hướng đối tượng (OOP)",
+        "attemptNumber": 1,
+        "status": "submitted",
+        "score": 0.9,
+        "totalQuestions": 50,
+        "correctCount": 45,
+        "accuracy": 0.9,
+        "submittedAt": "2026-06-28T07:00:34.976Z",
+        "durationMs": 120000
+      }
+    ]
+    ```
+
 ---
 
 ## 3. API AI Learning Service (ai-service)

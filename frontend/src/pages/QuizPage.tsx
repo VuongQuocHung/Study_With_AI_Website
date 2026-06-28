@@ -53,6 +53,7 @@ export default function QuizPage() {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [flagged, setFlagged] = useState<Set<number>>(new Set());
   const [timeLeft, setTimeLeft] = useState(0);
+  const [totalDuration, setTotalDuration] = useState(0); // Lưu trữ thời gian giới hạn ban đầu của bài kiểm tra (giây)
   const [showSubmitModal, setShowSubmitModal] = useState(false);
 
   // Câu hỏi luôn lấy từ ngân hàng đề thật qua backend (5/5 môn)
@@ -63,7 +64,10 @@ export default function QuizPage() {
 
   // Set timer khi subject load
   useEffect(() => {
-    if (subject) setTimeLeft(subject.duration * 60);
+    if (subject) {
+      setTimeLeft(subject.duration * 60);
+      setTotalDuration(subject.duration * 60);
+    }
   }, [subject]);
 
   // Tải câu hỏi thật từ database (hoặc ai-service cho đánh giá chung)
@@ -89,6 +93,7 @@ export default function QuizPage() {
         setRemoteQuestions(res.questions.map(adaptBackendQuestion)); // Chuyển đổi câu hỏi từ backend sang format Question
         if (res.duration) {
           setTimeLeft(res.duration * 60);
+          setTotalDuration(res.duration * 60); // Cập nhật lại thời gian theo cấu hình thực tế của kỳ thi trong database
         }
       })
       .catch((err: Error) => {
@@ -198,11 +203,14 @@ export default function QuizPage() {
         .map((q: Question, idx: number) => ({ question_id: String(q.id), selected: answers[idx] }))
         .filter((a: { question_id: string; selected: string | undefined }): a is { question_id: string; selected: string } => Boolean(a.selected));
 
+      // Tính toán thời gian làm bài thực tế (ms)
+      const durationMs = (totalDuration - timeLeft) * 1000;
+
       const submitResponse = examId
-        ? await submitExam(examId, payload)
+        ? await submitExam(examId, payload, durationMs)
         : await submitAssessment(backendSubject!, payload);
 
-      const elapsedMinutes = Math.max(1, Math.round((subject!.duration * 60 - timeLeft) / 60));
+      const elapsedMinutes = Math.max(1, Math.round((totalDuration - timeLeft) / 60));
 
       saveAssessmentResult(subject!.id, {
         submitResponse,

@@ -85,11 +85,12 @@ export async function submitAssessment(
 export async function submitExam(
   examId: string,
   answers: { question_id: string; selected: string }[],
+  durationMs?: number, // Truyền thời gian làm bài (ms)
 ): Promise<AssessmentSubmitResponse> {
   const res = await fetch(`http://localhost:8000/courses/exams/${examId}/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ student_id: getOrCreateStudentId(), answers }),
+    body: JSON.stringify({ student_id: getOrCreateStudentId(), answers, duration_ms: durationMs }),
   });
   if (!res.ok) throw new Error(`Không nộp được bài thi (${res.status})`);
   return res.json();
@@ -204,4 +205,28 @@ export function loadAssessmentResult(subjectId: string): StoredAssessmentResult 
   } catch {
     return null;
   }
+}
+
+// ── Định nghĩa kiểu dữ liệu và hàm gọi API lấy lịch sử bài thi ──
+export interface ExamHistoryItem {
+  id: string;
+  examId: string;
+  examName: string;
+  courseName: string;
+  attemptNumber: number;
+  status: string;
+  score: number;
+  totalQuestions: number;
+  correctCount: number;
+  accuracy: number;
+  submittedAt: string;
+  durationMs: number;
+}
+
+export async function fetchExamHistory(studentId?: string): Promise<ExamHistoryItem[]> {
+  const id = studentId || getOrCreateStudentId();
+  // Gọi tới endpoint Express backend
+  const res = await fetch(`http://localhost:8000/courses/exams/attempts/history?student_id=${id}`);
+  if (!res.ok) throw new Error(`Không tải được lịch sử làm bài (${res.status})`);
+  return res.json();
 }
