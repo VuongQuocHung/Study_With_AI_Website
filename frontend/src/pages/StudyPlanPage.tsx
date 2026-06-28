@@ -8,6 +8,7 @@ import {
   Sparkles, ArrowRight,
   CheckCircle2, BookOpen, Filter, ArrowUpDown,
   Play, RotateCcw, Loader2, AlertCircle,
+  ChevronDown, ChevronUp, Folder
 } from 'lucide-react';
 
 // ============================================================
@@ -94,12 +95,11 @@ function sortTopics(topics: StudyTopic[], sort: SortOption): StudyTopic[] {
 // Sidebar TOC Component (Sticky, desktop only)
 // ============================================================
 interface SidebarTOCProps {
-  topics: StudyTopic[];
-  activeTopicId: string | null;
-  onTopicClick: (id: string) => void;
+  courses: { name: string; available: number; completed: number }[];
+  onCourseClick: (name: string) => void;
 }
 
-function SidebarTOC({ topics, activeTopicId, onTopicClick }: SidebarTOCProps) {
+function SidebarTOC({ courses, onCourseClick }: SidebarTOCProps) {
   const statusDotColor: Record<TopicStatus, string> = {
     'available': 'bg-secondary',
     'completed': 'bg-success',
@@ -110,23 +110,21 @@ function SidebarTOC({ topics, activeTopicId, onTopicClick }: SidebarTOCProps) {
       <div className="sticky top-24">
         <Card padding="md">
           <h3 className="text-xs font-bold uppercase tracking-wider text-text-secondary mb-3">
-            Mục lục
+            Môn học
           </h3>
           <nav className="space-y-1">
-            {topics.map((topic) => (
+            {courses.map((course) => (
               <button
-                key={topic.id}
-                onClick={() => onTopicClick(topic.id)}
-                className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-all duration-150 ${
-                  activeTopicId === topic.id
-                    ? 'bg-primary/10 text-primary font-medium'
-                    : 'text-text-secondary hover:bg-gray-50 hover:text-text-primary'
-                }`}
+                key={course.name}
+                onClick={() => onCourseClick(course.name)}
+                className="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm transition-all duration-150 text-text-secondary hover:bg-gray-50 hover:text-text-primary"
               >
-                <span
-                  className={`h-2 w-2 flex-shrink-0 rounded-full ${statusDotColor[topic.status]}`}
-                />
-                <span className="truncate">{topic.name}</span>
+                <span className="truncate flex-1" title={course.name}>{course.name}</span>
+                {course.available > 0 && (
+                  <span className="ml-2 flex-shrink-0 text-[10px] font-bold bg-secondary/10 text-secondary px-1.5 py-0.5 rounded-full">
+                    {course.available}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -171,7 +169,7 @@ function TimelineNode({ topic, isLast, visible, index, onStart }: TimelineNodePr
       className={`relative flex gap-4 md:gap-6 transition-all duration-700 ease-out ${
         visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
       }`}
-      style={{ transitionDelay: `${index * 100}ms`, scrollMarginTop: '100px' }}
+      style={{ transitionDelay: `${(index % 10) * 50}ms`, scrollMarginTop: '100px' }}
     >
       {/* ── Left: Circle + connector line ── */}
       <div className="flex flex-col items-center flex-shrink-0">
@@ -227,15 +225,6 @@ function TimelineNode({ topic, isLast, visible, index, onStart }: TimelineNodePr
             {topic.description}
           </p>
 
-          {/* Subject chip */}
-          {topic.subjectName && (
-            <div className="flex flex-wrap gap-1.5 mb-3">
-              <span className="inline-flex items-center rounded-md bg-gray-50 border border-border px-2 py-0.5 text-xs font-medium text-text-secondary">
-                {topic.subjectName}
-              </span>
-            </div>
-          )}
-
           {/* Info row */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary mb-3">
             <span>{topic.dateLabel}</span>
@@ -276,11 +265,11 @@ export default function StudyPlanPage() {
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [sortBy, setSortBy] = useState<SortOption>('priority');
   const [showSortDropdown, setShowSortDropdown] = useState(false);
-  const [activeTopicId, setActiveTopicId] = useState<string | null>(null);
-  const [visibleNodes, setVisibleNodes] = useState<Set<string>>(new Set());
+  
+  // State for accordion
+  const [expandedCourses, setExpandedCourses] = useState<Set<string>>(new Set());
 
   const sortDropdownRef = useRef<HTMLDivElement>(null);
-  const observerRef = useRef<IntersectionObserver | null>(null);
 
   // ── Tải lộ trình thật từ BKT + FSRS ──
   useEffect(() => {
@@ -292,12 +281,32 @@ export default function StudyPlanPage() {
     return () => { cancelled = true; };
   }, []);
 
-  // ── Process topics (filter + sort) ──
-  const processedTopics = useMemo(() => {
-    if (!plan) return [];
+  // ── Process topics (filter + sort + group) ──
+  const groupedTopics = useMemo(() => {
+    if (!plan) return {};
     const filtered = filterTopics(plan.topics, activeFilter);
-    return sortTopics(filtered, sortBy);
+    const sorted = sortTopics(filtered, sortBy);
+    
+    const groups: Record<string, StudyTopic[]> = {};
+    sorted.forEach(topic => {
+      const courseName = topic.subjectName || 'Khác';
+      if (!groups[courseName]) groups[courseName] = [];
+      groups[courseName].push(topic);
+    });
+    return groups;
   }, [plan, activeFilter, sortBy]);
+
+  const courseList = useMemo(() => {
+    return Object.keys(groupedTopics).map(name => {
+      const topics = groupedTopics[name];
+      return {
+        name,
+        total: topics.length,
+        available: topics.filter(t => t.status === 'available').length,
+        completed: topics.filter(t => t.status === 'completed').length,
+      };
+    });
+  }, [groupedTopics]);
 
   // ── Close dropdown on outside click ──
   useEffect(() => {
@@ -310,39 +319,20 @@ export default function StudyPlanPage() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // ── IntersectionObserver for scroll-triggered animations & active TOC ──
-  useEffect(() => {
-    observerRef.current = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          const id = entry.target.getAttribute('data-topic-id');
-          if (!id) return;
-          if (entry.isIntersecting) {
-            setVisibleNodes((prev) => new Set(prev).add(id));
-            if (entry.intersectionRatio >= 0.3) setActiveTopicId(id);
-          }
-        });
-      },
-      { threshold: [0.1, 0.3], rootMargin: '-80px 0px -40% 0px' }
-    );
+  function toggleCourse(courseName: string) {
+    setExpandedCourses(prev => {
+      const next = new Set(prev);
+      if (next.has(courseName)) next.delete(courseName);
+      else next.add(courseName);
+      return next;
+    });
+  }
 
-    const timer = setTimeout(() => {
-      document.querySelectorAll('[data-topic-id]').forEach((el) => {
-        observerRef.current?.observe(el);
-      });
-    }, 100);
-
-    return () => {
-      clearTimeout(timer);
-      observerRef.current?.disconnect();
-    };
-  }, [processedTopics]);
-
-  function scrollToTopic(topicId: string) {
-    const el = document.getElementById(`topic-${topicId}`);
+  function scrollToCourse(courseName: string) {
+    const el = document.getElementById(`course-${courseName.replace(/\s+/g, '-')}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      setActiveTopicId(topicId);
+      setExpandedCourses(prev => new Set(prev).add(courseName));
     }
   }
 
@@ -491,10 +481,10 @@ export default function StudyPlanPage() {
         </div>
       </div>
 
-      {/* Main Content: Timeline + Sidebar TOC */}
+      {/* Main Content: Courses + Sidebar TOC */}
       <div className="flex gap-6">
         <div className="flex-1 min-w-0">
-          {processedTopics.length === 0 ? (
+          {courseList.length === 0 ? (
             <Card padding="lg" className="text-center">
               <Filter className="h-10 w-10 mx-auto text-text-secondary/50 mb-3" />
               <p className="text-sm font-semibold text-text-primary mb-1">Không có chủ đề nào</p>
@@ -502,22 +492,64 @@ export default function StudyPlanPage() {
             </Card>
           ) : (
             <div className="relative">
-              {processedTopics.map((topic, idx) => (
-                <div key={topic.id} data-topic-id={topic.id}>
-                  <TimelineNode
-                    topic={topic}
-                    isLast={idx === processedTopics.length - 1}
-                    visible={visibleNodes.has(topic.id)}
-                    index={idx}
-                    onStart={() => navigate(`/lesson/${topic.id}`)}
-                  />
-                </div>
-              ))}
+              {courseList.map((course) => {
+                const isExpanded = expandedCourses.has(course.name);
+                const topics = groupedTopics[course.name];
+
+                return (
+                  <div key={course.name} className="mb-6" id={`course-${course.name.replace(/\s+/g, '-')}`}>
+                    {/* Course Header Toggle */}
+                    <button
+                      onClick={() => toggleCourse(course.name)}
+                      className="w-full text-left focus:outline-none transition-transform active:scale-[0.99]"
+                    >
+                      <Card padding="md" hover className="mb-4 flex items-center justify-between border-2 border-transparent hover:border-primary/20">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 text-text-secondary">
+                            <Folder className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h2 className="text-base font-bold text-text-primary">{course.name}</h2>
+                            <div className="flex items-center gap-3 text-xs text-text-secondary mt-0.5">
+                              <span>{course.total} chủ đề</span>
+                              {course.available > 0 && (
+                                <span className="text-secondary font-medium">{course.available} cần ôn</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-text-secondary">
+                          {isExpanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                        </div>
+                      </Card>
+                    </button>
+
+                    {/* Course Topics (Accordion Content) */}
+                    <div className={`transition-all duration-300 ease-in-out overflow-hidden ${
+                      isExpanded ? 'max-h-[5000px] opacity-100' : 'max-h-0 opacity-0'
+                    }`}>
+                      <div className="pl-6 md:pl-8 border-l-2 border-gray-100 ml-5 relative mt-2 mb-8">
+                        {topics.map((topic, idx) => (
+                          <div key={topic.id} data-topic-id={topic.id}>
+                            <TimelineNode
+                              topic={topic}
+                              isLast={idx === topics.length - 1}
+                              visible={isExpanded}
+                              index={idx}
+                              onStart={() => navigate(`/lesson/${topic.id}`)}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
 
-        <SidebarTOC topics={plan.topics} activeTopicId={activeTopicId} onTopicClick={scrollToTopic} />
+        <SidebarTOC courses={courseList} onCourseClick={scrollToCourse} />
       </div>
     </div>
   );
