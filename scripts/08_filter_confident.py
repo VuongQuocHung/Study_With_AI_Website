@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-Filter Stage 4's LLM-classified records down to ones the model was consistently
+Filter Stage 5's LLM-classified records down to ones the model was consistently
 sure about, so only those are safe to treat as a label for fine-tuning.
 
-Stage 4 (06_classify_difficulty.py) stamps each record with `difficulty_confidence`
+Stage 5 (07_classify_difficulty.py) stamps each record with `difficulty_confidence`
 — the self-consistency vote-share out of k samples. Not every classification clears
 a bar worth trusting; this stage applies a cutoff and keeps only the records that do.
 
 Usage:
-  python 07_filter_confident.py labeled_llm.json --outdir ./out
-  python 07_filter_confident.py labeled_llm.json --outdir ./out --min-confidence 0.6 --keep-rejected
+  python 08_filter_confident.py labeled_llm.json --outdir ./out
+  python 08_filter_confident.py labeled_llm.json --outdir ./out --min-confidence 0.6 --keep-rejected
 """
 
 import argparse

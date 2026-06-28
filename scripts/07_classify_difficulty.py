@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Stage 4 — classify difficulty for unlabeled exam records via a local Ollama model.
+Stage 5 — classify difficulty for unlabeled exam records via a local Ollama model.
 
-CLI twin of 06_classify_difficulty.ipynb for headless/automated runs. run.py calls
+CLI twin of 07_classify_difficulty.ipynb for headless/automated runs. run.py calls
 this directly so progress streams live to the terminal — nbconvert only writes a
 notebook's cell output once execution finishes, so a long classify run looks dead
 silent for however long it takes. Use the notebook instead for the Kaggle GPU
@@ -10,8 +10,8 @@ bootstrap (installing Ollama, starting the server, pulling the model) or when yo
 want to run cell-by-cell interactively.
 
 Usage:
-    python scripts/06_classify_difficulty.py
-    python scripts/06_classify_difficulty.py --model deepseek-r1:14b --k 5 --force
+    python scripts/07_classify_difficulty.py
+    python scripts/07_classify_difficulty.py --model deepseek-r1:14b --k 5 --force
 """
 import argparse
 import json
@@ -25,8 +25,8 @@ ROOT = SCRIPTS_DIR.parent
 sys.path.insert(0, str(ROOT / "lib"))
 import classify_difficulty as cd
 
-DEFAULT_INPUT  = ROOT / "data" / "exams" / "04_curated" / "unlabeled.json"
-DEFAULT_OUTDIR = ROOT / "data" / "exams" / "05_llm_labeled"
+DEFAULT_INPUT  = ROOT / "data" / "exams" / "05_curated" / "unlabeled.json"
+DEFAULT_OUTDIR = ROOT / "data" / "exams" / "06_llm_labeled"
 
 
 def main() -> None:

@@ -1,7 +1,7 @@
 {
   "id": "giang792/classify-difficulty-gpu",
   "title": "Classify Difficulty GPU",
-  "code_file": "06_classify_difficulty.ipynb",
+  "code_file": "07_classify_difficulty.ipynb",
   "language": "python",
   "kernel_type": "notebook",
   "accelerator": "gpu",

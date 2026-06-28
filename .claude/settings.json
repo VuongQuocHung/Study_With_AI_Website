@@ -29,7 +29,11 @@
       "Bash(echo \"exit: $?\")",
       "Bash(echo \"actual nbconvert exit code: $?\")",
       "Bash(pkill -f \"jupyter.*06_classify_difficulty\")",
-      "Bash(pkill -f \"ipykernel.*06_classify\")"
+      "Bash(pkill -f \"ipykernel.*06_classify\")",
+      "Bash(python3 scripts/05_normalize_topics.py --backend mock --no-save)",
+      "Bash(python3 scripts/run.py --dataset exams)",
+      "Bash(python3 -m py_compile scripts/run.py scripts/05_normalize_topics.py)",
+      "Bash(python3 scripts/05_normalize_topics.py --backend mock --no-save --min-confidence 0.0)"
     ]
   },
   "hooks": {

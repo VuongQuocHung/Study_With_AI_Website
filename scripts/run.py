@@ -12,19 +12,25 @@ Two dataset modes are supported:
                 Source:  data/documents/01_raw
                 Output:  data/documents/02_standardized
 
-    exams       Full five-stage pipeline.
+    exams       Full six-stage pipeline.
                 Stage 1  01_pdf_to_md.py + 02_postprocess_md.py + 03_download_images.py
                          01_raw → 02_standardized
                 Stage 2  Q&A extraction (lib/qa_ingest.py)
                          02_standardized → 03_aggregated
                          Runs locally via a cheap OpenAI model (default
                          'openai', no GPU); 'ollama' for a local model.
-                Stage 3  05_clean_split.py
-                         03_aggregated → 04_curated
-                Stage 4  06_classify_difficulty.py
-                         04_curated (unlabeled.json) → 05_llm_labeled
-                Stage 5  07_filter_confident.py
-                         05_llm_labeled → 06_confident
+                Stage 3  05_normalize_topics.py
+                         03_aggregated → 04_normalized
+                         Maps free-form topic/sub_topic onto a curated taxonomy
+                         via an LLM (same backend contract as Stage 2); attaches a
+                         labeling probability and splits on --min-confidence (0.8)
+                         into a confident file + a low-confidence review file.
+                Stage 4  06_clean_split.py
+                         04_normalized → 05_curated
+                Stage 5  07_classify_difficulty.py
+                         05_curated (unlabeled.json) → 06_llm_labeled
+                Stage 6  08_filter_confident.py
+                         06_llm_labeled → 07_confident
 
 Usage:
     python scripts/run.py                          # interactive dataset + folder/stage picker
@@ -35,7 +41,7 @@ Usage:
 
 Common flags:
     --dataset {documents,exams}   which dataset to process (skips the dataset menu)
-    --stages N [N ...]      exams only: stages to run (1, 2, 3, 4, 5, or "all")
+    --stages N [N ...]      exams only: stages to run (1, 2, 3, 4, 5, 6, or "all")
     --scrape                stage 0: search & download MIT OCW PDFs before processing (either dataset)
     --keyword KEYWORD       stage 0: MIT OCW search keyword or course URL (skips the prompt; implies --scrape)
     --folder NAME           stage 1: process this subfolder only (skips folder menu)
@@ -50,8 +56,11 @@ Common flags:
     --no-zip                stage 1: don't build the intermediate zip
     --stage2-backend {openai,ollama}  stage 2: extraction backend (default: openai, local/no-GPU)
     --stage2-model MODEL    stage 2: model name (default gpt-4o-mini for openai)
-    --keep-rejected         stage 3 & 5 (exams): also write the discarded records
-    --min-confidence FLOAT  stage 5: minimum difficulty_confidence to keep a record (default: 0.8)
+    --stage3-backend {openai,ollama}  stage 3: topic-normalization backend (default: openai)
+    --stage3-model MODEL    stage 3: model name (default gpt-4o-mini for openai)
+    --keep-rejected         stage 4 & 6 (exams): also write the discarded records
+    --min-confidence FLOAT  stage 3 & 6: confidence cutoff (default: 0.8) — stage 3 splits on
+                            label_confidence; stage 6 keeps records above difficulty_confidence
 """
 
 import argparse
@@ -74,9 +83,10 @@ _EXAMS_ROOT      = ROOT / "data" / "exams"
 _EXAMS_RAW       = _EXAMS_ROOT / "01_raw"
 _EXAMS_PROCESSED = _EXAMS_ROOT / "02_standardized"
 _EXAMS_AGGR      = _EXAMS_ROOT / "03_aggregated"
-_EXAMS_CURATED   = _EXAMS_ROOT / "04_curated"
-_EXAMS_LLM_LABELED = _EXAMS_ROOT / "05_llm_labeled"
-_EXAMS_CONFIDENT   = _EXAMS_ROOT / "06_confident"
+_EXAMS_NORMALIZED  = _EXAMS_ROOT / "04_normalized"
+_EXAMS_CURATED   = _EXAMS_ROOT / "05_curated"
+_EXAMS_LLM_LABELED = _EXAMS_ROOT / "06_llm_labeled"
+_EXAMS_CONFIDENT   = _EXAMS_ROOT / "07_confident"
 
 # Documents dataset — lives under data/documents/
 _DOCS_ROOT       = ROOT / "data" / "documents"
@@ -87,6 +97,7 @@ _DOCS_PROCESSED  = _DOCS_ROOT / "02_standardized"
 RAW_DIR        = _EXAMS_RAW
 PROCESSED_DIR  = _EXAMS_PROCESSED
 AGGREGATED_DIR = _EXAMS_AGGR
+NORMALIZED_DIR = _EXAMS_NORMALIZED
 CURATED_DIR    = _EXAMS_CURATED
 LLM_LABELED_DIR = _EXAMS_LLM_LABELED
 CONFIDENT_DIR   = _EXAMS_CONFIDENT
@@ -99,23 +110,27 @@ _S1_PDF    = SCRIPTS_DIR / "01_pdf_to_md.py"
 _S1_POST   = SCRIPTS_DIR / "02_postprocess_md.py"
 _S1_IMAGES = SCRIPTS_DIR / "03_download_images.py"
 
-# Stage 2 - 5 (exams only)
+# Stage 2 - 6 (exams only)
 # Stage 2 runs locally via qa_ingest (backend 'openai', no GPU) — see run_stage2.
 STAGE2_OUTPUT_NAME = "dataset_qa_all.json"  # written by qa_ingest.ingest_dir
-STAGE3_SCRIPT   = SCRIPTS_DIR / "05_clean_split.py"
-STAGE4_SCRIPT   = SCRIPTS_DIR / "06_classify_difficulty.py"
-STAGE5_SCRIPT   = SCRIPTS_DIR / "07_filter_confident.py"
+STAGE3_OUTPUT_NAME = "dataset_qa_normalized.json"  # written by 05_normalize_topics.py
+STAGE3_SCRIPT   = SCRIPTS_DIR / "05_normalize_topics.py"
+STAGE4_SCRIPT   = SCRIPTS_DIR / "06_clean_split.py"
+STAGE5_SCRIPT   = SCRIPTS_DIR / "07_classify_difficulty.py"
+STAGE6_SCRIPT   = SCRIPTS_DIR / "08_filter_confident.py"
 
 QA_JSON          = _EXAMS_AGGR / "dataset_qa_all.json"
+NORMALIZED_JSON  = _EXAMS_NORMALIZED / "dataset_qa_normalized.json"
 UNLABELED_JSON   = _EXAMS_CURATED / "unlabeled.json"
 LLM_LABELED_JSON = _EXAMS_LLM_LABELED / "labeled_llm.json"
 
 STAGE_LABELS = {
     1: ("Standardize",         "01_raw → 02_standardized"),
     2: ("Build Q&A dataset",   "02_standardized → 03_aggregated"),
-    3: ("Clean & split",       "03_aggregated → 04_curated"),
-    4: ("Classify difficulty", "04_curated → 05_llm_labeled"),
-    5: ("Filter by confidence", "05_llm_labeled → 06_confident"),
+    3: ("Normalize topics",    "03_aggregated → 04_normalized"),
+    4: ("Clean & split",       "04_normalized → 05_curated"),
+    5: ("Classify difficulty", "05_curated → 06_llm_labeled"),
+    6: ("Filter by confidence", "06_llm_labeled → 07_confident"),
 }
 
 
@@ -127,7 +142,7 @@ def choose_dataset() -> str:
     """Ask the user which dataset they want to process. Returns 'documents' or 'exams'."""
     print("\nWhich dataset do you want to process?\n")
     print("  1. Documents  (data/documents/)  — runs scripts 01 → 03 only")
-    print("  2. Exams      (data/exams/)       — full pipeline (stages 1 – 3)")
+    print("  2. Exams      (data/exams/)       — full pipeline (stages 1 – 6)")
     prompt = "\nEnter number: "
     while True:
         choice = input(prompt).strip()
@@ -148,7 +163,8 @@ def choose_stages() -> list[int]:
     prompt = "\nEnter number(s) separated by commas (e.g. 1,3) or press Enter for all: "
     while True:
         raw = input(prompt).strip()
-        prompt = "Invalid — enter numbers from [1, 2, 3, or 4 for all], separated by commas: "
+        prompt = (f"Invalid — enter numbers 1–{len(STAGE_LABELS)} "
+                  f"(or {all_opt} for all), separated by commas: ")
         if not raw:
             return list(STAGE_LABELS)
         tokens = [t.strip() for t in raw.replace(" ", ",").split(",") if t.strip()]
@@ -308,45 +324,71 @@ def run_stage2(args: argparse.Namespace) -> None:
 
 
 def run_stage3(args: argparse.Namespace) -> None:
-    _header("Stage 3 — Clean & split  (03_aggregated → 04_curated)")
+    """Normalize topic/sub_topic onto the curated taxonomy via an LLM (05_normalize_topics.py).
+    Reads the aggregated Q&A JSON; the model reports a labeling probability per
+    assignment and records are split on --min-confidence (default 0.8) into a
+    confident file (dataset_qa_normalized.json) and a low-confidence file, both in
+    04_normalized."""
+    backend = args.stage3_backend
+    model = args.stage3_model or ("gpt-4o-mini" if backend == "openai" else "deepseek-r1:8b")
+    _header(f"Stage 3 — Normalize topics ({backend}: {model})  "
+            "(03_aggregated → 04_normalized)")
     if not QA_JSON.exists():
         sys.exit(
             f"\n✗ Stage 3 requires {QA_JSON}\n"
             "  Run Stage 2 first to generate the aggregated Q&A JSON."
         )
+    NORMALIZED_DIR.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, "-u", str(STAGE3_SCRIPT),
+           "--input", str(QA_JSON), "--outdir", str(NORMALIZED_DIR),
+           "--backend", backend]
+    if args.stage3_model:
+        cmd += ["--model", args.stage3_model]
+    if args.min_confidence is not None:
+        cmd += ["--min-confidence", str(args.min_confidence)]
+    _run(cmd)
+
+
+def run_stage4(args: argparse.Namespace) -> None:
+    _header("Stage 4 — Clean & split  (04_normalized → 05_curated)")
+    if not NORMALIZED_JSON.exists():
+        sys.exit(
+            f"\n✗ Stage 4 requires {NORMALIZED_JSON}\n"
+            "  Run Stage 3 first to generate the normalized Q&A JSON."
+        )
     CURATED_DIR.mkdir(parents=True, exist_ok=True)
-    cmd = [sys.executable, str(STAGE3_SCRIPT), str(QA_JSON), "--outdir", str(CURATED_DIR)]
+    cmd = [sys.executable, str(STAGE4_SCRIPT), str(NORMALIZED_JSON), "--outdir", str(CURATED_DIR)]
     if args.keep_rejected:
         cmd.append("--keep-rejected")
     _run(cmd)
 
 
-def run_stage4(args: argparse.Namespace) -> None:
-    _header("Stage 4 — Classify difficulty  (04_curated → 05_llm_labeled)")
+def run_stage5(args: argparse.Namespace) -> None:
+    _header("Stage 5 — Classify difficulty  (05_curated → 06_llm_labeled)")
     if not UNLABELED_JSON.exists():
         sys.exit(
-            f"\n✗ Stage 4 requires {UNLABELED_JSON}\n"
-            "  Run Stage 3 first to generate the unlabeled-records JSON."
+            f"\n✗ Stage 5 requires {UNLABELED_JSON}\n"
+            "  Run Stage 4 first to generate the unlabeled-records JSON."
         )
     LLM_LABELED_DIR.mkdir(parents=True, exist_ok=True)
     # -u: unbuffered stdout, so progress prints live even if this run is piped/redirected
     # (e.g. `| tee log.txt`) rather than only when stdout happens to be an interactive TTY.
-    cmd = [sys.executable, "-u", str(STAGE4_SCRIPT),
+    cmd = [sys.executable, "-u", str(STAGE5_SCRIPT),
            "--input", str(UNLABELED_JSON), "--outdir", str(LLM_LABELED_DIR)]
     if args.force:
         cmd.append("--force")
     _run(cmd)
 
 
-def run_stage5(args: argparse.Namespace) -> None:
-    _header("Stage 5 — Filter by confidence  (05_llm_labeled → 06_confident)")
+def run_stage6(args: argparse.Namespace) -> None:
+    _header("Stage 6 — Filter by confidence  (06_llm_labeled → 07_confident)")
     if not LLM_LABELED_JSON.exists():
         sys.exit(
-            f"\n✗ Stage 5 requires {LLM_LABELED_JSON}\n"
-            "  Run Stage 4 first to generate the LLM-classified records."
+            f"\n✗ Stage 6 requires {LLM_LABELED_JSON}\n"
+            "  Run Stage 5 first to generate the LLM-classified records."
         )
     CONFIDENT_DIR.mkdir(parents=True, exist_ok=True)
-    cmd = [sys.executable, str(STAGE5_SCRIPT), str(LLM_LABELED_JSON), "--outdir", str(CONFIDENT_DIR)]
+    cmd = [sys.executable, str(STAGE6_SCRIPT), str(LLM_LABELED_JSON), "--outdir", str(CONFIDENT_DIR)]
     if args.keep_rejected:
         cmd.append("--keep-rejected")
     if args.min_confidence is not None:
@@ -430,7 +472,7 @@ def main() -> None:
     ap.add_argument("--dataset", choices=["documents", "exams"], default=None,
                     help="Which dataset to process (skips the dataset menu).")
     ap.add_argument("--stages", nargs="+", metavar="N",
-                    help='Exams only — stages to run: 1, 2, 3, 4, 5, or "all". Skips the interactive menu.')
+                    help='Exams only — stages to run: 1, 2, 3, 4, 5, 6, or "all". Skips the interactive menu.')
     # Stage 0 options (apply to both datasets, runs before the dataset menu)
     ap.add_argument("--scrape", action="store_true",
                     help="Stage 0: search & download MIT OCW PDFs into 01_raw before processing.")
@@ -456,11 +498,18 @@ def main() -> None:
                           "an OpenAI-compatible API (key from .env, no GPU); 'ollama' a local model.")
     ap.add_argument("--stage2-model", default=None,
                      help="Stage 2: model name (default gpt-4o-mini for openai, deepseek-r1:8b for ollama).")
-    # Stage 3 & 5 options (exams only)
+    # Stage 3 options (exams only)
+    ap.add_argument("--stage3-backend", choices=["openai", "ollama"], default="openai",
+                     help="Stage 3 (exams): topic-normalization backend. 'openai' (default) runs locally "
+                          "via an OpenAI-compatible API (key from .env, no GPU); 'ollama' a local model.")
+    ap.add_argument("--stage3-model", default=None,
+                     help="Stage 3: model name (default gpt-4o-mini for openai, deepseek-r1:8b for ollama).")
+    # Stage 4 & 6 options (exams only)
     ap.add_argument("--keep-rejected", action="store_true",
-                     help="Stage 3 & 5 (exams): also write the discarded records.")
+                     help="Stage 4 & 6 (exams): also write the discarded records.")
     ap.add_argument("--min-confidence", type=float, default=None,
-                     help="Stage 5 (exams): minimum difficulty_confidence to keep a record (default: 0.8).")
+                     help="Stage 3 & 6 (exams): confidence cutoff (default: 0.8). Stage 3 splits on "
+                          "label_confidence; Stage 6 keeps records above difficulty_confidence.")
     args = ap.parse_args()
 
     # ------------------------------------------------------------------ #
@@ -483,7 +532,7 @@ def main() -> None:
         run_documents_pipeline(args)
 
     else:
-        # Exams mode: full three-stage pipeline — original flow unchanged.
+        # Exams mode: full six-stage pipeline.
         if args.stages:
             raw = args.stages
             if len(raw) == 1 and raw[0].lower() == "all":
@@ -494,7 +543,7 @@ def main() -> None:
                     if s.isdigit() and int(s) in STAGE_LABELS:
                         stages.append(int(s))
                     else:
-                        ap.error(f"Unknown stage '{s}'. Valid values: 1, 2, 3, 4, 5, all.")
+                        ap.error(f"Unknown stage '{s}'. Valid values: 1, 2, 3, 4, 5, 6, all.")
                 stages = sorted(set(stages))
         else:
             stages = choose_stages()
@@ -523,6 +572,8 @@ def main() -> None:
                 run_stage4(args)
             elif stage == 5:
                 run_stage5(args)
+            elif stage == 6:
+                run_stage6(args)
 
     print("\n✅ Pipeline complete.")
 
