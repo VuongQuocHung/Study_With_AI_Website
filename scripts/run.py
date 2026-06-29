@@ -19,6 +19,10 @@ Two dataset modes are supported:
                          02_standardized → 03_aggregated
                          Runs locally via a cheap OpenAI model (default
                          'openai', no GPU); 'ollama' for a local model.
+                         question_format is chosen from a FIXED list with a
+                         per-format probability; writes dataset_qa_all.json (full,
+                         feeds Stage 3) plus two side files split on
+                         question_format_confidence at --min-confidence (0.8).
                 Stage 3  05_normalize_topics.py
                          03_aggregated → 04_normalized
                          Maps free-form topic/sub_topic onto a curated taxonomy
@@ -61,8 +65,9 @@ Common flags:
     --stage3-backend {openai,ollama}  stage 3: topic-normalization backend (default: openai)
     --stage3-model MODEL    stage 3: model name (default gpt-4o-mini for openai)
     --keep-rejected         stage 4 & 6 (exams): also write the discarded records
-    --min-confidence FLOAT  stage 3 & 6: confidence cutoff (default: 0.8) — stage 3 splits on
-                            label_confidence; stage 6 keeps records above difficulty_confidence
+    --min-confidence FLOAT  stage 2, 3 & 6: confidence cutoff (default: 0.8) — stage 2 splits on
+                            question_format_confidence; stage 3 splits on label_confidence;
+                            stage 6 keeps records above difficulty_confidence
 """
 
 import argparse
@@ -114,7 +119,14 @@ _S1_IMAGES = SCRIPTS_DIR / "03_download_images.py"
 
 # Stage 2 - 6 (exams only)
 # Stage 2 runs locally via qa_ingest (backend 'openai', no GPU) — see run_stage2.
-STAGE2_OUTPUT_NAME = "dataset_qa_all.json"  # written by qa_ingest.ingest_dir
+STAGE2_OUTPUT_NAME = "dataset_qa_all.json"  # ALL records — canonical Stage 3 input
+# Stage 2 also splits records on question_format_confidence (the highest per-format
+# probability) at --min-confidence (default 0.8) into these two side files. They are
+# extra artifacts for inspection; dataset_qa_all.json stays the full set so Stage 3+
+# are unaffected.
+STAGE2_CONFIDENT_NAME = "dataset_qa_format_confident.json"        # conf >= threshold
+STAGE2_LOW_CONF_NAME  = "dataset_qa_format_low_confidence.json"   # conf <  threshold
+STAGE2_FORMAT_THRESHOLD = 0.8
 STAGE3_OUTPUT_NAME = "dataset_qa_normalized.json"  # written by 05_normalize_topics.py
 STAGE3_SCRIPT   = SCRIPTS_DIR / "05_normalize_topics.py"
 STAGE4_SCRIPT   = SCRIPTS_DIR / "06_clean.py"
@@ -319,10 +331,26 @@ def run_stage2(args: argparse.Namespace) -> None:
     print(f"\n  ▷  ingest_dir({PROCESSED_DIR})  backend={backend}  model={model}")
     records = qa_ingest.ingest_dir(str(PROCESSED_DIR), backend=backend, model=model, verbose=True)
 
+    # Full set — canonical input to Stage 3 (schema unchanged for downstream; the new
+    # question_format_* fields are purely additive). Written ALWAYS so next stages run.
     out_path = AGGREGATED_DIR / STAGE2_OUTPUT_NAME
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(records, f, ensure_ascii=False, indent=2)
     print(f"\n  ✓  Wrote {len(records)} records → {out_path}")
+
+    # Split by question_format_confidence (highest per-format probability) at the
+    # threshold into two side files: confident vs. low-confidence (for review).
+    threshold = args.min_confidence if args.min_confidence is not None else STAGE2_FORMAT_THRESHOLD
+    confident = [r for r in records if (r.get("question_format_confidence") or 0.0) >= threshold]
+    low_conf  = [r for r in records if (r.get("question_format_confidence") or 0.0) <  threshold]
+    for name, subset in ((STAGE2_CONFIDENT_NAME, confident),
+                         (STAGE2_LOW_CONF_NAME, low_conf)):
+        path = AGGREGATED_DIR / name
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(subset, f, ensure_ascii=False, indent=2)
+        print(f"  ✓  Wrote {len(subset):4d} records → {path}")
+    print(f"  (question_format split at confidence ≥ {threshold}: "
+          f"{len(confident)} confident, {len(low_conf)} low-confidence)")
 
 
 def run_stage3(args: argparse.Namespace) -> None:
@@ -510,8 +538,9 @@ def main() -> None:
     ap.add_argument("--keep-rejected", action="store_true",
                      help="Stage 4 & 6 (exams): also write the discarded records.")
     ap.add_argument("--min-confidence", type=float, default=None,
-                     help="Stage 3 & 6 (exams): confidence cutoff (default: 0.8). Stage 3 splits on "
-                          "label_confidence; Stage 6 keeps records above difficulty_confidence.")
+                     help="Stage 2, 3 & 6 (exams): confidence cutoff (default: 0.8). Stage 2 splits on "
+                          "question_format_confidence; Stage 3 splits on label_confidence; "
+                          "Stage 6 keeps records above difficulty_confidence.")
     args = ap.parse_args()
 
     # ------------------------------------------------------------------ #

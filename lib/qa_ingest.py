@@ -16,7 +16,12 @@ extraction — difficulty/options/answer_keys/multi_select are NOT produced here
 records (normalised by `to_output_record` on the way out) match the curated
 target format:
   id (int), uid, source_origin{institution, course, exam}, topic, sub_topic,
-  question_format, points, question, answer, images[...]
+  question_format, question_format_confidence, question_format_probs,
+  points, question, answer, images[...]
+`question_format` is chosen from a FIXED list (QUESTION_FORMATS); the model returns
+a probability per format, from which we record the argmax (question_format), its
+probability (question_format_confidence), and the full per-format map
+(question_format_probs).
 Adapters may carry extra internal fields (context, sub_label, term, ...) but
 those are dropped by `to_output_record` before the records leave ingest_dir.
 
@@ -30,6 +35,66 @@ import re
 import json
 import hashlib
 import unicodedata
+
+# ========================================================= question format ====
+#
+# A FIXED, closed vocabulary of question formats. The LLM (and the deterministic
+# adapters) may only choose from this list — no free-form labels — so the field is
+# always one of a known set. The model returns a probability for each plausible
+# format; we project that onto this list, pick the argmax as `question_format`,
+# expose the top probability as `question_format_confidence`, and the full
+# per-format map as `question_format_probs`.
+QUESTION_FORMATS = [
+    "short_answer",            # a brief written answer / definition
+    "multiple_choice",         # pick from enumerated options
+    "true_false",              # boolean judgement
+    "fill_in_blank",           # complete a missing term/value
+    "calculation",             # compute a numeric/symbolic result
+    "calculation_justification",  # compute AND explain the working
+    "proof",                   # prove/derive a statement formally
+    "pseudocode",              # write an algorithm / code
+    "schema_design",           # design a schema / data model
+    "diagram_analysis",        # read/analyse a figure, schedule, or log
+    "design_proposal",         # propose & justify a design/approach
+    "concept_explanation",     # explain a concept, optionally with an example
+]
+_QF_SET = set(QUESTION_FORMATS)
+DEFAULT_QUESTION_FORMAT = "short_answer"
+
+
+def _normalize_format_probs(raw):
+    """Coerce a model-returned {format: weight} mapping into a clean distribution
+    over QUESTION_FORMATS: drop labels outside the fixed list, ignore non-positive
+    weights, then renormalise so the kept weights sum to 1. Returns {} when nothing
+    usable is left (caller falls back to the default format)."""
+    probs = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if k in _QF_SET and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+                probs[k] = probs.get(k, 0.0) + float(v)
+    total = sum(probs.values())
+    if total <= 0:
+        return {}
+    return {k: v / total for k, v in probs.items()}
+
+
+def question_format_fields(raw_probs):
+    """Project a raw {label: weight} mapping onto the fixed format list.
+
+    `raw_probs` may be partial model output or a deterministic {label: 1.0}. Returns
+    (question_format, question_format_confidence, question_format_probs):
+      - question_format            argmax label (always in QUESTION_FORMATS)
+      - question_format_confidence  its probability (the highest), in [0, 1]
+      - question_format_probs       full {fmt: prob} map over every QUESTION_FORMATS
+                                    entry (0.0 where the model gave no mass), rounded.
+    """
+    probs = _normalize_format_probs(raw_probs)
+    if not probs:
+        probs = {DEFAULT_QUESTION_FORMAT: 1.0}
+    full = {fmt: round(probs.get(fmt, 0.0), 4) for fmt in QUESTION_FORMATS}
+    best = max(QUESTION_FORMATS, key=lambda f: full[f])
+    return best, full[best], full
+
 
 # =============================================================== images ======
 
@@ -302,6 +367,9 @@ def parse_exam(md_text, filename, local_image_base=None, **_):
             continue
 
         is_mcq = looks_mcq(question)
+        # Deterministic detection → a certain (prob 1.0) assignment onto the fixed list.
+        qf, qf_conf, qf_probs = question_format_fields(
+            {"multiple_choice" if is_mcq else "short_answer": 1.0})
 
         topic, section_label = section_for(start)
         counter += 1
@@ -314,7 +382,9 @@ def parse_exam(md_text, filename, local_image_base=None, **_):
             },
             "topic": topic,
             "sub_label": sub_label,
-            "question_format": "multiple_choice" if is_mcq else "short_answer",
+            "question_format": qf,
+            "question_format_confidence": qf_conf,
+            "question_format_probs": qf_probs,
             "points": points,
             "context": ctx_text,
             "question": question,
@@ -376,6 +446,7 @@ def parse_qa_headings(md_text, filename, local_image_base=None, **_):
             continue
         counter += 1
         topic = topic_of.get(qnum)
+        qf, qf_conf, qf_probs = question_format_fields({"short_answer": 1.0})
         rec = {
             "id": f"{stem}_{counter:03d}",
             "uid": _uid(filename, qtext),
@@ -385,7 +456,9 @@ def parse_qa_headings(md_text, filename, local_image_base=None, **_):
             },
             "topic": topic,
             "sub_label": f"Q{qnum}",
-            "question_format": "short_answer",
+            "question_format": qf,
+            "question_format_confidence": qf_conf,
+            "question_format_probs": qf_probs,
             "question": qtext,
             "answer": ans,
             "images": images,
@@ -407,7 +480,8 @@ _LLM_SYS = (
     "You extract question-answer pairs from one chunk of an exam or problem set. "
     "The text may be messy OCR/Markdown with LaTeX. Respond with ONLY a JSON object: "
     '{"qa_pairs": [{"question": str, "answer": str, "context": str, '
-    '"topic": str|null, "sub_topic": str|null, "question_format": str|null, '
+    '"topic": str|null, "sub_topic": str|null, '
+    '"question_format_probs": {<format>: float}, '
     '"points": int|null}]}.\n'
     "Rules:\n"
     "- 'question': ONLY the specific thing being asked, kept concise. Do NOT copy "
@@ -433,11 +507,14 @@ _LLM_SYS = (
     "the printed question number/letter (e.g. \"Selinger Optimizer Heuristics\", "
     "\"Physical vs Logical Logging\", \"Steal/No-Force Buffer Policy\"). Use null if "
     "genuinely unclear.\n"
-    "- 'question_format': a short snake_case label for HOW the question is answered. "
-    "Choose the best fit, e.g. \"short_answer\", \"fill_in_blank\", \"true_false\", "
-    "\"multiple_choice\", \"calculation\", \"calculation_justification\", "
-    "\"schedule_analysis\", \"log_analysis\", \"schema_design\", \"pseudocode\", "
-    "\"design_proposal\", \"concept_with_example\". Default to \"short_answer\".\n"
+    "- 'question_format_probs': scores HOW the question is answered. Keys MUST come "
+    "ONLY from this fixed list (never invent a label outside it):\n"
+    "    " + ", ".join(QUESTION_FORMATS) + ".\n"
+    "  Assign a probability in [0,1] to each format you find plausible (you may omit "
+    "clearly-irrelevant ones); the values express your confidence and should sum to "
+    "about 1, with most of the mass on the single best fit. "
+    'Example: {"calculation_justification": 0.7, "calculation": 0.2, "short_answer": 0.1}. '
+    'If unsure, return {"short_answer": 1.0}.\n'
     "- 'points': copy the exact integer from an explicit \"N point(s)\" marker shown "
     "for THIS question (e.g. \"[2 points]\" -> 2, \"(5 points)\" -> 5). If the question "
     "has no such marker, use null. NEVER guess, infer from difficulty/length, sum "
@@ -572,7 +649,9 @@ def _mock_llm_complete(messages):
         body = body.strip()
         if body:
             pairs.append({"question": head.strip(), "answer": body[:200],
-                          "context": "", "points": None})
+                          "context": "", "points": None,
+                          "question_format_probs": {"short_answer": 0.9,
+                                                    "calculation": 0.1}})
     return "<think>mock</think>\n" + json.dumps({"qa_pairs": pairs})
 
 
@@ -788,12 +867,19 @@ def parse_with_llm(md_text, filename, local_image_base=None, *,
             if pts is not None and not re.search(rf"\b{pts}\s*points?\b", chunk, re.IGNORECASE):
                 pts = None
 
-            # topic / sub_topic / question_format are extracted by the model:
-            # topic = broad area, sub_topic = the specific concept, question_format =
-            # how it's answered. Empty/"null" values fall back to None / defaults.
+            # topic / sub_topic are extracted by the model: topic = broad area,
+            # sub_topic = the specific concept. Empty/"null" values fall back to None.
             topic = clean(str(p.get("topic") or "")) or None
             sub_topic = clean(str(p.get("sub_topic") or "")) or None
-            qfmt = clean(str(p.get("question_format") or "")) or "short_answer"
+
+            # question_format is constrained to the fixed QUESTION_FORMATS list: take
+            # the model's per-format probabilities and project them on. Tolerate a
+            # legacy single-label `question_format` string too.
+            raw_probs = p.get("question_format_probs")
+            if not isinstance(raw_probs, dict):
+                legacy = p.get("question_format")
+                raw_probs = {legacy: 1.0} if isinstance(legacy, str) else {}
+            qf, qf_conf, qf_probs = question_format_fields(raw_probs)
 
             counter += 1
             rec = {
@@ -805,7 +891,9 @@ def parse_with_llm(md_text, filename, local_image_base=None, *,
                 "source_origin": origin,
                 "topic": topic,
                 "sub_topic": sub_topic,
-                "question_format": qfmt,
+                "question_format": qf,
+                "question_format_confidence": qf_conf,
+                "question_format_probs": qf_probs,
                 "points": pts,
                 "context": ctx_text,
                 "question": question,
@@ -834,6 +922,14 @@ def to_output_record(rec, idx):
     deterministic adapter's printed sub_label when that's all there is.
     """
     so = rec.get("source_origin") or {}
+    # question_format trio: prefer what the adapter computed; if an older record only
+    # carries a bare `question_format` string, re-derive the confidence/probs from it
+    # so every output record has the full, fixed-list-projected set of fields.
+    qf = rec.get("question_format")
+    qf_conf = rec.get("question_format_confidence")
+    qf_probs = rec.get("question_format_probs")
+    if qf_probs is None:
+        qf, qf_conf, qf_probs = question_format_fields({qf: 1.0} if qf else {})
     return {
         "id": idx,
         "uid": rec.get("uid"),
@@ -845,7 +941,9 @@ def to_output_record(rec, idx):
         "topic": rec.get("topic"),
         "sub_topic": rec.get("sub_topic") if rec.get("sub_topic") is not None
                      else (rec.get("sub_label") or None),
-        "question_format": rec.get("question_format"),
+        "question_format": qf,
+        "question_format_confidence": qf_conf,
+        "question_format_probs": qf_probs,
         "points": rec.get("points"),
         "question": rec.get("question"),
         "answer": rec.get("answer"),
