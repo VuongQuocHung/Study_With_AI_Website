@@ -24,6 +24,7 @@ export interface AssessmentQuestion {
   difficulty: string;
 }
 
+
 export interface AssessmentResponse {
   subject: string;
   questions: AssessmentQuestion[];
