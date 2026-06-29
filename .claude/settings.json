@@ -1,11 +1,44 @@
 {
+  "permissions": {
+    "allow": [
+      "Read(//home/wanderer210/**)",
+      "Bash(ln -s Multilingual_PP-OCRv3_det_infer.pth ch_PP-OCRv3_det_infer.pth)",
+      "Bash(nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total --format=csv)",
+      "Bash(ps -o pid,etimes,stat,cmd -p 24816,24819,24821)",
+      "Read(//tmp/**)",
+      "Bash(ps -o pid,etimes,stat,%cpu,%mem,cmd -p 27138)",
+      "Bash(ps -o pid,etimes,stat,%cpu,%mem -p 27140)",
+      "Bash(nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv)",
+      "Bash(timeout 5 curl -sI https://huggingface.co)",
+      "Read(//proc/27140/**)",
+      "Bash(kill 27140)",
+      "Bash(rm -rf /home/wanderer210/.cache/huggingface/hub/models--hantian--layoutreader)",
+      "Bash(ps -o pid,etimes,stat,%cpu -p 30598)",
+      "Read(//proc/30598/**)",
+      "Read(//proc/30601/**)",
+      "Bash(ps -o pid,etimes -p 30601)",
+      "Bash(ps -o pid,etimes,stat -p 30601)",
+      "Bash(python3 -c ' *)",
+      "Bash(curl -s -m 2 http://localhost:11434)",
+      "Bash(echo \"exit code: $?\")",
+      "Bash(ollama list *)",
+      "Bash(curl -s -m 5 http://localhost:11434/api/chat -d '{\"model\":\"deepseek-r1:14b\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"stream\":false}')",
+      "Bash(curl -s -m 30 http://localhost:11434/api/chat -d '{\"model\":\"deepseek-r1:8b\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with only: ok\"}],\"stream\":false}')",
+      "Bash(timeout 60 python3 -c ' *)",
+      "Bash(timeout 30 python3 -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=60 scripts/06_classify_difficulty.ipynb)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(echo \"actual nbconvert exit code: $?\")",
+      "Bash(pkill -f \"jupyter.*06_classify_difficulty\")",
+      "Bash(pkill -f \"ipykernel.*06_classify\")"
+    ]
+  },
   "hooks": {
     "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "bash scripts/_pyrun.sh scripts/log_hook.py --tool=claude",
+            "command": "bash scripts/hooks/_pyrun.sh scripts/hooks/log_hook.py --tool=claude",
             "shell": "bash"
           }
         ]
@@ -17,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash scripts/_pyrun.sh scripts/log_hook.py --tool=claude",
+            "command": "bash scripts/hooks/_pyrun.sh scripts/hooks/log_hook.py --tool=claude",
             "shell": "bash"
           }
         ]
@@ -28,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash scripts/_pyrun.sh scripts/log_hook.py --tool=claude",
+            "command": "bash scripts/hooks/_pyrun.sh scripts/hooks/log_hook.py --tool=claude",
             "shell": "bash"
           }
         ]

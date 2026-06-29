@@ -23,7 +23,10 @@ class Settings(BaseSettings):
     app_env: Literal["development", "production"] = "development"
     app_host: str = "0.0.0.0"
     app_port: int = 8000
+
     secret_key: str = Field(default="dev-secret-key-12345678901234567890", min_length=32)
+
+    
     allowed_origins: list[str] = ["http://localhost:5173"]
 
     # LLM

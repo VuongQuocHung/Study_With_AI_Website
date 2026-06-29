@@ -51,6 +51,7 @@ export async function generateStudyPackage(topicId: string, studentId?: string):
   const res = await fetch(`${API_BASE}/api/v1/content/generate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     body: JSON.stringify({
       student_id: studentId || getOrCreateStudentId(),
       topic_id: topicId,

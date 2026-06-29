@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import time
-from typing import Generator
+from collections.abc import AsyncGenerator
 
-from openai import OpenAI
+from openai import AsyncOpenAI, OpenAI
 
-from core.config import get_settings
-from core.logger import get_logger
+from src.modules.content.core.config import get_settings
+from src.modules.content.core.logger import get_logger
 
 logger = get_logger(__name__)
 
@@ -44,6 +45,9 @@ class OpenAIClient:
             settings = get_settings()
 
             cls._instance._client = OpenAI(api_key=settings.openai_api_key)
+            cls._instance._openai_api_key = settings.openai_api_key
+            cls._instance._async_client = None
+            cls._instance._async_loop_id = None
             cls._instance._model = settings.openai_model
 
             logger.info(
@@ -53,6 +57,13 @@ class OpenAIClient:
         return cls._instance
 
     # ── Internal helper ───────────────────────────────────────────────────
+
+    def _get_async_client(self) -> AsyncOpenAI:
+        loop_id = id(asyncio.get_running_loop())
+        if self._async_client is None or self._async_loop_id != loop_id:
+            self._async_client = AsyncOpenAI(api_key=self._openai_api_key)
+            self._async_loop_id = loop_id
+        return self._async_client
 
     def _call_with_retry(
         self,
@@ -131,7 +142,7 @@ class OpenAIClient:
         )
         return result
 
-    def generate_stream(self, prompt: str) -> Generator[str, None, None]:
+    async def generate_stream(self, prompt: str) -> AsyncGenerator[str, None]:
         """Stream response từ OpenAI từng token một (dùng cho chatbot UI).
 
         Args:
@@ -146,7 +157,7 @@ class OpenAIClient:
         logger.debug("generate_stream | prompt_len=%d", len(prompt))
 
         try:
-            response_stream = self._client.chat.completions.create(
+            response_stream = await self._get_async_client().chat.completions.create(
                 model=self._model,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.7,
@@ -154,7 +165,9 @@ class OpenAIClient:
                 stream=True,
             )
 
-            for chunk in response_stream:
+            async for chunk in response_stream:
+                if not chunk.choices:
+                    continue
                 delta = chunk.choices[0].delta.content
                 if delta:
                     yield delta

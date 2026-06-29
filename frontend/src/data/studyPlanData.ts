@@ -6,8 +6,6 @@
 // không còn là 1 môn học — mỗi topic_id sẽ có content/quiz/flashcard
 // riêng do AI sinh khi sinh viên bấm vào (xem LessonPage + api/content.ts).
 
-import { SUBJECTS } from './quizData';
-import { TOPIC_META } from './bktTopics';
 import type { StudyPlanResponse } from '../api/assessment';
 
 export type TopicLevel = 'Yếu' | 'Trung bình' | 'Tốt' | 'Thành thạo';
@@ -19,6 +17,7 @@ export interface StudyTopic {
   name: string;
   icon: string;
   subjectName: string | null;
+  subjectColor: string | null;
   level: TopicLevel;
   pMastery: number; // 0..1
   description: string;
@@ -33,11 +32,6 @@ export interface StudyPlan {
   topics: StudyTopic[];
 }
 
-function iconForSubjectName(name: string | null): string {
-  if (!name) return '📘';
-  return SUBJECTS.find((s) => s.name === name)?.icon ?? '📘';
-}
-
 function formatDate(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
@@ -48,9 +42,10 @@ export function buildStudyPlanFromApi(response: StudyPlanResponse): StudyPlan {
   const scheduledTopics: StudyTopic[] = response.scheduled.map((item) => ({
     id: item.skill_id,
     order: 0,
-    name: TOPIC_META[item.skill_id]?.name ?? item.skill_id,
-    icon: iconForSubjectName(item.subject),
-    subjectName: item.subject,
+    name: item.skill_name || item.skill_id,
+    icon: item.subject_icon || '📘',
+    subjectName: item.subject_name || item.subject || null,
+    subjectColor: item.subject_color || null,
     level: item.level as TopicLevel,
     pMastery: item.p_mastery,
     description: `Mức độ hiện tại: ${item.level} (P(L) = ${Math.round(item.p_mastery * 100)}%). Hệ thống đề xuất ôn lại chủ đề này.`,
@@ -63,9 +58,10 @@ export function buildStudyPlanFromApi(response: StudyPlanResponse): StudyPlan {
   const optionalTopics: StudyTopic[] = response.optional.map((item) => ({
     id: item.skill_id,
     order: 0,
-    name: TOPIC_META[item.skill_id]?.name ?? item.skill_id,
-    icon: iconForSubjectName(item.subject),
-    subjectName: item.subject,
+    name: item.skill_name || item.skill_id,
+    icon: item.subject_icon || '📘',
+    subjectName: item.subject_name || item.subject || null,
+    subjectColor: item.subject_color || null,
     level: item.level as TopicLevel,
     pMastery: item.p_mastery,
     description: item.is_stale

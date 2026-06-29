@@ -6,7 +6,9 @@ Tự động tạo collection (cosine similarity) nếu chưa tồn tại.
 
 from __future__ import annotations
 
-from qdrant_client import QdrantClient
+import asyncio
+
+from qdrant_client import AsyncQdrantClient, QdrantClient
 from qdrant_client.models import (
     Distance,
     FieldCondition,
@@ -17,10 +19,10 @@ from qdrant_client.models import (
     VectorParams,
 )
 
-from core.config import get_settings
-from core.logger import get_logger
-from models.schemas import Chunk, SearchResult
-from vectordb.base import AbstractVectorDB
+from src.modules.content.core.config import get_settings
+from src.modules.content.core.logger import get_logger
+from src.modules.content.models.schemas import Chunk, SearchResult
+from src.modules.content.vectordb.base import AbstractVectorDB
 
 logger = get_logger(__name__)
 
@@ -67,6 +69,10 @@ class QdrantDB(AbstractVectorDB):
                 api_key=settings.qdrant_api_key,
                 timeout=60.0,
             )
+            cls._instance._qdrant_url = settings.qdrant_url
+            cls._instance._qdrant_api_key = settings.qdrant_api_key
+            cls._instance._async_client = None
+            cls._instance._async_loop_id = None
             cls._instance._collection_name = settings.qdrant_collection_name
             cls._instance._dimension = settings.embedding_dimension
 
@@ -192,35 +198,35 @@ class QdrantDB(AbstractVectorDB):
             self._collection_name, len(points),
         )
 
-    def query(
+    # def query(
+    #     self,
+    #     query_vector: list[float],
+    #     top_k: int,
+    #     filters: dict | None = None,
+    # ) -> list[SearchResult]:
+    #     """Sync Qdrant query cũ. Dùng query_async()."""
+
+    def _get_async_client(self) -> AsyncQdrantClient:
+        loop_id = id(asyncio.get_running_loop())
+        if self._async_client is None or self._async_loop_id != loop_id:
+            self._async_client = AsyncQdrantClient(
+                url=self._qdrant_url,
+                api_key=self._qdrant_api_key,
+                timeout=60.0,
+            )
+            self._async_loop_id = loop_id
+        return self._async_client
+
+    async def query_async(
         self,
         query_vector: list[float],
         top_k: int,
         filters: dict | None = None,
     ) -> list[SearchResult]:
-        """Tìm top_k chunk gần nhất với query_vector trong Qdrant.
-
-        Chuyển đổi filters dict thành Qdrant Filter object nếu có.
-        Mỗi key-value trong filters trở thành một FieldCondition (must match).
-
-        Args:
-            query_vector: Vector embedding của câu truy vấn.
-            top_k: Số lượng kết quả tối đa cần trả về.
-            filters: Dict lọc theo metadata,
-                     VD: {"subject": "Cấu trúc dữ liệu và giải thuật",
-                          "difficulty_level": "medium"}.
-
-        Returns:
-            Danh sách SearchResult đã sắp xếp theo score giảm dần.
-
-        Raises:
-            ConnectionError: Nếu không kết nối được đến Qdrant.
-        """
-        # Chuyển dict filters → Qdrant Filter object
+        """Tìm top_k chunk gần nhất bằng Qdrant async client."""
         qdrant_filter = self._build_filter(filters) if filters else None
 
-        # Search
-        results = self._client.query_points(
+        results = await self._get_async_client().query_points(
             collection_name=self._collection_name,
             query=query_vector,
             limit=top_k,
@@ -228,12 +234,9 @@ class QdrantDB(AbstractVectorDB):
             with_payload=True,
         )
 
-        # Chuyển Qdrant ScoredPoint → SearchResult
         search_results: list[SearchResult] = []
         for point in results.points:
             payload = point.payload or {}
-
-            # Tách metadata riêng (loại bỏ các field cố định)
             metadata = {
                 k: v for k, v in payload.items()
                 if k not in ("content", "section_title", "doc_id", "parent_id")
@@ -244,13 +247,14 @@ class QdrantDB(AbstractVectorDB):
                     id=str(point.id),
                     content=payload.get("content", ""),
                     section_title=payload.get("section_title", ""),
+                    source=payload.get("doc_id", ""),
                     score=point.score,
                     metadata=metadata,
                 )
             )
 
         logger.debug(
-            "Query complete | top_k=%d | results=%d | top_score=%.4f",
+            "Async query complete | top_k=%d | results=%d | top_score=%.4f",
             top_k, len(search_results),
             search_results[0].score if search_results else 0.0,
         )

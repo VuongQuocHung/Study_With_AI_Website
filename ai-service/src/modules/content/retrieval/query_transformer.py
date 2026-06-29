@@ -10,12 +10,13 @@ Sử dụng OpenAI API (openai SDK) để thực hiện transform.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 
-from openai import OpenAI
+from openai import AsyncOpenAI, OpenAI
 
-from core.config import get_settings
+from src.modules.content.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,8 @@ logger = logging.getLogger(__name__)
 
 _settings = get_settings()
 _client = OpenAI(api_key=_settings.openai_api_key)
+_async_client: AsyncOpenAI | None = None
+_async_loop_id: int | None = None
 _model = _settings.openai_model
 
 # ---------------------------------------------------------------------------
@@ -96,28 +99,33 @@ Output: "Các cơ chế đồng bộ hóa trong hệ điều hành là gì?"
 # Hàm gọi OpenAI dùng chung
 # ---------------------------------------------------------------------------
 
-def _call_llm(
+def _get_async_client() -> AsyncOpenAI:
+    global _async_client, _async_loop_id  # noqa: PLW0603
+
+    loop_id = id(asyncio.get_running_loop())
+    if _async_client is None or _async_loop_id != loop_id:
+        _async_client = AsyncOpenAI(api_key=_settings.openai_api_key)
+        _async_loop_id = loop_id
+    return _async_client
+
+# def _call_llm(
+#     user_prompt: str,
+#     system_prompt: str,
+#     temperature: float = 0.3,
+#     max_tokens: int = 512,
+# ) -> str:
+#     """Sync OpenAI transform call cũ. Dùng _call_llm_async()."""
+
+
+async def _call_llm_async(
     user_prompt: str,
     system_prompt: str,
     temperature: float = 0.3,
     max_tokens: int = 512,
 ) -> str:
-    """Gọi OpenAI API với system prompt và user prompt cho trước.
-
-    Args:
-        user_prompt: Nội dung user prompt.
-        system_prompt: System instruction.
-        temperature: Độ ngẫu nhiên. Thấp = nhất quán hơn.
-        max_tokens: Số token tối đa cho response.
-
-    Returns:
-        Chuỗi text response đã strip.
-
-    Raises:
-        RuntimeError: Nếu API call thất bại.
-    """
+    """Gọi OpenAI API async với system prompt và user prompt cho trước."""
     try:
-        response = _client.chat.completions.create(
+        response = await _get_async_client().chat.completions.create(
             model=_model,
             messages=[
                 {"role": "system", "content": system_prompt},
@@ -126,41 +134,16 @@ def _call_llm(
             temperature=temperature,
             max_tokens=max_tokens,
         )
-        return response.choices[0].message.content.strip()
+        return response.choices[0].message.content.strip()           #type: ignore
     except Exception as exc:
-        logger.error("OpenAI API call failed | error=%s", exc)
+        logger.error("OpenAI async API call failed | error=%s", exc)
         raise RuntimeError(
             f"OpenAI API call failed trong query transform: {exc}"
         ) from exc
 
 
-# ---------------------------------------------------------------------------
-# Chiến lược 1: Decompose
-# ---------------------------------------------------------------------------
-
-def decompose_query(query: str) -> list[str]:
-    """Tách một câu hỏi phức tạp thành nhiều câu hỏi nhỏ hơn bằng OpenAI.
-
-    VD: "Cây nhị phân là gì và cách duyệt nó như thế nào?"
-    → ["Cây nhị phân là gì?", "Các cách duyệt cây nhị phân?"]
-
-    Mục đích: Mỗi sub-query sẽ retrieve một nhóm chunk riêng,
-    tổng hợp lại cho kết quả toàn diện hơn.
-
-    Args:
-        query: Câu hỏi gốc của sinh viên.
-
-    Returns:
-        Danh sách các câu hỏi nhỏ hơn đã được tách ra.
-        Nếu câu hỏi đã đơn giản, trả về list chỉ chứa câu hỏi gốc.
-    """
-    raw = _call_llm(
-        user_prompt=query,
-        system_prompt=_DECOMPOSE_SYSTEM_PROMPT,
-        temperature=0.2,
-    )
-
-    # Parse JSON array
+def _parse_decompose_result(raw: str, original_query: str) -> list[str]:
+    """Parse response JSON array của bước decompose."""
     cleaned = raw
     if cleaned.startswith("```"):
         lines = cleaned.split("\n")
@@ -173,25 +156,43 @@ def decompose_query(query: str) -> list[str]:
             "decompose_query JSON parse failed, returning original | raw=%s",
             raw[:200],
         )
-        return [query]
+        return [original_query]
 
-    # Validate: phải là list[str]
     if not isinstance(result, list) or not all(isinstance(q, str) for q in result):
         logger.warning(
             "decompose_query unexpected format, returning original | result=%s",
             result,
         )
-        return [query]
+        return [original_query]
 
-    # Giới hạn tối đa 4 sub-queries
     result = result[:4]
 
-    # Nếu OpenAI trả về rỗng, fallback về câu hỏi gốc
     if not result:
-        return [query]
+        return [original_query]
+
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Chiến lược 1: Decompose
+# ---------------------------------------------------------------------------
+
+# def decompose_query(query: str) -> list[str]:
+#     """Sync decompose cũ. Dùng decompose_query_async()."""
+
+
+async def decompose_query_async(query: str) -> list[str]:
+    """Tách câu hỏi thành sub-query bằng OpenAI async client."""
+    raw = await _call_llm_async(
+        user_prompt=query,
+        system_prompt=_DECOMPOSE_SYSTEM_PROMPT,
+        temperature=0.2,
+    )
+
+    result = _parse_decompose_result(raw, query)
 
     logger.info(
-        "decompose_query | original=%s | sub_queries=%d",
+        "decompose_query_async | original=%s | sub_queries=%d",
         query[:80], len(result),
     )
     return result
@@ -201,22 +202,14 @@ def decompose_query(query: str) -> list[str]:
 # Chiến lược 2: HyDE (Hypothetical Document Embeddings)
 # ---------------------------------------------------------------------------
 
-def hyde_query(query: str) -> str:
-    """Sinh ra một câu trả lời giả định cho query, dùng để embed thay vì embed câu hỏi.
+# def hyde_query(query: str) -> str:
+#     """Sync HyDE cũ. Dùng hyde_query_async()."""
 
-    Tại sao: Embedding của một đoạn văn trả lời thường gần với các chunk
-    liên quan hơn là embedding của câu hỏi. Kỹ thuật này gọi là HyDE
-    (Hypothetical Document Embeddings).
 
-    Args:
-        query: Câu hỏi gốc của sinh viên.
-
-    Returns:
-        Một đoạn văn ngắn (giả định) trả lời cho câu hỏi,
-        dùng để embed thay cho câu hỏi gốc.
-    """
+async def hyde_query_async(query: str) -> str:
+    """Sinh hypothetical answer bằng OpenAI async client."""
     try:
-        result = _call_llm(
+        result = await _call_llm_async(
             user_prompt=query,
             system_prompt=_HYDE_SYSTEM_PROMPT,
             temperature=0.5,
@@ -224,17 +217,16 @@ def hyde_query(query: str) -> str:
         )
     except RuntimeError:
         logger.warning(
-            "hyde_query failed, returning original query | query=%s",
+            "hyde_query_async failed, returning original query | query=%s",
             query[:80],
         )
         return query
 
-    # Nếu OpenAI trả về rỗng, fallback
     if not result:
         return query
 
     logger.info(
-        "hyde_query | query=%s | hypothesis_len=%d",
+        "hyde_query_async | query=%s | hypothesis_len=%d",
         query[:80], len(result),
     )
     return result
@@ -244,21 +236,14 @@ def hyde_query(query: str) -> str:
 # Chiến lược 3: Step-Back
 # ---------------------------------------------------------------------------
 
-def step_back_query(query: str) -> str:
-    """Sinh ra một phiên bản tổng quát hơn của câu hỏi để retrieve ngữ cảnh rộng hơn.
+# def step_back_query(query: str) -> str:
+#     """Sync step-back cũ. Dùng step_back_query_async()."""
 
-    VD: "Cách xoay AVL tree khi mất cân bằng?" → "Cây tự cân bằng là gì?"
 
-    Mục đích: Retrieve thêm kiến thức nền tảng giúp LLM trả lời sâu hơn.
-
-    Args:
-        query: Câu hỏi cụ thể của sinh viên.
-
-    Returns:
-        Câu hỏi đã được tổng quát hóa.
-    """
+async def step_back_query_async(query: str) -> str:
+    """Sinh câu hỏi tổng quát hơn bằng OpenAI async client."""
     try:
-        result = _call_llm(
+        result = await _call_llm_async(
             user_prompt=query,
             system_prompt=_STEP_BACK_SYSTEM_PROMPT,
             temperature=0.3,
@@ -266,17 +251,16 @@ def step_back_query(query: str) -> str:
         )
     except RuntimeError:
         logger.warning(
-            "step_back_query failed, returning original query | query=%s",
+            "step_back_query_async failed, returning original query | query=%s",
             query[:80],
         )
         return query
 
-    # Nếu OpenAI trả về rỗng, fallback
     if not result:
         return query
 
     logger.info(
-        "step_back_query | original=%s | generalized=%s",
+        "step_back_query_async | original=%s | generalized=%s",
         query[:60], result[:60],
     )
     return result
@@ -289,24 +273,12 @@ def step_back_query(query: str) -> str:
 _VALID_STRATEGIES = {"decompose", "hyde", "step_back"}
 
 
-def transform_query(query: str, strategy: str = "decompose") -> list[str]:
-    """Hàm dispatcher: chọn chiến lược transform và trả về list câu truy vấn.
+# def transform_query(query: str, strategy: str = "decompose") -> list[str]:
+#     """Sync dispatcher cũ. Dùng transform_query_async()."""
 
-    Hỗ trợ ba chiến lược:
-    - "decompose": Tách thành nhiều sub-queries.
-    - "hyde": Sinh hypothetical answer, trả về list chứa một phần tử.
-    - "step_back": Sinh câu hỏi tổng quát, trả về list chứa một phần tử.
 
-    Args:
-        query: Câu hỏi gốc của sinh viên.
-        strategy: Một trong "decompose", "hyde", "step_back".
-
-    Returns:
-        Danh sách câu truy vấn đã được transform.
-
-    Raises:
-        ValueError: Nếu strategy không nằm trong danh sách hỗ trợ.
-    """
+async def transform_query_async(query: str, strategy: str = "decompose") -> list[str]:
+    """Async dispatcher: chọn chiến lược transform và trả về list câu truy vấn."""
     if strategy not in _VALID_STRATEGIES:
         raise ValueError(
             f"Strategy '{strategy}' không hợp lệ. "
@@ -314,14 +286,18 @@ def transform_query(query: str, strategy: str = "decompose") -> list[str]:
         )
 
     logger.info(
-        "transform_query | strategy=%s | query=%s", strategy, query[:80]
+        "transform_query_async | strategy=%s | query=%s", strategy, query[:80]
     )
 
     if strategy == "decompose":
-        return decompose_query(query)
+        return await decompose_query_async(query)
 
     if strategy == "hyde":
-        return [hyde_query(query)]
+        return [await hyde_query_async(query)]
 
-    # strategy == "step_back"
-    return [step_back_query(query)]
+    return [await step_back_query_async(query)]
+
+if __name__ == "__main__":
+    import asyncio
+
+    print(asyncio.run(transform_query_async(query = """Cây nhị phân là gì? Cây nhị phân BST là gì? Cây đỏ đen là gì? Cây phân loại decesion tree là gì? Cây cối là gì""")))

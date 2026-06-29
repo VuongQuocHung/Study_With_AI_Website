@@ -1,50 +1,33 @@
 """Application configuration — loads from .env."""
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
-from typing import List
 
 
 class Settings(BaseSettings):
     # ── Server ──
     APP_ENV: str = "development"
-    DEBUG: bool = True
+    DEBUG: bool | str = True
+    ALLOWED_ORIGINS: list[str] = ["http://localhost:5173", "https://c2-app-164.onrender.com"]
 
-    # ── Database ──
-    DATABASE_URL: str = "postgresql://user:pass@localhost:5432/ai_service"
-
-    # ── LLM API Keys ──
-    # ANTHROPIC_API_KEY: str = ""    # không dùng, giữ lại để chuyển đổi sau
-    OPENAI_API_KEY: str = ""
-
-    # ── CORS ──
-    # Vite tự tăng cổng (5173 -> 5174 -> 5175...) nếu cổng trước đã bị chiếm
-    # (ví dụ chạy `npm run dev` 2 lần). Khai báo sẵn vài cổng kế tiếp để
-    # tránh lỗi CORS âm thầm khi frontend vô tình chạy ở cổng khác 5173.
-    ALLOWED_ORIGINS: List[str] = [
-        "http://localhost:5173", "http://localhost:5174", "http://localhost:5175",
-        "http://localhost:3000",
-    ]
-
-    # ── BKT ──
-    BKT_MASTERY_THRESHOLD: float = 0.95  # P(L) threshold for mastery
-    BKT_DEFAULT_P_INIT: float = 0.1
-    BKT_DEFAULT_P_LEARN: float = 0.2
-    BKT_DEFAULT_P_GUESS: float = 0.25
-    BKT_DEFAULT_P_SLIP: float = 0.1
+    # ── MongoDB Atlas ──
+    MONGODB_URL: str = ""
+    MONGODB_DB_NAME: str = "VinUni-Study-app"
 
     # ── FSRS ──
-    FSRS_REQUEST_RETENTION: float = 0.9  # Target retention rate
-    FSRS_MAXIMUM_INTERVAL: int = 365     # Max days between reviews
-
-    # ── Content ──
-    CONTENT_LLM_MODEL: str = "gpt-4o-mini"  # "claude-sonnet-4-20250514"
-    CONTENT_MAX_TOKENS: int = 2048
-
-    # ── Exam ──
-    EXAM_LLM_MODEL: str = "gpt-4o-mini"  # "claude-sonnet-4-20250514"
-    EXAM_MAX_QUESTIONS_PER_REQUEST: int = 20
+    FSRS_REQUEST_RETENTION: float = 0.9
+    FSRS_MAX_INTERVAL_DAYS: int = 365
+    FSRS_AVERAGE_INIT_DELAY_HOURS: int = 4
 
     model_config = {"env_file": ".env", "extra": "ignore"}
+
+    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @classmethod
+    def parse_allowed_origins(cls, value):
+        """Cho phép khai báo ALLOWED_ORIGINS dạng list hoặc chuỗi phân tách dấu phẩy."""
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
 
 
 settings = Settings()

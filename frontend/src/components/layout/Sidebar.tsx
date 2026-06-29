@@ -1,9 +1,10 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation, Link, useNavigate } from 'react-router-dom';
 import {
   Home, Map, ClipboardList, LayoutDashboard,
-  FileText, Settings, GraduationCap, ChevronRight, X,
+  FileText, Settings, GraduationCap, ChevronRight, X, LogOut,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 // ============================================================
 // Sidebar Context — shared between Layout, Header, Sidebar
@@ -67,7 +68,24 @@ const navItems: NavItem[] = [
 // ============================================================
 function SidebarContent({ collapsed = false, showClose = false }: { collapsed?: boolean; showClose?: boolean }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const { setMobileOpen } = useSidebar();
+  const { user, logout } = useAuth();
+
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .filter(Boolean)
+      .map((n) => n[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <>
@@ -79,7 +97,7 @@ function SidebarContent({ collapsed = false, showClose = false }: { collapsed?: 
         {!collapsed && (
           <div className="min-w-0 flex-1">
             <h1 className="text-sm font-bold tracking-tight text-text-primary">Hệ thống</h1>
-            <p className="text-xs font-medium text-primary">Học tập PTIT</p>
+            <p className="text-xs font-medium text-primary">Học tập VinUni</p>
           </div>
         )}
         {showClose && (
@@ -124,17 +142,27 @@ function SidebarContent({ collapsed = false, showClose = false }: { collapsed?: 
       </nav>
 
       {/* User Info */}
-      <div className={`border-t border-border ${collapsed ? 'px-2 py-3' : 'px-4 py-4'}`}>
-        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3'}`}>
-          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-dark text-sm font-bold text-white shadow-sm">
-            NT
-          </div>
-          {!collapsed && (
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-text-primary">Nguyễn Văn A</p>
-              <p className="truncate text-xs text-text-secondary">B21DCCN001</p>
+      <div className={`border-t border-border ${collapsed ? 'px-2 py-3' : 'px-4 py-4 bg-gray-50/20'}`}>
+        <div className={`flex items-center justify-between ${collapsed ? 'flex-col gap-2' : 'gap-3'}`}>
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-dark text-sm font-bold text-white shadow-sm">
+              {user ? getInitials(user.full_name) : 'US'}
             </div>
-          )}
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-text-primary">{user ? user.full_name : 'Người dùng'}</p>
+                <p className="truncate text-[10px] font-mono text-text-secondary">{user ? user._id : 'sv_guest'}</p>
+              </div>
+            )}
+          </div>
+          
+          <button
+            onClick={handleLogout}
+            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-danger/10 hover:text-danger transition-colors cursor-pointer"
+            title="Đăng xuất"
+          >
+            <LogOut className="h-4.5 w-4.5" />
+          </button>
         </div>
       </div>
     </>

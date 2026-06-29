@@ -12,20 +12,21 @@ Luồng xử lý:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 
 from pathlib import Path
 
-from core.config import get_settings
-from core.logger import get_logger
-from embedding.openai_embedder import OpenAIEmbedder
-from indexing.bm25_index import BM25Index
-from ingestion.chunker import ParentChildChunker
-from ingestion.loader import SUPPORTED_EXTENSIONS, load_document
-from ingestion.metadata_generator import LLMMetadataGenerator
-from models.schemas import Chunk
-from vectordb.qdrant_client import QdrantDB
+from src.modules.content.core.config import get_settings
+from src.modules.content.core.logger import get_logger
+from src.modules.content.embedding.openai_embedder import OpenAIEmbedder
+from src.modules.content.indexing.bm25_index import BM25Index
+from src.modules.content.ingestion.chunker import ParentChildChunker
+from src.modules.content.ingestion.loader import SUPPORTED_EXTENSIONS, load_document
+from src.modules.content.ingestion.metadata_generator import LLMMetadataGenerator
+from src.modules.content.models.schemas import Chunk
+from src.modules.content.vectordb.qdrant_client import QdrantDB
 
 logger = get_logger(__name__)
 
@@ -183,14 +184,18 @@ class IngestionPipeline:
 
         # Embed child chunks (dùng cho retrieval)
         child_texts = [c.content for c in child_chunks]
-        child_embeddings = self._embedder.embed_batch(
-            child_texts, task_type="RETRIEVAL_DOCUMENT"
+        child_embeddings = asyncio.run(
+            self._embedder.embed_batch_async(
+                child_texts, task_type="RETRIEVAL_DOCUMENT"
+            )
         )
 
         # Embed parent chunks (lưu kèm để trả context cho LLM)
         parent_texts = [p.content for p in parent_chunks]
-        parent_embeddings = self._embedder.embed_batch(
-            parent_texts, task_type="RETRIEVAL_DOCUMENT"
+        parent_embeddings = asyncio.run(
+            self._embedder.embed_batch_async(
+                parent_texts, task_type="RETRIEVAL_DOCUMENT"
+            )
         )
 
         logger.info(

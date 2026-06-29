@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from openai import OpenAI
+import asyncio
 
-from core.config import get_settings
-from core.logger import get_logger
+from openai import AsyncOpenAI, OpenAI
+
+from src.modules.content.core.config import get_settings
+from src.modules.content.core.logger import get_logger
 
 logger = get_logger(__name__)
 
@@ -29,6 +31,9 @@ class OpenAIEmbedder:
             settings = get_settings()
 
             cls._instance._client = OpenAI(api_key=settings.openai_api_key)
+            cls._instance._openai_api_key = settings.openai_api_key
+            cls._instance._async_client = None
+            cls._instance._async_loop_id = None
             cls._instance._model = settings.embedding_model
             cls._instance._dimension = settings.embedding_dimension
             cls._instance._batch_size = settings.embedding_batch_size
@@ -44,20 +49,20 @@ class OpenAIEmbedder:
 
     # ── Internal helper ──────────────────────────────────────────────────
 
-    def _embed(self, texts: list[str]) -> list[list[float]]:
-        """Gọi OpenAI API để embed một batch text.
+    # def _embed(self, texts: list[str]) -> list[list[float]]:
+    #     """Sync embed cũ. Dùng _embed_async()."""
 
-        Args:
-            texts: Danh sách text cần embed.
+    def _get_async_client(self) -> AsyncOpenAI:
+        loop_id = id(asyncio.get_running_loop())
+        if self._async_client is None or self._async_loop_id != loop_id:
+            self._async_client = AsyncOpenAI(api_key=self._openai_api_key)
+            self._async_loop_id = loop_id
+        return self._async_client
 
-        Returns:
-            Danh sách vector embedding.
-
-        Raises:
-            RuntimeError: Nếu API call thất bại.
-        """
+    async def _embed_async(self, texts: list[str]) -> list[list[float]]:
+        """Gọi OpenAI API async để embed một batch text."""
         try:
-            response = self._client.embeddings.create(
+            response = await self._get_async_client().embeddings.create(
                 model=self._model,
                 input=texts,
                 dimensions=self._dimension,
@@ -65,7 +70,7 @@ class OpenAIEmbedder:
             return [item.embedding for item in response.data]
 
         except Exception as exc:
-            logger.error("OpenAI embed failed | error=%s", exc)
+            logger.error("OpenAI async embed failed | error=%s", exc)
             raise RuntimeError(f"OpenAI embedding API call failed: {exc}") from exc
 
     # ── Public API ───────────────────────────────────────────────────────
@@ -82,57 +87,39 @@ class OpenAIEmbedder:
         Raises:
             RuntimeError: Nếu API call thất bại.
         """
-        return self._embed([text])[0]
+        return asyncio.run(self._embed_async([text]))[0]
 
-    def embed_query(self, text: str) -> list[float]:
-        """Embed câu hỏi của sinh viên để dùng cho retrieval.
+    # def embed_query(self, text: str) -> list[float]:
+    #     """Sync query embedding cũ. Dùng embed_query_async()."""
 
-        Args:
-            text: Câu hỏi hoặc truy vấn của sinh viên.
+    async def embed_query_async(self, text: str) -> list[float]:
+        """Embed câu hỏi của sinh viên bằng OpenAI async client."""
+        return (await self._embed_async([text]))[0]
 
-        Returns:
-            Vector embedding dạng list float, kích thước = embedding_dimension.
+    # def embed_batch(
+    #     self, texts: list[str], task_type: str = "RETRIEVAL_DOCUMENT"
+    # ) -> list[list[float]]:
+    #     """Sync batch embedding cũ. Dùng embed_batch_async()."""
 
-        Raises:
-            RuntimeError: Nếu API call thất bại.
-        """
-        return self._embed([text])[0]
-
-    def embed_batch(
+    async def embed_batch_async(
         self, texts: list[str], task_type: str = "RETRIEVAL_DOCUMENT"
     ) -> list[list[float]]:
-        """Embed nhiều văn bản trong một lần gọi API (hiệu quả hơn gọi từng cái).
-
-        Tự động chia thành các batch nhỏ theo embedding_batch_size từ Settings
-        để tránh vượt giới hạn API.
-
-        Args:
-            texts: Danh sách các văn bản cần embed.
-            task_type: Không dùng tới với OpenAI (giữ lại để tương thích
-                       interface với GeminiEmbedder cũ).
-
-        Returns:
-            Danh sách vector embedding, mỗi vector tương ứng với một text đầu vào.
-
-        Raises:
-            RuntimeError: Nếu API call thất bại.
-        """
+        """Embed nhiều văn bản bằng OpenAI async client."""
         if not texts:
             return []
 
         all_embeddings: list[list[float]] = []
 
-        # Chia texts thành các batch nhỏ để tránh vượt limit API
         for i in range(0, len(texts), self._batch_size):
             batch = texts[i : i + self._batch_size]
             logger.debug(
-                "Embedding batch %d/%d | size=%d",
+                "Async embedding batch %d/%d | size=%d",
                 (i // self._batch_size) + 1,
                 (len(texts) + self._batch_size - 1) // self._batch_size,
                 len(batch),
             )
-            batch_embeddings = self._embed(batch)
+            batch_embeddings = await self._embed_async(batch)
             all_embeddings.extend(batch_embeddings)
 
-        logger.info("Batch embedding complete | total=%d", len(all_embeddings))
+        logger.info("Async batch embedding complete | total=%d", len(all_embeddings))
         return all_embeddings

@@ -59,9 +59,9 @@ function formatTime(ts: number): string {
 }
 
 // Render nội dung Markdown của assistant — dùng component chung (xem components/ui/Markdown.tsx)
-function MarkdownContent({ text }: { text: string }) {
+const MarkdownContent = React.memo(function MarkdownContent({ text }: { text: string }) {
   return <Markdown text={text} variant="chat" />;
-}
+});
 
 // ============================================================
 // Component
@@ -79,16 +79,20 @@ const ChatbotWidget: React.FC = () => {
   const abortRef = useRef<AbortController | null>(null);
 
   // ── Persist messages ──
-  useEffect(() => { saveMessages(messages); }, [messages]);
+  useEffect(() => {
+    if (!isStreaming) saveMessages(messages);
+  }, [messages, isStreaming]);
 
   // ── Scroll to bottom ──
-  const scrollToBottom = useCallback(() => {
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
     requestAnimationFrame(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      messagesEndRef.current?.scrollIntoView({ behavior });
     });
   }, []);
 
-  useEffect(() => { scrollToBottom(); }, [messages, isStreaming, scrollToBottom]);
+  useEffect(() => {
+    scrollToBottom(isStreaming ? 'auto' : 'smooth');
+  }, [messages, isStreaming, scrollToBottom]);
 
   // ── Focus input on open ──
   useEffect(() => {
@@ -149,18 +153,51 @@ const ChatbotWidget: React.FC = () => {
         throw new Error(`API error: ${res.status}`);
       }
 
-      const data: { answer: string } = await res.json();
-
-      // Hiện câu trả lời dạng "đang gõ" cho mượt UX (backend trả về 1 lần, không stream)
-      setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '', timestamp: Date.now() }]);
-      const words = data.answer.split(' ');
-      let acc = '';
-      for (let i = 0; i < words.length; i++) {
-        acc += (i > 0 ? ' ' : '') + words[i];
-        const current = acc;
-        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: current } : m)));
-        await new Promise((r) => setTimeout(r, 15));
+      if (!res.body) {
+        throw new Error('Streaming response body is empty');
       }
+
+      setMessages((prev) => [
+        ...prev,
+        { id: assistantId, role: 'assistant', content: '', timestamp: Date.now() },
+      ]);
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let answer = '';
+      let latestAnswer = '';
+      let flushTimer: number | null = null;
+      const flushAnswer = () => {
+        flushTimer = null;
+        const content = latestAnswer;
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, content } : m)),
+        );
+      };
+      const scheduleFlush = () => {
+        if (flushTimer !== null) return;
+        flushTimer = window.setTimeout(flushAnswer, 60);
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        answer += decoder.decode(value, { stream: true });
+        latestAnswer = answer;
+        scheduleFlush();
+      }
+
+      answer += decoder.decode();
+      if (!answer.trim()) {
+        throw new Error('Empty answer stream');
+      }
+
+      latestAnswer = answer;
+      if (flushTimer !== null) {
+        window.clearTimeout(flushTimer);
+      }
+      flushAnswer();
 
       if (!isOpen) setUnreadCount((c) => c + 1);
     } catch (err: unknown) {
@@ -291,7 +328,13 @@ const ChatbotWidget: React.FC = () => {
                           : 'rounded-tl-sm bg-white text-text-primary shadow-sm border border-border'
                       }`}
                     >
-                      {msg.role === 'assistant' ? <MarkdownContent text={msg.content} /> : msg.content}
+                      {msg.role === 'assistant' ? (
+                        isStreaming && msg === messages[messages.length - 1] ? (
+                          <span className="whitespace-pre-wrap">{msg.content}</span>
+                        ) : (
+                          <MarkdownContent text={msg.content} />
+                        )
+                      ) : msg.content}
                       {/* Streaming cursor */}
                       {isStreaming && msg === messages[messages.length - 1] && msg.role === 'assistant' && (
                         <span className="inline-block w-1.5 h-4 bg-primary/60 ml-0.5 animate-pulse rounded-sm" />

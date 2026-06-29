@@ -4,7 +4,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from models.schemas import AssessmentResult
+from src.modules.content.models.schemas import AssessmentResult
 
 
 class StudentProfile:

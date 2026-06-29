@@ -12,6 +12,14 @@ export const FRONTEND_TO_BACKEND_SUBJECT: Record<string, string> = {
   'lap-trinh-oop': 'oop',
 };
 
+export const BACKEND_SUBJECT_NAMES: Record<string, string> = {
+  'mang': 'Mạng máy tính',
+  'csdl': 'Cơ sở dữ liệu',
+  'ctdl_gt': 'Cấu trúc dữ liệu & Thuật toán',
+  'hdh': 'Hệ điều hành',
+  'oop': 'Lập trình OOP',
+};
+
 export interface TopicMeta {
   name: string;
   difficulty: 'Cơ bản' | 'Trung bình' | 'Nâng cao';
