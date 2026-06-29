@@ -35,18 +35,28 @@ Two dataset modes are supported:
                          split — records have no source difficulty).
                 Stage 5  07_classify_difficulty.py
                          05_curated (cleaned.json) → 06_llm_labeled
+                         Default backend 'openai' (gpt-4o-mini, key from .env, no GPU);
+                         emits a calibrated easy/medium/hard probability per question.
+                         'ollama' for a local model. The confidence filter is folded in:
+                         writes labeled_llm.json (all) AND confident_llm.json
+                         (difficulty_confidence ≥ --min-confidence) in the same run.
                 Stage 6  08_filter_confident.py
                          06_llm_labeled → 07_confident
+                         Standalone re-threshold of Stage 5's labels (no LLM) — use it
+                         to re-filter at a new --min-confidence without re-classifying.
 
 Usage:
     python scripts/run.py                          # interactive dataset + folder/stage picker
     python scripts/run.py --dataset documents      # documents mode, skips dataset menu
     python scripts/run.py --dataset exams          # exams mode, skips dataset menu
     python scripts/run.py --dataset exams --stages 1 --folder deep_learning --llm ollama --force
+    python scripts/run.py --dataset exams --data-root mock_data --stages 2 3 4 5 6
     python scripts/run.py --scrape --keyword "deep learning" --dataset exams --stages 1
 
 Common flags:
     --dataset {documents,exams}   which dataset to process (skips the dataset menu)
+    --data-root DIR         override the dataset root (default data/<dataset>/); stage
+                            subfolders become DIR/01_raw, 02_standardized, … (e.g. mock_data)
     --stages N [N ...]      exams only: stages to run (1, 2, 3, 4, 5, 6, or "all")
     --scrape                stage 0: search & download MIT OCW PDFs before processing (either dataset)
     --keyword KEYWORD       stage 0: MIT OCW search keyword or course URL (skips the prompt; implies --scrape)
@@ -64,10 +74,12 @@ Common flags:
     --stage2-model MODEL    stage 2: model name (default gpt-4o-mini for openai)
     --stage3-backend {openai,ollama}  stage 3: topic-normalization backend (default: openai)
     --stage3-model MODEL    stage 3: model name (default gpt-4o-mini for openai)
+    --stage5-backend {openai,ollama}  stage 5: difficulty-classification backend (default: openai)
+    --stage5-model MODEL    stage 5: model name (default gpt-4o-mini for openai)
     --keep-rejected         stage 4 & 6 (exams): also write the discarded records
-    --min-confidence FLOAT  stage 2, 3 & 6: confidence cutoff (default: 0.8) — stage 2 splits on
+    --min-confidence FLOAT  stage 2, 3, 5 & 6: confidence cutoff (default: 0.8) — stage 2 splits on
                             question_format_confidence; stage 3 splits on label_confidence;
-                            stage 6 keeps records above difficulty_confidence
+                            stage 5 (folded-in filter) & stage 6 split on difficulty_confidence
 """
 
 import argparse
@@ -137,6 +149,46 @@ QA_JSON          = _EXAMS_AGGR / "dataset_qa_all.json"
 NORMALIZED_JSON  = _EXAMS_NORMALIZED / "dataset_qa_normalized.json"
 CLEANED_JSON     = _EXAMS_CURATED / "cleaned.json"
 LLM_LABELED_JSON = _EXAMS_LLM_LABELED / "labeled_llm.json"
+
+
+def _apply_data_root(dataset: str, root: Path) -> None:
+    """Repoint `dataset`'s stage dirs/files at `root` instead of data/<dataset>/.
+
+    `root` becomes the dataset root, so its stage subfolders are root/01_raw,
+    root/02_standardized, … (same layout data/exams/ uses). Reassigns the module
+    globals the stage runners read at call time; call once in main() before any stage
+    runs. Used by --data-root so e.g. mock_data/ can be processed without touching
+    the real data/exams/ tree."""
+    global _EXAMS_RAW, _EXAMS_PROCESSED, _EXAMS_AGGR, _EXAMS_NORMALIZED
+    global _EXAMS_CURATED, _EXAMS_LLM_LABELED, _EXAMS_CONFIDENT
+    global RAW_DIR, PROCESSED_DIR, AGGREGATED_DIR, NORMALIZED_DIR
+    global CURATED_DIR, LLM_LABELED_DIR, CONFIDENT_DIR
+    global QA_JSON, NORMALIZED_JSON, CLEANED_JSON, LLM_LABELED_JSON
+    global _DOCS_RAW, _DOCS_PROCESSED
+
+    if dataset == "exams":
+        _EXAMS_RAW         = root / "01_raw"
+        _EXAMS_PROCESSED   = root / "02_standardized"
+        _EXAMS_AGGR        = root / "03_aggregated"
+        _EXAMS_NORMALIZED  = root / "04_normalized"
+        _EXAMS_CURATED     = root / "05_curated"
+        _EXAMS_LLM_LABELED = root / "06_llm_labeled"
+        _EXAMS_CONFIDENT   = root / "07_confident"
+        RAW_DIR         = _EXAMS_RAW
+        PROCESSED_DIR   = _EXAMS_PROCESSED
+        AGGREGATED_DIR  = _EXAMS_AGGR
+        NORMALIZED_DIR  = _EXAMS_NORMALIZED
+        CURATED_DIR     = _EXAMS_CURATED
+        LLM_LABELED_DIR = _EXAMS_LLM_LABELED
+        CONFIDENT_DIR   = _EXAMS_CONFIDENT
+        QA_JSON          = _EXAMS_AGGR / "dataset_qa_all.json"
+        NORMALIZED_JSON  = _EXAMS_NORMALIZED / "dataset_qa_normalized.json"
+        CLEANED_JSON     = _EXAMS_CURATED / "cleaned.json"
+        LLM_LABELED_JSON = _EXAMS_LLM_LABELED / "labeled_llm.json"
+    else:  # documents
+        _DOCS_RAW       = root / "01_raw"
+        _DOCS_PROCESSED = root / "02_standardized"
+
 
 STAGE_LABELS = {
     1: ("Standardize",         "01_raw → 02_standardized"),
@@ -394,17 +446,30 @@ def run_stage4(args: argparse.Namespace) -> None:
 
 
 def run_stage5(args: argparse.Namespace) -> None:
-    _header("Stage 5 — Classify difficulty  (05_curated → 06_llm_labeled)")
+    backend = args.stage5_backend
+    model = args.stage5_model or ("gpt-4o-mini" if backend == "openai" else "deepseek-r1:8b")
+    _header(f"Stage 5 — Classify difficulty ({backend}: {model})  "
+            "(05_curated → 06_llm_labeled)")
     if not CLEANED_JSON.exists():
         sys.exit(
             f"\n✗ Stage 5 requires {CLEANED_JSON}\n"
             "  Run Stage 4 first to generate the cleaned-records JSON."
         )
+    _load_dotenv()
+    if backend == "openai" and not os.environ.get("OPENAI_API_KEY"):
+        sys.exit("\n✗ backend 'openai' needs OPENAI_API_KEY — put it in .env or the environment.")
     LLM_LABELED_DIR.mkdir(parents=True, exist_ok=True)
     # -u: unbuffered stdout, so progress prints live even if this run is piped/redirected
     # (e.g. `| tee log.txt`) rather than only when stdout happens to be an interactive TTY.
     cmd = [sys.executable, "-u", str(STAGE5_SCRIPT),
-           "--input", str(CLEANED_JSON), "--outdir", str(LLM_LABELED_DIR)]
+           "--input", str(CLEANED_JSON), "--outdir", str(LLM_LABELED_DIR),
+           "--backend", backend]
+    if args.stage5_model:
+        cmd += ["--model", args.stage5_model]
+    if args.min_confidence is not None:
+        cmd += ["--min-confidence", str(args.min_confidence)]
+    if args.keep_rejected:
+        cmd.append("--keep-rejected")
     if args.force:
         cmd.append("--force")
     _run(cmd)
@@ -501,6 +566,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Run the PDF/MD → curated dataset pipeline.")
     ap.add_argument("--dataset", choices=["documents", "exams"], default=None,
                     help="Which dataset to process (skips the dataset menu).")
+    ap.add_argument("--data-root", default=None,
+                    help="Override the dataset root (default data/<dataset>/). Its stage "
+                         "subfolders are <root>/01_raw, 02_standardized, … . Relative paths "
+                         "resolve against the repo root. E.g. --data-root mock_data.")
     ap.add_argument("--stages", nargs="+", metavar="N",
                     help='Exams only — stages to run: 1, 2, 3, 4, 5, 6, or "all". Skips the interactive menu.')
     # Stage 0 options (apply to both datasets, runs before the dataset menu)
@@ -534,13 +603,19 @@ def main() -> None:
                           "via an OpenAI-compatible API (key from .env, no GPU); 'ollama' a local model.")
     ap.add_argument("--stage3-model", default=None,
                      help="Stage 3: model name (default gpt-4o-mini for openai, deepseek-r1:8b for ollama).")
+    # Stage 5 options (exams only)
+    ap.add_argument("--stage5-backend", choices=["openai", "ollama"], default="openai",
+                     help="Stage 5 (exams): difficulty-classification backend. 'openai' (default) runs "
+                          "via an OpenAI-compatible API (key from .env, no GPU); 'ollama' a local model.")
+    ap.add_argument("--stage5-model", default=None,
+                     help="Stage 5: model name (default gpt-4o-mini for openai, deepseek-r1:8b for ollama).")
     # Stage 4 & 6 options (exams only)
     ap.add_argument("--keep-rejected", action="store_true",
-                     help="Stage 4 & 6 (exams): also write the discarded records.")
+                     help="Stage 4, 5 & 6 (exams): also write the discarded/low-confidence records.")
     ap.add_argument("--min-confidence", type=float, default=None,
-                     help="Stage 2, 3 & 6 (exams): confidence cutoff (default: 0.8). Stage 2 splits on "
-                          "question_format_confidence; Stage 3 splits on label_confidence; "
-                          "Stage 6 keeps records above difficulty_confidence.")
+                     help="Stage 2, 3, 5 & 6 (exams): confidence cutoff (default: 0.8). Stage 2 splits on "
+                          "question_format_confidence; Stage 3 splits on label_confidence; Stage 5 (folded-in "
+                          "filter) and Stage 6 split on difficulty_confidence.")
     args = ap.parse_args()
 
     # ------------------------------------------------------------------ #
@@ -554,6 +629,13 @@ def main() -> None:
     # ------------------------------------------------------------------ #
     dataset = args.dataset or choose_dataset()
     print(f"\n→ Dataset: {dataset}")
+
+    if args.data_root:
+        root = Path(args.data_root)
+        if not root.is_absolute():
+            root = ROOT / root
+        _apply_data_root(dataset, root)
+        print(f"→ Data root override: {root}")
 
     # ------------------------------------------------------------------ #
     # Step 2 — branch on dataset                                          #

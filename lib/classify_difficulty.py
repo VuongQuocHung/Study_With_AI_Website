@@ -5,26 +5,45 @@ qa_ingest.py (Stage A) and enrich.py (Stage B) both leave `difficulty` / `label_
 as None for records the source didn't grade (see enrich.py's docstring: "left null so
 a dedicated downstream classifier can fill it"). This module is that classifier.
 
-Confidence comes from self-consistency, not a verbalized score: a model asked to output
-"confidence: 0.9" is notoriously uncalibrated. Instead we sample the same prompt k times
-at temperature > 0 and use the majority-vote share as the confidence — a cheap, well
-established trick for a 3-way categorical label. Filter on `difficulty_confidence` to
-keep only the records the model was consistently sure about.
+The model emits a *calibrated probability distribution* over the three levels
+(easy / medium / hard) for each question, plus the argmax label. We don't trust a single
+greedy sample's verbalized numbers, so when k > 1 we draw k samples at temperature > 0 and
+average the per-sample distributions (Monte-Carlo probability averaging) for a steadier,
+better-calibrated estimate. `highest_probability` (the winning level's mass) doubles as
+`difficulty_confidence` so the downstream confidence filter (08_filter_confident.py) keeps
+working unchanged — filter on it to keep only the records the model was sure about.
 """
 import json
 import re
-from collections import Counter
 
-DIFFICULTIES = ("Easy", "Medium", "Hard")
+DIFFICULTIES = ("easy", "medium", "hard")
 
 _SYS = (
-    "You are grading the difficulty of an exam/interview question for a graduate-level "
-    "deep learning / ML course. Read the QUESTION and ANSWER, then respond with ONLY a "
-    'JSON object: {"difficulty": "Easy"|"Medium"|"Hard"}.\n'
-    "- Easy: recall of a definition or a single well-known fact.\n"
-    "- Medium: requires applying a concept, comparing two or more ideas, or a short derivation.\n"
-    "- Hard: multi-step reasoning, a non-trivial derivation, or combining several concepts.\n"
-    "Think privately if you need to, but the LAST thing in your response must be the JSON "
+    "You classify the difficulty of one exam/interview question for a graduate-level "
+    "deep learning / ML course into exactly one level: easy, medium, or hard, and you "
+    "output CALIBRATED probabilities for all three levels.\n"
+    "\n"
+    "Rubric — judge the COGNITIVE DEMAND of solving the question:\n"
+    "- easy: pure theory or recall — definitions, concept explanation, true/false, "
+    "multiple-choice, fact identification. No multi-step reasoning.\n"
+    "- medium: single-step or simple calculation/application; straightforward use of one "
+    "formula or one concept.\n"
+    "- hard: multi-step calculation, derivation, proof, or reasoning that chains several "
+    "concepts together.\n"
+    "Do NOT infer difficulty from how many points it is worth or how many sub-questions it "
+    "has — a long, multi-part question can still be easy.\n"
+    "\n"
+    "Instructions:\n"
+    "- Base the decision on the reasoning required, not the surface format alone.\n"
+    "- Probabilities for easy, medium, hard MUST sum to 1.0, rounded to 2 decimals.\n"
+    "- Reflect genuine uncertainty: if torn between two levels, split the mass (e.g. "
+    "0.5/0.5) instead of forcing 1.0. Confident cases may approach 0.9+.\n"
+    "- label = the level with the highest probability.\n"
+    "- highest_probability = that maximum value.\n"
+    "- Return ONLY valid JSON, no markdown, no preamble, no trailing text:\n"
+    '  {"easy": <float>, "medium": <float>, "hard": <float>, '
+    '"label": "easy"|"medium"|"hard", "highest_probability": <float>}\n'
+    "You may think privately first, but the LAST thing in your response must be that JSON "
     "object and nothing else."
 )
 
@@ -57,19 +76,57 @@ def extract_json(text: str) -> dict:
     raise ValueError("unterminated JSON object")
 
 
-def _normalize(value) -> str | None:
-    key = str(value).strip().capitalize()
-    return key if key in DIFFICULTIES else None
+def _parse_probs(obj: dict) -> dict | None:
+    """Read easy/medium/hard out of one model reply and renormalize to sum 1.
+
+    Lenient on the model's arithmetic (a reply that sums to 0.99 or 1.02 is fine — we
+    rescale), strict on structure: a missing key, a non-number, a negative, or an
+    all-zero distribution makes the whole sample unusable (returns None) so it doesn't
+    pollute the average.
+    """
+    if not isinstance(obj, dict):
+        return None
+    try:
+        vals = {d: float(obj[d]) for d in DIFFICULTIES}
+    except (KeyError, TypeError, ValueError):
+        return None
+    if any(v < 0 for v in vals.values()):
+        return None
+    total = sum(vals.values())
+    if total <= 0:
+        return None
+    return {d: vals[d] / total for d in DIFFICULTIES}
+
+
+def _round_probs(probs: dict) -> dict:
+    """Round to 2 decimals while guaranteeing the three still sum to exactly 1.00.
+
+    Naive per-key rounding can drift (0.333*3 -> 0.99); we dump the residual onto the
+    highest-mass level so the published numbers always add up.
+    """
+    rounded = {d: round(probs[d], 2) for d in DIFFICULTIES}
+    residual = round(1.0 - sum(rounded.values()), 2)
+    if residual:
+        top = max(DIFFICULTIES, key=lambda d: probs[d])
+        rounded[top] = round(rounded[top] + residual, 2)
+    return rounded
 
 
 # --------------------------------------------------------------- llm backend ==
-def llm_complete(messages, backend="ollama", model="deepseek-r1:14b",
-                  host="http://localhost:11434", temperature=0.7, timeout=120, **kw) -> str:
+def llm_complete(messages, backend="openai", model="gpt-4o-mini",
+                  host="http://localhost:11434", temperature=0.7, timeout=120,
+                  max_tokens=512, api_key=None, base_url=None, **kw) -> str:
     """Return raw model text for one sample.
 
-    backend='ollama' (default): plain HTTP call to a local `ollama serve`.
-    backend='mock': deterministic stand-in, no GPU/server required — for dev/testing.
+    backend='openai' (default): OpenAI-compatible /chat/completions endpoint, key/base
+        from OPENAI_API_KEY / OPENAI_BASE_URL (or passed explicitly). No GPU.
+    backend='ollama': plain HTTP call to a local `ollama serve` (host=).
+    backend='mock': deterministic stand-in, no server required — for dev/testing.
     """
+    if backend == "openai":
+        return _openai_complete(messages, model=model, temperature=temperature,
+                                max_tokens=max_tokens, timeout=timeout,
+                                api_key=api_key, base_url=base_url)
     if backend == "ollama":
         import requests
         resp = requests.post(
@@ -89,53 +146,104 @@ def llm_complete(messages, backend="ollama", model="deepseek-r1:14b",
     raise NotImplementedError(f"backend={backend!r} not wired")
 
 
+def _openai_complete(messages, model, temperature, max_tokens, timeout,
+                     api_key=None, base_url=None) -> str:
+    """Delegate to qa_ingest._openai_chat so the OpenAI param-probe (reasoning models
+    drop temperature / rename max_tokens) and usage tally live in one place rather than
+    being duplicated here. qa_ingest is a sibling in lib/ with only stdlib imports at
+    module load, so importing it is cheap and side-effect free."""
+    import os
+    import sys
+    lib_dir = os.path.dirname(os.path.abspath(__file__))
+    if lib_dir not in sys.path:
+        sys.path.insert(0, lib_dir)
+    import qa_ingest
+    return qa_ingest._openai_chat(messages, model=model, temperature=temperature,
+                                  max_tokens=max_tokens, timeout=timeout,
+                                  api_key=api_key, base_url=base_url)
+
+
 def _mock_complete(messages) -> str:
     text = messages[-1]["content"].lower()
-    diff = "Easy" if len(text) < 300 else "Hard" if len(text) > 1200 else "Medium"
-    return json.dumps({"difficulty": diff})
+    if len(text) < 300:
+        probs = {"easy": 0.8, "medium": 0.15, "hard": 0.05}
+    elif len(text) > 1200:
+        probs = {"easy": 0.05, "medium": 0.2, "hard": 0.75}
+    else:
+        probs = {"easy": 0.2, "medium": 0.6, "hard": 0.2}
+    label = max(DIFFICULTIES, key=lambda d: probs[d])
+    return json.dumps({**probs, "label": label, "highest_probability": probs[label]})
 
 
-# ------------------------------------------------------- self-consistency ==
-def classify_difficulty(question: str, answer: str, k: int = 5, backend="ollama",
-                         model="deepseek-r1:14b", temperature=0.7, **kw) -> dict:
-    """Sample k times and vote. Returns difficulty + a vote-share confidence (out of k,
-    so unparseable samples count against confidence rather than being ignored)."""
+# ------------------------------------------------------- probability ensemble ==
+def classify_difficulty(question: str, answer: str, k: int = 5, backend="openai",
+                         model="gpt-4o-mini", temperature=0.7, **kw) -> dict:
+    """Sample k times and average the per-sample probability distributions.
+
+    Unparseable/failed samples are dropped from the average (rather than ignored
+    silently): if EVERY sample fails we surface why, so a misconfiguration like a wrong
+    model name doesn't masquerade as a confident None. `label` is the argmax of the
+    averaged distribution and `highest_probability` its mass (mirrored into
+    `difficulty`/`difficulty_confidence` for downstream compatibility).
+    """
     messages = build_prompt(question, answer)
-    votes = Counter()
+    acc = {d: 0.0 for d in DIFFICULTIES}
+    n = 0
     last_error = None
 
     for _ in range(max(k, 1)):
         try:
             raw = llm_complete(messages, backend=backend, model=model,
                                 temperature=temperature, **kw)
-            label = _normalize(extract_json(raw).get("difficulty"))
-            if label:
-                votes[label] += 1
+            probs = _parse_probs(extract_json(raw))
+            if probs:
+                for d in DIFFICULTIES:
+                    acc[d] += probs[d]
+                n += 1
         except Exception as e:
-            last_error = e  # an unparseable/failed sample just doesn't get a vote,
-                             # but if EVERY sample fails we surface why below instead
-                             # of silently returning a bare None (e.g. wrong model name).
+            last_error = e
 
-    if not votes:
+    if n == 0:
         return {
             "difficulty": None,
+            "label": None,
             "label_source": None,
             "difficulty_confidence": 0.0,
-            "difficulty_votes": {d: 0.0 for d in DIFFICULTIES},
+            "highest_probability": 0.0,
+            "difficulty_probs": {d: 0.0 for d in DIFFICULTIES},
             "_classify_failed": True,
-            "_error": str(last_error) if last_error else "no votes (unparseable replies)",
+            "_error": str(last_error) if last_error else "no usable distributions in replies",
         }
 
-    best, best_count = votes.most_common(1)[0]
+    mean = {d: acc[d] / n for d in DIFFICULTIES}
+    probs = _round_probs(mean)
+    label = max(DIFFICULTIES, key=lambda d: probs[d])
+    highest = probs[label]
     return {
-        "difficulty": best,
+        "difficulty": label,            # canonical field used by Stages 5 & 6
+        "label": label,                 # spec's name for the same value
         "label_source": "llm",
-        "difficulty_confidence": round(best_count / k, 3),
-        "difficulty_votes": {d: round(votes.get(d, 0) / k, 3) for d in DIFFICULTIES},
+        "difficulty_confidence": highest,   # 08_filter_confident.py filters on this
+        "highest_probability": highest,
+        "difficulty_probs": probs,
     }
 
 
-def classify_records(records, k=5, backend="ollama", model="deepseek-r1:14b",
+def split_by_confidence(records, min_confidence=0.8):
+    """Split classified records on `difficulty_confidence` at the cutoff.
+
+    Returns (confident, low_confidence). A record with no confidence or a failed
+    classification (difficulty_confidence None) counts as low-confidence. Shared by
+    Stage 5 (folds the filter into the classify run) and Stage 6 (08_filter_confident,
+    for re-thresholding) so the two never drift apart."""
+    confident, low = [], []
+    for r in records:
+        c = r.get("difficulty_confidence")
+        (confident if (c is not None and c >= min_confidence) else low).append(r)
+    return confident, low
+
+
+def classify_records(records, k=5, backend="openai", model="gpt-4o-mini",
                       temperature=0.7, progress=None, **kw):
     """Classify a list of Stage-A/B records in place (returns new dicts; never mutates input).
 

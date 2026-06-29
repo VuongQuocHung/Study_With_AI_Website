@@ -57,6 +57,7 @@ QUESTION_FORMATS = [
     "diagram_analysis",        # read/analyse a figure, schedule, or log
     "design_proposal",         # propose & justify a design/approach
     "concept_explanation",     # explain a concept, optionally with an example
+    "other",                   # catch-all: fits none of the named formats above
 ]
 _QF_SET = set(QUESTION_FORMATS)
 DEFAULT_QUESTION_FORMAT = "short_answer"
@@ -510,6 +511,8 @@ _LLM_SYS = (
     "- 'question_format_probs': scores HOW the question is answered. Keys MUST come "
     "ONLY from this fixed list (never invent a label outside it):\n"
     "    " + ", ".join(QUESTION_FORMATS) + ".\n"
+    "  Use 'other' only as a last resort, when the question genuinely fits none of "
+    "the named formats — prefer a specific format whenever one applies.\n"
     "  Assign a probability in [0,1] to each format you find plausible (you may omit "
     "clearly-irrelevant ones); the values express your confidence and should sum to "
     "about 1, with most of the mass on the single best fit. "

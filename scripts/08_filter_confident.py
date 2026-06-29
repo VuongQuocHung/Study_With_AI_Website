@@ -17,6 +17,10 @@ import json
 import os
 import sys
 from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+import classify_difficulty as cd
 
 
 def main():
@@ -38,20 +42,9 @@ def main():
     if not isinstance(data, list):
         sys.exit("Error: expected the top-level JSON to be a list of records.")
 
-    confident, low_confidence = [], []
-    stats = Counter()
-    difficulty_dist = Counter()
-
-    for rec in data:
-        stats["total"] += 1
-        conf = rec.get("difficulty_confidence")
-        if conf is not None and conf >= args.min_confidence:
-            confident.append(rec)
-            difficulty_dist[rec.get("difficulty")] += 1
-            stats["kept"] += 1
-        else:
-            low_confidence.append(rec)
-            stats["below_cutoff"] += 1
+    confident, low_confidence = cd.split_by_confidence(data, args.min_confidence)
+    stats = Counter(total=len(data), kept=len(confident), below_cutoff=len(low_confidence))
+    difficulty_dist = Counter(rec.get("difficulty") for rec in confident)
 
     def write(name, obj):
         path = os.path.join(args.outdir, name)
