@@ -11,17 +11,13 @@ The Stage 6 confidence filter is folded in: besides labeled_llm.json (all record
 this writes confident_llm.json (difficulty_confidence ≥ --min-confidence) in the same
 run. 08_filter_confident.py remains for re-thresholding without re-classifying.
 
-CLI twin of 07_classify_difficulty.ipynb for headless/automated runs. run.py calls
-this directly so progress streams live to the terminal — nbconvert only writes a
-notebook's cell output once execution finishes, so a long classify run looks dead
-silent for however long it takes. Use the notebook instead for the Kaggle GPU
-bootstrap (installing Ollama, starting the server, pulling the model) or when you
-want to run cell-by-cell interactively.
+run.py drives this as Stage 5; progress streams live to the terminal. With
+--backend ollama you supply your own running `ollama serve` (model already pulled).
 
 Usage:
-    python scripts/07_classify_difficulty.py
-    python scripts/07_classify_difficulty.py --model gpt-4o-mini --k 5 --force
-    python scripts/07_classify_difficulty.py --backend ollama --model deepseek-r1:8b
+    python scripts/pipeline/07_classify_difficulty.py
+    python scripts/pipeline/07_classify_difficulty.py --model gpt-4o-mini --k 5 --force
+    python scripts/pipeline/07_classify_difficulty.py --backend ollama --model deepseek-r1:8b
 """
 import argparse
 import json
@@ -32,7 +28,7 @@ from pathlib import Path
 from tqdm import tqdm
 
 SCRIPTS_DIR = Path(__file__).parent
-ROOT = SCRIPTS_DIR.parent
+ROOT = SCRIPTS_DIR.parent.parent   # scripts/pipeline/ → repo root
 sys.path.insert(0, str(ROOT / "lib"))
 import classify_difficulty as cd
 

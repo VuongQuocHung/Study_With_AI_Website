@@ -9,9 +9,9 @@ Images already converted from PDFs by stage 1 use local relative paths
 (no http), so they are ignored here automatically.
 
 Usage (normally invoked by run.py, but runnable standalone):
-    python scripts/03_download_images.py                    # all folders
-    python scripts/03_download_images.py --folder deep_learning
-    python scripts/03_download_images.py --force            # re-download existing files
+    python scripts/pipeline/03_download_images.py                    # all folders
+    python scripts/pipeline/03_download_images.py --folder deep_learning
+    python scripts/pipeline/03_download_images.py --force            # re-download existing files
 """
 
 import argparse
@@ -25,7 +25,7 @@ try:
 except ImportError:
     raise SystemExit("Missing dependency: pip install requests")
 
-_DEFAULT_PROCESSED = Path(__file__).parent.parent / "data" / "02_standardized"
+_DEFAULT_PROCESSED = Path(__file__).parent.parent.parent / "data" / "02_standardized"
 PROCESSED_DIR = _DEFAULT_PROCESSED
 
 # ![alt](http...) and <img src="http...">

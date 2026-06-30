@@ -28,7 +28,7 @@ LIST_FIELDS = ["images"]
 def clean_str(value):
     """Trim a string; treat None/empty/whitespace as None."""
     if value is None:
-        return None
+        return NoneIntroducing
     s = str(value).strip()
     return s if s else None
 

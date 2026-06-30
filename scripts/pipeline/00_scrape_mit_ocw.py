@@ -24,8 +24,8 @@ inspecting the JS bundle MIT OCW itself loads), so that's the real endpoint
 used here instead of a fabricated/non-resolving Algolia host.
 
 Usage:
-    python scripts/00_scrape_mit_ocw.py                  # fully interactive
-    python scripts/00_scrape_mit_ocw.py --keyword "deep learning" --force
+    python scripts/pipeline/00_scrape_mit_ocw.py                  # fully interactive
+    python scripts/pipeline/00_scrape_mit_ocw.py --keyword "deep learning" --force
 """
 
 import argparse
@@ -47,7 +47,7 @@ SEARCH_API = "https://api.learn.mit.edu/api/v1/learning_resources_search/"
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; OCW-Dataset-Scraper/1.0; educational use)"}
 REQUEST_DELAY = 0.5  # politeness delay between page/API requests, seconds
 
-ROOT = Path(__file__).parent.parent
+ROOT = Path(__file__).parent.parent.parent   # scripts/pipeline/ → repo root
 DOCS_RAW_DIR = ROOT / "data" / "documents" / "01_raw"
 EXAMS_RAW_DIR = ROOT / "data" / "exams" / "01_raw"
 

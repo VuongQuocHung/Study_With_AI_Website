@@ -33,15 +33,15 @@ slip through on complex exam PDFs. This stage applies these defensive fixes:
    Python solution onto a single heading line; split back with bracket tracking.
 
 Usage (normally invoked by run.py, but runnable standalone):
-    python scripts/02_postprocess_md.py                    # all folders
-    python scripts/02_postprocess_md.py --folder deep_learning
+    python scripts/pipeline/02_postprocess_md.py                    # all folders
+    python scripts/pipeline/02_postprocess_md.py --folder deep_learning
 """
 
 import argparse
 import re
 from pathlib import Path
 
-_DEFAULT_PROCESSED = Path(__file__).parent.parent / "data" / "02_standardized"
+_DEFAULT_PROCESSED = Path(__file__).parent.parent.parent / "data" / "02_standardized"
 PROCESSED_DIR = _DEFAULT_PROCESSED
 
 

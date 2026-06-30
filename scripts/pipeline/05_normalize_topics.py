@@ -29,9 +29,9 @@ no-network dry run.
 iteration / inspection.
 
 Usage:
-    python scripts/05_normalize_topics.py
-    python scripts/05_normalize_topics.py --model gpt-4.1-mini --min-confidence 0.8
-    python scripts/05_normalize_topics.py --backend mock --no-save
+    python scripts/pipeline/05_normalize_topics.py
+    python scripts/pipeline/05_normalize_topics.py --model gpt-4.1-mini --min-confidence 0.8
+    python scripts/pipeline/05_normalize_topics.py --backend mock --no-save
 """
 
 import argparse
@@ -42,11 +42,11 @@ from collections import Counter
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
-ROOT = SCRIPTS_DIR.parent
+ROOT = SCRIPTS_DIR.parent.parent   # scripts/pipeline/ → repo root
 sys.path.insert(0, str(ROOT / "lib"))
 import qa_ingest  # noqa: E402
 
-DEFAULT_INPUT  = ROOT / "data" / "exams" / "03_aggregated" / "dataset_qa_all.json"
+DEFAULT_INPUT  = ROOT / "data" / "exams" / "03_aggregated" / "dataset_qa_format_confident.json"
 DEFAULT_OUTDIR = ROOT / "data" / "exams" / "04_normalized"
 # Split outputs: records whose label_confidence clears the threshold vs. those below.
 CONFIDENT_NAME      = "dataset_qa_normalized.json"        # >= threshold → feeds Stage 4
@@ -68,6 +68,7 @@ TAXONOMY: dict[str, list[str]] = {
         "Schema Design & Normalization",
         "Storage & File Organization",
         "Distributed Databases",
+        "Other"
     ],
     "Operating System": [
         "Processes & Threads",
@@ -78,6 +79,7 @@ TAXONOMY: dict[str, list[str]] = {
         "File Systems",
         "I/O & Devices",
         "Virtualization",
+        "Other"
     ],
     "Algorithms & Data Structures": [
         "Sorting & Searching",
@@ -88,6 +90,7 @@ TAXONOMY: dict[str, list[str]] = {
         "Greedy Algorithms",
         "Complexity Analysis",
         "Core Data Structures",
+        "Other"
     ],
     "Computer Networks": [
         "Network Models & Layering",
@@ -97,6 +100,7 @@ TAXONOMY: dict[str, list[str]] = {
         "Application Protocols",
         "Link & Wireless",
         "Network Security",
+        "Other"
     ],
 }
 

@@ -309,7 +309,7 @@ def write_report(results: list, gold: list) -> None:
             "(high precision / points acc) but under-extracts, hurting recall.\n")
         L.append(
             f"\nChange it per-run with `--stage2-model <name>`, or edit the default in "
-            "`scripts/run.py` / `scripts/04_build_qa_dataset.py`.\n")
+            "`scripts/pipeline/run.py` / `scripts/pipeline/04_build_qa_dataset.py`.\n")
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "stage2_model_eval.md").write_text("\n".join(L), encoding="utf-8")

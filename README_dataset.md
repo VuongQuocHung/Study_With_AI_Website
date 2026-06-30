@@ -114,21 +114,18 @@ data/exams/01_raw/   →  02_standardized/  →  03_aggregated/      →  04_nor
 
 | Stage | Script | What it does |
 |-------|--------|--------------|
-| 0  | `scripts/00_scrape_mit_ocw.py` | Search MIT OpenCourseWare, pick a course, scrape its sidebar for resource sections, and download PDFs — routed by section keyword into `data/documents/01_raw/<course_slug>/` (lecture notes, readings, ...) or `data/exams/01_raw/<course_slug>/` (exams, quizzes, assignments, ...) |
-| 1a | `scripts/01_pdf_to_md.py` | Convert PDFs → Markdown via Marker (with optional LLM math repair); move stray `.md` files |
-| 1b | `scripts/02_postprocess_md.py` | Fix Marker artifacts: code-block fences, inline math, encoding mojibake, **spaced-out LaTeX** (`X _ { \mathrm { t r a i n } }` → `X_{\mathrm{train}}`), **raw `<html><table>` → Markdown tables**, and stripping **exam page-break/footer boilerplate** (`# Extra Page … # END OF PAPER`) before it concatenates onto answers |
-| 1c | `scripts/03_download_images.py` | Download remote images and rewrite links to local paths |
-| 2  | `scripts/04_build_qa_dataset.py` | Parse all Markdown files → unified JSON schema (auto-detects exam vs GitHub format; LLM fallback uses a cheap OpenAI model, no GPU) |
-| 3  | `scripts/05_normalize_topics.py` | Map free-form `topic`/`sub_topic` onto a fixed curated taxonomy (4 topics × canonical sub_topics) via an LLM (cheap OpenAI model, no GPU); preserves the originals as `topic_raw`/`sub_topic_raw`, attaches a labeling probability (`topic_confidence`, `sub_topic_confidence`, `label_confidence`), and splits on `--min-confidence` (default `0.8`) into a confident file + a low-confidence review file |
-| 4  | `scripts/06_clean.py` | Clean records and deduplicate into a single `cleaned.json` (records have no source difficulty, so there's no label split); broken records go to `rejected.json` |
-| 5  | `scripts/07_classify_difficulty.py` | Classify `cleaned.json` via a local Ollama model (self-consistency sampling for a confidence score); checkpoints + resumes, since this is the slow, expensive stage |
-| 6  | `scripts/08_filter_confident.py` | Keep only Stage 5 records with `difficulty_confidence` above a cutoff (default `0.8`) — these are the ones safe to treat as a label |
+| 0  | `scripts/pipeline/00_scrape_mit_ocw.py` | Search MIT OpenCourseWare, pick a course, scrape its sidebar for resource sections, and download PDFs — routed by section keyword into `data/documents/01_raw/<course_slug>/` (lecture notes, readings, ...) or `data/exams/01_raw/<course_slug>/` (exams, quizzes, assignments, ...) |
+| 1a | `scripts/pipeline/01_pdf_to_md.py` | Convert PDFs → Markdown via Marker (with optional LLM math repair); move stray `.md` files |
+| 1b | `scripts/pipeline/02_postprocess_md.py` | Fix Marker artifacts: code-block fences, inline math, encoding mojibake, **spaced-out LaTeX** (`X _ { \mathrm { t r a i n } }` → `X_{\mathrm{train}}`), **raw `<html><table>` → Markdown tables**, and stripping **exam page-break/footer boilerplate** (`# Extra Page … # END OF PAPER`) before it concatenates onto answers |
+| 1c | `scripts/pipeline/03_download_images.py` | Download remote images and rewrite links to local paths |
+| 2  | `scripts/pipeline/04_build_qa_dataset.py` | Parse all Markdown files → unified JSON schema (auto-detects exam vs GitHub format; LLM fallback uses a cheap OpenAI model, no GPU) |
+| 3  | `scripts/pipeline/05_normalize_topics.py` | Map free-form `topic`/`sub_topic` onto a fixed curated taxonomy (4 topics × canonical sub_topics) via an LLM (cheap OpenAI model, no GPU); preserves the originals as `topic_raw`/`sub_topic_raw`, attaches a labeling probability (`topic_confidence`, `sub_topic_confidence`, `label_confidence`), and splits on `--min-confidence` (default `0.8`) into a confident file + a low-confidence review file |
+| 4  | `scripts/pipeline/06_clean.py` | Clean records and deduplicate into a single `cleaned.json` (records have no source difficulty, so there's no label split); broken records go to `rejected.json` |
+| 5  | `scripts/pipeline/07_classify_difficulty.py` | Classify `cleaned.json` with a cheap OpenAI model by default (no GPU; `--backend ollama` for a local model), using self-consistency sampling for a confidence score; checkpoints + resumes |
+| 6  | `scripts/pipeline/08_filter_confident.py` | Keep only Stage 5 records with `difficulty_confidence` above a cutoff (default `0.8`) — these are the ones safe to treat as a label |
 
-**Stage 5 also has a `.ipynb` twin** (`07_classify_difficulty.ipynb`) for Kaggle: it
-bootstraps Ollama on Kaggle's GPUs (install, start the server, pull the model) and
-can be run interactively. `run.py` drives the `.py` version directly instead,
-because `nbconvert`-executed notebooks don't stream progress to the terminal —
-the `.py` script does, live, since Stage 5 can take a long time.
+After the last stage finishes, `run.py` writes a Markdown summary to
+`report/pipeline_report.md` with the document / record counts produced at each step.
 
 ---
 
@@ -142,14 +139,21 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+The LLM stages (2 extraction, 3 topic-normalization, 5 difficulty) default to a
+cheap OpenAI model (`gpt-4o-mini`, no GPU) — set your key:
+
+```bash
+echo "OPENAI_API_KEY=your_key_here" >> .env
+```
+
 For Stage 1 PDF conversion, set a Gemini API key (recommended) or use Ollama:
 
 ```bash
 echo "GOOGLE_API_KEY=your_key_here" >> .env
 ```
 
-For Stage 5 difficulty classification, install [Ollama](https://ollama.com) and pull
-a model:
+Optional — to run Stages 2/3/5 against a local model instead of OpenAI, install
+[Ollama](https://ollama.com), pull a model, and pass `--stageN-backend ollama`:
 
 ```bash
 ollama pull deepseek-r1:8b   # or a larger size if you have the GPU headroom
@@ -159,25 +163,25 @@ ollama pull deepseek-r1:8b   # or a larger size if you have the GPU headroom
 
 ```bash
 # Interactive — prompts you to pick dataset, stage(s), and folder
-python scripts/run.py
+python scripts/pipeline/run.py
 
 # Stage 0 — search MIT OCW interactively, download PDFs, then carry on as usual
-python scripts/run.py --scrape
+python scripts/pipeline/run.py --scrape
 
 # Stage 0 non-interactive (keyword or a pasted course URL), straight into exams stage 1
-python scripts/run.py --keyword "deep learning" --dataset exams --stages 1 --folder deep_learning
+python scripts/pipeline/run.py --keyword "deep learning" --dataset exams --stages 1 --folder deep_learning
 
 # Exams dataset, all stages, specific folder
-python scripts/run.py --dataset exams --stages all --folder deep_learning
+python scripts/pipeline/run.py --dataset exams --stages all --folder deep_learning
 
 # Only stages 2 and 3 (skip PDF conversion)
-python scripts/run.py --dataset exams --stages 2 3
+python scripts/pipeline/run.py --dataset exams --stages 2 3
 
 # Stage 1 options
-python scripts/run.py --dataset exams --stages 1 --folder deep_learning --llm gemini --force
+python scripts/pipeline/run.py --dataset exams --stages 1 --folder deep_learning --llm gemini --force
 
 # Stage 5 (classify) then Stage 6 (filter), keeping the low-confidence records for inspection
-python scripts/run.py --dataset exams --stages 5 6 --keep-rejected --min-confidence 0.8
+python scripts/pipeline/run.py --dataset exams --stages 5 6 --keep-rejected --min-confidence 0.8
 ```
 
 **Common flags:**
@@ -196,27 +200,20 @@ python scripts/run.py --dataset exams --stages 5 6 --keep-rejected --min-confide
 | `--stage2-model MODEL` | Stage 2 | Model name (default `gpt-4o-mini` for openai) |
 | `--stage3-backend openai\|ollama` | Stage 3 | Topic-normalization backend (default `openai`, local/no-GPU) |
 | `--stage3-model MODEL` | Stage 3 | Model name (default `gpt-4o-mini` for openai) |
+| `--stage5-backend openai\|ollama` | Stage 5 | Difficulty-classification backend (default `openai`, no-GPU) |
+| `--stage5-model MODEL` | Stage 5 | Model name (default `gpt-4o-mini` for openai) |
 | `--no-images` | Stage 1 | Skip remote image download |
 | `--no-zip` | Stage 1 | Skip intermediate zip |
-| `--keep-rejected` | Stage 4 & 6 | Also write the discarded records (`rejected.json` / `low_confidence_llm.json`) |
-| `--min-confidence FLOAT` | Stage 3 & 6 | Confidence cutoff (default: `0.8`) — Stage 3 splits on `label_confidence`, Stage 6 keeps records above `difficulty_confidence` |
+| `--keep-rejected` | Stage 4, 5 & 6 | Also write the discarded / low-confidence records (`rejected.json` / `low_confidence_llm.json`) |
+| `--min-confidence FLOAT` | Stage 2, 3, 5 & 6 | Confidence cutoff (default: `0.8`) — Stage 2 splits on `question_format_confidence`, Stage 3 on `label_confidence`, Stages 5 & 6 on `difficulty_confidence` |
 
-### Run on Kaggle (Stage 5 only)
+### Backends — no GPU required
 
-Stages 2 and 3 don't need a GPU — they run locally against a cheap OpenAI model (see
-the bake-off in `eval/data/stage2_model_eval.md`; the default is `gpt-4o-mini`),
-so the old Kaggle-T4 notebook for Stage 2 has been retired. Only Stage 5 (difficulty
-classification with a local Ollama model) still has a Kaggle-ready notebook,
-`scripts/07_classify_difficulty.ipynb`, which needs a GPU accelerator. Push it with:
-
-```bash
-kaggle kernels push -p scripts/
-```
-
-Its kernel config is `scripts/kernel-metadata.classify-difficulty.json` — note
-Kaggle's CLI requires the file to be named exactly `kernel-metadata.json`, so copy
-it into place first. The notebook auto-detects the environment (`IS_KAGGLE`) and
-adjusts paths accordingly.
+Every LLM stage runs locally against a cheap OpenAI model by default (key from
+`.env`; the default is `gpt-4o-mini` — see the bake-off in
+`eval/data/stage2_model_eval.md`). The old Kaggle-T4 notebooks have been retired.
+Pass `--stageN-backend ollama` (Stages 2/3/5) if you'd rather score with a local
+Ollama model you're already serving.
 
 ---
 
@@ -234,6 +231,7 @@ adjusts paths accordingly.
 | `data/exams/06_llm_labeled/labeled_llm.json` | Stage 5 output — every cleaned record, with `difficulty` + `difficulty_confidence` |
 | `data/exams/07_confident/confident_llm.json` | Stage 6 output — only records that cleared the confidence cutoff → safe to merge into fine-tuning |
 | `data/exams/07_confident/low_confidence_llm.json` | Stage 6's discard pile (only written with `--keep-rejected`) → inspection only |
+| `report/pipeline_report.md` | Run summary written after the final stage — document/record counts produced at each step |
 
 `confident_llm.json` is intentionally **not** auto-merged into the training set — decide
 your own confidence cutoff and merge deliberately.
@@ -244,23 +242,23 @@ your own confidence cutoff and merge deliberately.
 
 ```
 scripts/
-├── run.py                                     # pipeline orchestrator
-├── 00_scrape_mit_ocw.py                       # stage 0: search MIT OCW, download PDFs into 01_raw
-├── 01_pdf_to_md.py / 01_pdf_to_md.ipynb       # stage 1a: PDF → Markdown (local / Kaggle vllm)
-├── 02_postprocess_md.py                       # stage 1b: fix Marker artifacts
-├── 03_download_images.py                      # stage 1c: localise images
-├── 04_build_qa_dataset.py                     # stage 2: Markdown → JSON (cheap OpenAI model, no GPU)
-├── 05_normalize_topics.py                     # stage 3: snap topic/sub_topic to the curated taxonomy (LLM, no GPU)
-├── 06_clean.py                                # stage 4: clean, deduplicate
-├── 07_classify_difficulty.py / .ipynb         # stage 5: LLM difficulty classification (CLI / Kaggle)
-├── 08_filter_confident.py                     # stage 6: keep only high-confidence LLM labels
-├── kernel-metadata.classify-difficulty.json   # Kaggle push config (stage 5)
+├── pipeline/                                  # the data-processing pipeline
+│   ├── run.py                                 # pipeline orchestrator
+│   ├── 00_scrape_mit_ocw.py                   # stage 0: search MIT OCW, download PDFs into 01_raw
+│   ├── 01_pdf_to_md.py                        # stage 1a: PDF → Markdown
+│   ├── 02_postprocess_md.py                   # stage 1b: fix Marker artifacts
+│   ├── 03_download_images.py                  # stage 1c: localise images
+│   ├── 04_build_qa_dataset.py                 # stage 2: Markdown → JSON (cheap OpenAI model, no GPU)
+│   ├── 05_normalize_topics.py                 # stage 3: snap topic/sub_topic to the curated taxonomy (LLM, no GPU)
+│   ├── 06_clean.py                            # stage 4: clean, deduplicate
+│   ├── 07_classify_difficulty.py             # stage 5: LLM difficulty classification (cheap OpenAI model, no GPU)
+│   └── 08_filter_confident.py                 # stage 6: keep only high-confidence LLM labels
 ├── hooks/                                     # AI activity logging
 └── setup/                                     # project setup scripts
 
 lib/
 ├── qa_ingest.py              # multi-source Markdown parser (exam + GitHub adapters)
-└── classify_difficulty.py    # Stage 5's self-consistency Ollama classifier
+└── classify_difficulty.py    # Stage 5's self-consistency difficulty classifier
 
 data/exams/
 ├── 01_raw/                   # input: PDFs and raw .md files
@@ -270,4 +268,7 @@ data/exams/
 ├── 05_curated/               # stage 4 output: cleaned / rejected
 ├── 06_llm_labeled/           # stage 5 output: labeled_llm.json
 └── 07_confident/             # stage 6 output: confident_llm.json
+
+report/
+└── pipeline_report.md        # per-stage document/record counts (written after the final stage)
 ```

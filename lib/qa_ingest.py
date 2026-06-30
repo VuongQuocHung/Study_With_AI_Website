@@ -472,10 +472,10 @@ def parse_qa_headings(md_text, filename, local_image_base=None, **_):
 # Deterministic adapters only fire when a source's structure is recognised
 # (parenthesised points + "Solution:", or GitHub Q&A headings). Everything else
 # — varied/unknown layouts, messy OCR Markdown, future Stanford/Berkeley/uploads
-# — lands here and is extracted by a local instruct model (DeepSeek 8B via Ollama
-# on a T4, mirroring Stage 4's classify_difficulty.py). No GPU is needed to import
-# this module: `requests` is imported lazily and a GPU-free 'mock' backend exists
-# for local testing.
+# — lands here and is extracted by an instruct model (default: a cheap OpenAI model,
+# no GPU; 'ollama' for a local DeepSeek-style model). No GPU is needed to import this
+# module: `requests` is imported lazily and a GPU-free 'mock' backend exists for
+# local testing.
 
 _LLM_SYS = (
     "You extract question-answer pairs from one chunk of an exam or problem set. "
@@ -809,9 +809,9 @@ def parse_with_llm(md_text, filename, local_image_base=None, *,
     think=True (default) runs DeepSeek-R1 in reasoning mode so it can fill topic /
     sub_label / points; reasoning is verbose, so num_predict is large (16384) — at the
     old 8192 the reasoning pass exhausts the budget and `content` comes back empty.
-    These defaults (num_ctx=32768, num_predict=16384, timeout=600) are sized for a
-    Kaggle T4: locally on a small GPU the KV cache spills to CPU and a single chunk
-    can take >10 min, so run the reasoning pass on the T4, not the laptop.
+    These defaults (num_ctx=32768, num_predict=16384, timeout=600) suit a local
+    Ollama model; on a small/CPU-bound machine the KV cache spills and a single
+    chunk can take >10 min, so prefer the OpenAI backend unless you have the GPU.
     """
     stem = os.path.splitext(os.path.basename(filename))[0]
     chunks = _chunk_markdown(md_text, chunk_chars, overlap_chars)

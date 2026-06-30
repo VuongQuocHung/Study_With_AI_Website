@@ -34,13 +34,13 @@ Images go in:
   data/processed/deep_learning/foo_images/
 
 Usage (normally invoked by run.py, but runnable standalone):
-    python scripts/01_pdf_to_md.py                         # all folders
-    python scripts/01_pdf_to_md.py --folder deep_learning
-    python scripts/01_pdf_to_md.py --parse-method ocr      # force OCR (scanned PDF)
-    python scripts/01_pdf_to_md.py --parse-method txt      # force text-layer (digital PDF)
-    python scripts/01_pdf_to_md.py --force                 # re-convert existing .md
-    python scripts/01_pdf_to_md.py --diagrams              # append PyMuPDF diagram crops
-    python scripts/01_pdf_to_md.py --no-zip                # don't build the zip at the end
+    python scripts/pipeline/01_pdf_to_md.py                         # all folders
+    python scripts/pipeline/01_pdf_to_md.py --folder deep_learning
+    python scripts/pipeline/01_pdf_to_md.py --parse-method ocr      # force OCR (scanned PDF)
+    python scripts/pipeline/01_pdf_to_md.py --parse-method txt      # force text-layer (digital PDF)
+    python scripts/pipeline/01_pdf_to_md.py --force                 # re-convert existing .md
+    python scripts/pipeline/01_pdf_to_md.py --diagrams              # append PyMuPDF diagram crops
+    python scripts/pipeline/01_pdf_to_md.py --no-zip                # don't build the zip at the end
 """
 
 import argparse
@@ -53,8 +53,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 load_dotenv()
 
-_DEFAULT_RAW       = Path(__file__).parent.parent / "data" / "01_raw"
-_DEFAULT_PROCESSED = Path(__file__).parent.parent / "data" / "02_standardized"
+_DEFAULT_RAW       = Path(__file__).parent.parent.parent / "data" / "01_raw"
+_DEFAULT_PROCESSED = Path(__file__).parent.parent.parent / "data" / "02_standardized"
 RAW_DIR       = _DEFAULT_RAW
 PROCESSED_DIR = _DEFAULT_PROCESSED
 
@@ -62,10 +62,10 @@ PROCESSED_DIR = _DEFAULT_PROCESSED
 # ── filename normalisation ───────────────────────────────────────────────────
 
 def normalize_filename(name: str) -> str:
-    """Return a Kaggle-safe filename (alphanumeric, hyphens, underscores, dots only).
+    """Return a filesystem-safe filename (alphanumeric, hyphens, underscores, dots only).
 
     Replaces '&' with 'and', collapses whitespace to '_', and strips every other
-    character that Kaggle rejects (e.g. parentheses, commas, percent signs).
+    character that can trip up tooling (e.g. parentheses, commas, percent signs).
     """
     stem, _, ext = name.rpartition(".")
     if not stem:          # name had no dot — treat the whole thing as the stem
@@ -279,7 +279,7 @@ def convert(pdf_path: Path, convert_fn, force: bool, do_diagrams: bool) -> Path:
         print(f"  diagrams    → {len(diagram_paths)} extracted, {len(new_imgs)} appended")
 
     out_path.write_text(md_text, encoding="utf-8")
-    print(f"  done        → {out_path.relative_to(Path(__file__).parent.parent)}")
+    print(f"  done        → {out_path.relative_to(Path(__file__).parent.parent.parent)}")
     return out_path
 
 

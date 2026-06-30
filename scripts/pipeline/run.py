@@ -40,18 +40,26 @@ Two dataset modes are supported:
                          'ollama' for a local model. The confidence filter is folded in:
                          writes labeled_llm.json (all) AND confident_llm.json
                          (difficulty_confidence ≥ --min-confidence) in the same run.
-                Stage 6  08_filter_confident.py
+                Stage 6  08_filter_confident.py   (OPTIONAL — not in the default flow)
                          06_llm_labeled → 07_confident
-                         Standalone re-threshold of Stage 5's labels (no LLM) — use it
-                         to re-filter at a new --min-confidence without re-classifying.
+                         Standalone re-threshold of Stage 5's labels (no LLM). Stage 5
+                         already writes confident_llm.json at --min-confidence, so at the
+                         same cutoff Stage 6 just duplicates it. Run it explicitly
+                         (--stages 6) only to re-filter at a NEW cutoff without
+                         re-classifying. The default pipeline / "all stages" is 1–5.
+
+A Markdown report (report/pipeline_report.md) plus a machine-readable sidecar
+(report/pipeline_stats.json) are written after every stage. The sidecar ACCUMULATES,
+so running stages step-by-step (separate invocations) still yields one report covering
+all stages, each annotated with its model/criteria. Use --fresh-report to start over.
 
 Usage:
-    python scripts/run.py                          # interactive dataset + folder/stage picker
-    python scripts/run.py --dataset documents      # documents mode, skips dataset menu
-    python scripts/run.py --dataset exams          # exams mode, skips dataset menu
-    python scripts/run.py --dataset exams --stages 1 --folder deep_learning --llm ollama --force
-    python scripts/run.py --dataset exams --data-root mock_data --stages 2 3 4 5 6
-    python scripts/run.py --scrape --keyword "deep learning" --dataset exams --stages 1
+    python scripts/pipeline/run.py                          # interactive dataset + folder/stage picker
+    python scripts/pipeline/run.py --dataset documents      # documents mode, skips dataset menu
+    python scripts/pipeline/run.py --dataset exams          # exams mode, skips dataset menu
+    python scripts/pipeline/run.py --dataset exams --stages 1 --folder deep_learning --llm ollama --force
+    python scripts/pipeline/run.py --dataset exams --data-root mock_data --stages 2 3 4 5 6
+    python scripts/pipeline/run.py --scrape --keyword "deep learning" --dataset exams --stages 1
 
 Common flags:
     --dataset {documents,exams}   which dataset to process (skips the dataset menu)
@@ -88,10 +96,11 @@ import os
 import subprocess
 import sys
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
-SCRIPTS_DIR = Path(__file__).parent
-ROOT = SCRIPTS_DIR.parent
+SCRIPTS_DIR = Path(__file__).parent          # scripts/pipeline/
+ROOT = SCRIPTS_DIR.parent.parent             # repo root (scripts/pipeline/ → repo)
 
 # ---------------------------------------------------------------------------
 # Per-dataset directory roots  (resolved after the user picks a dataset)
@@ -196,8 +205,205 @@ STAGE_LABELS = {
     3: ("Normalize topics",    "03_aggregated → 04_normalized"),
     4: ("Clean",               "04_normalized → 05_curated"),
     5: ("Classify difficulty", "05_curated → 06_llm_labeled"),
-    6: ("Filter by confidence", "06_llm_labeled → 07_confident"),
+    6: ("Filter by confidence (optional re-threshold)", "06_llm_labeled → 07_confident"),
 }
+
+# Canonical pipeline = stages 1–5. Stage 5 already folds in the confidence filter
+# (writes confident_llm.json), so Stage 6 (08_filter_confident.py) only re-applies
+# the same cutoff and duplicates that file. It is therefore NOT part of the default
+# flow / "all stages" — keep it for re-thresholding at a NEW --min-confidence via an
+# explicit `--stages 6`.
+DEFAULT_STAGES = [s for s in STAGE_LABELS if s != 6]
+
+# Per-stage model / criteria captured by the stage runners (keyed by stage number),
+# so the report records HOW each stage ran — backend, model, confidence cutoff — not
+# just how many records it produced. Read by record_stage() into the persisted stats.
+STAGE_META: dict[int, list[tuple[str, object]]] = {}
+
+# Sidecar stats file. record_stage() merges each stage's metrics+meta into this file
+# so results ACCUMULATE across separate `run.py` invocations (step-by-step runs);
+# write_report() rebuilds pipeline_report.md from it. Re-running a stage replaces just
+# that stage's entry.
+STATS_JSON_NAME = "pipeline_stats.json"
+
+
+# ---------------------------------------------------------------------------
+# Per-stage statistics & final report
+# ---------------------------------------------------------------------------
+
+def _count_records(path: Path) -> int | None:
+    """Number of entries in a JSON array file, 1 for a JSON object, or None if the
+    file is missing/unreadable."""
+    if not path.exists():
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return None
+    return len(data) if isinstance(data, (list, dict)) else 1
+
+
+def _count_files(base: Path, pattern: str, folder: str | None = None) -> int:
+    """Recursively count files matching `pattern` under base (or base/folder)."""
+    scope = (base / folder) if folder else base
+    return sum(1 for _ in scope.rglob(pattern)) if scope.exists() else 0
+
+
+def _distribution(path: Path, key: str) -> dict[str, int]:
+    """Count records by `key` in a JSON-array file (e.g. topic / difficulty).
+    Returns {} if the file is missing/unreadable or not a list of objects."""
+    if not path.exists():
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return {}
+    if not isinstance(data, list):
+        return {}
+    counts: dict[str, int] = {}
+    for rec in data:
+        if isinstance(rec, dict) and rec.get(key) is not None:
+            counts[str(rec[key])] = counts.get(str(rec[key]), 0) + 1
+    return dict(sorted(counts.items(), key=lambda kv: -kv[1]))
+
+
+def _fmt(value: object) -> str:
+    return "—  (not produced)" if value is None else str(value)
+
+
+def _load_stats(report_dir: Path) -> list[dict]:
+    """Load the accumulated per-stage stats (empty list if none yet/unreadable)."""
+    p = report_dir / STATS_JSON_NAME
+    if not p.exists():
+        return []
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+def _save_stats(report_dir: Path, stats: list[dict]) -> None:
+    report_dir.mkdir(parents=True, exist_ok=True)
+    (report_dir / STATS_JSON_NAME).write_text(
+        json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _stage_metrics(stage: int, folder: str | None) -> list[tuple[str, object]]:
+    """Inspect a stage's output dir and return (label, value) metrics for it."""
+    if stage == 1:
+        return [
+            ("Source PDFs (01_raw)",            _count_files(RAW_DIR, "*.pdf", folder)),
+            ("Standardized .md documents",      _count_files(PROCESSED_DIR, "*.md", folder)),
+            ("Downloaded images",               _count_files(PROCESSED_DIR, "*.png", folder)
+                                                + _count_files(PROCESSED_DIR, "*.jpg", folder)),
+        ]
+    if stage == 2:
+        return [
+            ("Q&A records (dataset_qa_all.json)", _count_records(AGGREGATED_DIR / STAGE2_OUTPUT_NAME)),
+            ("  format-confident",                _count_records(AGGREGATED_DIR / STAGE2_CONFIDENT_NAME)),
+            ("  format-low-confidence",           _count_records(AGGREGATED_DIR / STAGE2_LOW_CONF_NAME)),
+        ]
+    if stage == 3:
+        metrics = [
+            ("Normalized records (confident)",    _count_records(NORMALIZED_DIR / STAGE3_OUTPUT_NAME)),
+            ("  low-confidence (review)",         _count_records(NORMALIZED_DIR / "dataset_qa_low_confidence.json")),
+        ]
+        for topic, n in _distribution(NORMALIZED_DIR / STAGE3_OUTPUT_NAME, "topic").items():
+            metrics.append((f"  topic · {topic}", n))
+        return metrics
+    if stage == 4:
+        return [
+            ("Cleaned records (cleaned.json)",    _count_records(CURATED_DIR / "cleaned.json")),
+            ("  rejected (if --keep-rejected)",   _count_records(CURATED_DIR / "rejected.json")),
+        ]
+    if stage == 5:
+        metrics = [
+            ("Labeled records (labeled_llm.json)", _count_records(LLM_LABELED_DIR / "labeled_llm.json")),
+            ("  difficulty-confident",             _count_records(LLM_LABELED_DIR / "confident_llm.json")),
+            ("  low-confidence (if kept)",         _count_records(LLM_LABELED_DIR / "low_confidence_llm.json")),
+        ]
+        for diff, n in _distribution(LLM_LABELED_DIR / "confident_llm.json", "difficulty").items():
+            metrics.append((f"  difficulty · {diff} (confident)", n))
+        return metrics
+    if stage == 6:
+        return [
+            ("Confident records (confident_llm.json)", _count_records(CONFIDENT_DIR / "confident_llm.json")),
+            ("  below-cutoff (if kept)",               _count_records(CONFIDENT_DIR / "low_confidence_llm.json")),
+        ]
+    return []
+
+
+def record_stage(stage: int, folder: str | None, report_dir: Path = ROOT / "report") -> None:
+    """Collect a stage's output metrics + model/criteria, print a summary block, and
+    merge it into the persisted stats file so results accumulate across separate runs.
+    Re-running a stage replaces only that stage's entry."""
+    title, path = STAGE_LABELS[stage]
+    metrics = _stage_metrics(stage, folder)
+    meta = STAGE_META.get(stage, [])
+    entry = {
+        "stage": stage,
+        "title": title,
+        "path": path,
+        "meta": [list(m) for m in meta],
+        "metrics": [list(m) for m in metrics],
+        "generated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+    print(f"\n  ┄┄ Stage {stage} summary — {title}  ({path}) ┄┄")
+    for label, value in meta:
+        print(f"     {label:<40} {value}")
+    for label, value in metrics:
+        print(f"     {label:<40} {_fmt(value)}")
+
+    stats = [e for e in _load_stats(report_dir) if e.get("stage") != stage]
+    stats.append(entry)
+    stats.sort(key=lambda e: e["stage"])
+    _save_stats(report_dir, stats)
+
+
+def write_report(dataset: str, report_dir: Path, *, folder: str | None = None,
+                 doc_metrics: list[tuple[str, object]] | None = None) -> None:
+    """Write a Markdown pipeline report. For exams it rebuilds from the accumulated
+    sidecar stats (pipeline_stats.json), so every stage ever run — even across
+    separate step-by-step invocations — appears, each with its model/criteria."""
+    report_dir.mkdir(parents=True, exist_ok=True)
+    report_path = report_dir / "pipeline_report.md"
+    lines = [
+        "# Pipeline Report",
+        "",
+        f"- **Updated:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        f"- **Dataset:** {dataset}",
+        f"- **Data root:** {(_DOCS_PROCESSED.parent if dataset == 'documents' else PROCESSED_DIR.parent)}",
+    ]
+    if folder is not None:
+        lines.append(f"- **Folder:** {folder or 'ALL'}")
+    lines.append("")
+
+    if doc_metrics is not None:  # documents dataset (scripts 01–03 only)
+        lines += ["## Documents pipeline", "", "| Metric | Count |", "| --- | --- |"]
+        lines += [f"| {label} | {_fmt(value)} |" for label, value in doc_metrics]
+    else:
+        stats = _load_stats(report_dir)
+        if not stats:
+            lines.append("_No stages recorded yet._")
+        for entry in stats:
+            lines += [
+                f"## Stage {entry['stage']} — {entry['title']}",
+                f"`{entry['path']}`",
+                "",
+            ]
+            for label, value in entry.get("meta", []):
+                lines.append(f"- **{label}:** {value}")
+            if entry.get("meta"):
+                lines.append("")
+            lines += ["| Metric | Count |", "| --- | --- |"]
+            lines += [f"| {label} | {_fmt(value)} |" for label, value in entry["metrics"]]
+            lines += ["", f"_Last run: {entry.get('generated', '—')}_", ""]
+
+    report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"\n📄  Report written → {report_path}")
 
 
 # ---------------------------------------------------------------------------
@@ -224,7 +430,7 @@ def choose_stages() -> list[int]:
     for n, (name, path) in STAGE_LABELS.items():
         print(f"  {n}. Stage {n} — {name}  ({path})")
     all_opt = len(STAGE_LABELS) + 1
-    print(f"  {all_opt}. All stages")
+    print(f"  {all_opt}. All stages (1–5; Stage 6 is an optional re-threshold)")
 
     prompt = "\nEnter number(s) separated by commas (e.g. 1,3) or press Enter for all: "
     while True:
@@ -232,7 +438,7 @@ def choose_stages() -> list[int]:
         prompt = (f"Invalid — enter numbers 1–{len(STAGE_LABELS)} "
                   f"(or {all_opt} for all), separated by commas: ")
         if not raw:
-            return list(STAGE_LABELS)
+            return DEFAULT_STAGES
         tokens = [t.strip() for t in raw.replace(" ", ",").split(",") if t.strip()]
         selected = []
         valid = True
@@ -240,7 +446,7 @@ def choose_stages() -> list[int]:
             if t.isdigit():
                 n = int(t)
                 if n == all_opt:
-                    return list(STAGE_LABELS)
+                    return DEFAULT_STAGES
                 if n in STAGE_LABELS:
                     if n not in selected:
                         selected.append(n)
@@ -312,6 +518,10 @@ def run_stage1(folder: str | None, args: argparse.Namespace,
                processed_dir: Path = _EXAMS_PROCESSED,
                raw_dir: Path = _EXAMS_RAW) -> None:
     _header(f"Stage 1 — Standardize  ({folder or 'ALL folders'})")
+    STAGE_META[1] = [
+        ("Folder", folder or "ALL"),
+        ("Math-repair LLM", args.llm or "none"),
+    ]
 
     base_folder_flag = ["--folder", folder] if folder else []
     dir_flags = ["--raw-dir", str(raw_dir), "--processed-dir", str(processed_dir)]
@@ -371,6 +581,12 @@ def run_stage2(args: argparse.Namespace) -> None:
     model = args.stage2_model or ("gpt-4o-mini" if backend == "openai" else "deepseek-r1:8b")
     _header(f"Stage 2 — Build Q&A dataset ({backend}: {model})  "
             "(02_standardized → 03_aggregated)")
+    threshold = args.min_confidence if args.min_confidence is not None else STAGE2_FORMAT_THRESHOLD
+    STAGE_META[2] = [
+        ("Extraction backend", backend),
+        ("Model", model),
+        ("Format-confidence threshold", threshold),
+    ]
 
     _load_dotenv()
     if backend == "openai" and not os.environ.get("OPENAI_API_KEY"):
@@ -391,8 +607,8 @@ def run_stage2(args: argparse.Namespace) -> None:
     print(f"\n  ✓  Wrote {len(records)} records → {out_path}")
 
     # Split by question_format_confidence (highest per-format probability) at the
-    # threshold into two side files: confident vs. low-confidence (for review).
-    threshold = args.min_confidence if args.min_confidence is not None else STAGE2_FORMAT_THRESHOLD
+    # threshold (computed above for STAGE_META) into two side files: confident vs.
+    # low-confidence (for review).
     confident = [r for r in records if (r.get("question_format_confidence") or 0.0) >= threshold]
     low_conf  = [r for r in records if (r.get("question_format_confidence") or 0.0) <  threshold]
     for name, subset in ((STAGE2_CONFIDENT_NAME, confident),
@@ -415,6 +631,11 @@ def run_stage3(args: argparse.Namespace) -> None:
     model = args.stage3_model or ("gpt-4o-mini" if backend == "openai" else "deepseek-r1:8b")
     _header(f"Stage 3 — Normalize topics ({backend}: {model})  "
             "(03_aggregated → 04_normalized)")
+    STAGE_META[3] = [
+        ("Normalization backend", backend),
+        ("Model", model),
+        ("Label-confidence threshold", args.min_confidence if args.min_confidence is not None else 0.8),
+    ]
     if not QA_JSON.exists():
         sys.exit(
             f"\n✗ Stage 3 requires {QA_JSON}\n"
@@ -433,6 +654,7 @@ def run_stage3(args: argparse.Namespace) -> None:
 
 def run_stage4(args: argparse.Namespace) -> None:
     _header("Stage 4 — Clean  (04_normalized → 05_curated)")
+    STAGE_META[4] = [("Method", "rule-based clean & dedup (no LLM)")]
     if not NORMALIZED_JSON.exists():
         sys.exit(
             f"\n✗ Stage 4 requires {NORMALIZED_JSON}\n"
@@ -450,6 +672,11 @@ def run_stage5(args: argparse.Namespace) -> None:
     model = args.stage5_model or ("gpt-4o-mini" if backend == "openai" else "deepseek-r1:8b")
     _header(f"Stage 5 — Classify difficulty ({backend}: {model})  "
             "(05_curated → 06_llm_labeled)")
+    STAGE_META[5] = [
+        ("Classification backend", backend),
+        ("Model", model),
+        ("Difficulty-confidence threshold", args.min_confidence if args.min_confidence is not None else 0.8),
+    ]
     if not CLEANED_JSON.exists():
         sys.exit(
             f"\n✗ Stage 5 requires {CLEANED_JSON}\n"
@@ -477,6 +704,10 @@ def run_stage5(args: argparse.Namespace) -> None:
 
 def run_stage6(args: argparse.Namespace) -> None:
     _header("Stage 6 — Filter by confidence  (06_llm_labeled → 07_confident)")
+    STAGE_META[6] = [
+        ("Method", "re-threshold of Stage 5 labels (no LLM)"),
+        ("Difficulty-confidence threshold", args.min_confidence if args.min_confidence is not None else 0.8),
+    ]
     if not LLM_LABELED_JSON.exists():
         sys.exit(
             f"\n✗ Stage 6 requires {LLM_LABELED_JSON}\n"
@@ -557,6 +788,18 @@ def run_documents_pipeline(args: argparse.Namespace) -> None:
     if not args.no_zip:
         _create_zip(folder, _DOCS_PROCESSED)
 
+    # Per-step summary + final report (documents mode runs scripts 01–03 only).
+    doc_metrics = [
+        ("Source PDFs (01_raw)",       _count_files(_DOCS_RAW, "*.pdf", folder)),
+        ("Standardized .md documents", _count_files(_DOCS_PROCESSED, "*.md", folder)),
+        ("Downloaded images",          _count_files(_DOCS_PROCESSED, "*.png", folder)
+                                       + _count_files(_DOCS_PROCESSED, "*.jpg", folder)),
+    ]
+    print("\n  ┄┄ Documents pipeline summary ┄┄")
+    for label, value in doc_metrics:
+        print(f"     {label:<40} {_fmt(value)}")
+    write_report("documents", ROOT / "report", folder=folder, doc_metrics=doc_metrics)
+
 
 # ---------------------------------------------------------------------------
 # Entry point
@@ -612,6 +855,9 @@ def main() -> None:
     # Stage 4 & 6 options (exams only)
     ap.add_argument("--keep-rejected", action="store_true",
                      help="Stage 4, 5 & 6 (exams): also write the discarded/low-confidence records.")
+    ap.add_argument("--fresh-report", action="store_true",
+                     help="Exams: wipe the accumulated report/pipeline_stats.json before running, so a "
+                          "full re-run starts a clean report instead of merging into the previous one.")
     ap.add_argument("--min-confidence", type=float, default=None,
                      help="Stage 2, 3, 5 & 6 (exams): confidence cutoff (default: 0.8). Stage 2 splits on "
                           "question_format_confidence; Stage 3 splits on label_confidence; Stage 5 (folded-in "
@@ -649,7 +895,7 @@ def main() -> None:
         if args.stages:
             raw = args.stages
             if len(raw) == 1 and raw[0].lower() == "all":
-                stages = list(STAGE_LABELS)
+                stages = DEFAULT_STAGES
             else:
                 stages = []
                 for s in raw:
@@ -663,6 +909,11 @@ def main() -> None:
 
         print(f"\n→ Running stage(s): {', '.join(str(s) for s in stages)}")
 
+        if args.fresh_report:
+            stats_path = ROOT / "report" / STATS_JSON_NAME
+            stats_path.unlink(missing_ok=True)
+            print(f"→ Fresh report: cleared {stats_path}")
+
         # Stage 1 folder resolution (only needed if stage 1 is selected)
         folder: str | None = None
         if 1 in stages:
@@ -673,7 +924,9 @@ def main() -> None:
             else:
                 folder = choose_folder(_EXAMS_RAW, _EXAMS_PROCESSED)
 
-        # Run selected stages
+        # Run selected stages. record_stage() merges each stage into the persisted
+        # stats and we rebuild the report after EVERY stage, so the report is saved
+        # progressively and accumulates across separate (step-by-step) invocations.
         for stage in stages:
             if stage == 1:
                 run_stage1(folder, args, _EXAMS_PROCESSED, _EXAMS_RAW)
@@ -687,6 +940,8 @@ def main() -> None:
                 run_stage5(args)
             elif stage == 6:
                 run_stage6(args)
+            record_stage(stage, folder)
+            write_report(dataset, ROOT / "report", folder=folder)
 
     print("\n✅ Pipeline complete.")
 

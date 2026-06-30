@@ -1,0 +1,206 @@
+[
+  {
+    "stage": 1,
+    "title": "Standardize",
+    "path": "01_raw → 02_standardized",
+    "meta": [
+      [
+        "Folder",
+        "ALL"
+      ],
+      [
+        "Math-repair LLM",
+        "none"
+      ]
+    ],
+    "metrics": [
+      [
+        "Source PDFs (01_raw)",
+        31
+      ],
+      [
+        "Standardized .md documents",
+        31
+      ],
+      [
+        "Downloaded images",
+        78
+      ]
+    ],
+    "generated": "2026-06-30 12:07:55"
+  },
+  {
+    "stage": 2,
+    "title": "Build Q&A dataset",
+    "path": "02_standardized → 03_aggregated",
+    "meta": [
+      [
+        "Extraction backend",
+        "openai"
+      ],
+      [
+        "Model",
+        "gpt-4o-mini"
+      ],
+      [
+        "Format-confidence threshold",
+        0.8
+      ]
+    ],
+    "metrics": [
+      [
+        "Q&A records (dataset_qa_all.json)",
+        481
+      ],
+      [
+        "  format-confident",
+        449
+      ],
+      [
+        "  format-low-confidence",
+        32
+      ]
+    ],
+    "generated": "2026-06-30 12:07:55"
+  },
+  {
+    "stage": 3,
+    "title": "Normalize topics",
+    "path": "03_aggregated → 04_normalized",
+    "meta": [
+      [
+        "Normalization backend",
+        "openai"
+      ],
+      [
+        "Model",
+        "gpt-4o-mini"
+      ],
+      [
+        "Label-confidence threshold",
+        0.8
+      ]
+    ],
+    "metrics": [
+      [
+        "Normalized records (confident)",
+        171
+      ],
+      [
+        "  low-confidence (review)",
+        310
+      ],
+      [
+        "  topic · Operating System",
+        83
+      ],
+      [
+        "  topic · Algorithms & Data Structures",
+        48
+      ],
+      [
+        "  topic · Database",
+        24
+      ],
+      [
+        "  topic · Computer Networks",
+        16
+      ]
+    ],
+    "generated": "2026-06-30 12:07:55"
+  },
+  {
+    "stage": 4,
+    "title": "Clean",
+    "path": "04_normalized → 05_curated",
+    "meta": [
+      [
+        "Method",
+        "rule-based clean & dedup (no LLM)"
+      ]
+    ],
+    "metrics": [
+      [
+        "Cleaned records (cleaned.json)",
+        171
+      ],
+      [
+        "  rejected (if --keep-rejected)",
+        null
+      ]
+    ],
+    "generated": "2026-06-30 12:07:55"
+  },
+  {
+    "stage": 5,
+    "title": "Classify difficulty",
+    "path": "05_curated → 06_llm_labeled",
+    "meta": [
+      [
+        "Classification backend",
+        "openai"
+      ],
+      [
+        "Model",
+        "gpt-4o-mini"
+      ],
+      [
+        "Difficulty-confidence threshold",
+        0.8
+      ]
+    ],
+    "metrics": [
+      [
+        "Labeled records (labeled_llm.json)",
+        171
+      ],
+      [
+        "  difficulty-confident",
+        35
+      ],
+      [
+        "  low-confidence (if kept)",
+        null
+      ],
+      [
+        "  difficulty · easy (confident)",
+        28
+      ],
+      [
+        "  difficulty · hard (confident)",
+        6
+      ],
+      [
+        "  difficulty · medium (confident)",
+        1
+      ]
+    ],
+    "generated": "2026-06-30 12:07:55"
+  },
+  {
+    "stage": 6,
+    "title": "Filter by confidence (optional re-threshold)",
+    "path": "06_llm_labeled → 07_confident",
+    "meta": [
+      [
+        "Method",
+        "re-threshold of Stage 5 labels (no LLM)"
+      ],
+      [
+        "Difficulty-confidence threshold",
+        0.8
+      ]
+    ],
+    "metrics": [
+      [
+        "Confident records (confident_llm.json)",
+        35
+      ],
+      [
+        "  below-cutoff (if kept)",
+        null
+      ]
+    ],
+    "generated": "2026-06-30 12:07:55"
+  }
+]

@@ -8,16 +8,16 @@ writes one flat JSON list in the curated output schema:
     question_format, points, question, answer, images[...]
 
 Extraction runs against a cheap, fast OpenAI model by default (key from `.env`,
-no GPU) — the Kaggle-T4 notebook path has been retired. `--backend ollama` still
-works for a local model if you have `ollama serve` running.
+no GPU). `--backend ollama` still works for a local model if you have `ollama
+serve` running.
 
 `run.py` drives this as Stage 2; this script is the standalone twin for quick
 iteration / inspection (prints a summary and a couple of sample records).
 
 Usage:
-    python scripts/04_build_qa_dataset.py
-    python scripts/04_build_qa_dataset.py --model gpt-4.1-mini
-    python scripts/04_build_qa_dataset.py --input-dir mock_data/02_standardized --no-save
+    python scripts/pipeline/04_build_qa_dataset.py
+    python scripts/pipeline/04_build_qa_dataset.py --model gpt-4.1-mini
+    python scripts/pipeline/04_build_qa_dataset.py --input-dir mock_data/02_standardized --no-save
 """
 
 import argparse
@@ -28,7 +28,7 @@ from collections import Counter
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
-ROOT = SCRIPTS_DIR.parent
+ROOT = SCRIPTS_DIR.parent.parent   # scripts/pipeline/ → repo root
 sys.path.insert(0, str(ROOT / "lib"))
 import qa_ingest  # noqa: E402
 
