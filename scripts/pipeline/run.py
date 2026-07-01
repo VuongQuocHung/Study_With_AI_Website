@@ -320,6 +320,7 @@ def _stage_metrics(stage: int, folder: str | None) -> list[tuple[str, object]]:
         metrics = [
             ("Normalized records (confident)",    _count_records(NORMALIZED_DIR / STAGE3_OUTPUT_NAME)),
             ("  low-confidence (review)",         _count_records(NORMALIZED_DIR / "dataset_qa_low_confidence.json")),
+            ("  sub_topic-review (taxonomy gaps)", _count_records(NORMALIZED_DIR / "dataset_qa_subtopic_review.json")),
         ]
         for topic, n in _distribution(NORMALIZED_DIR / STAGE3_OUTPUT_NAME, "topic").items():
             metrics.append((f"  topic · {topic}", n))
@@ -706,7 +707,7 @@ def run_stage3(args: argparse.Namespace) -> None:
     STAGE_META[3] = [
         ("Normalization backend", backend),
         ("Model", model),
-        ("Label-confidence threshold", args.min_confidence if args.min_confidence is not None else 0.8),
+        ("Label-confidence threshold", args.min_confidence if args.min_confidence is not None else 0.7),
     ]
     if not QA_JSON.exists():
         sys.exit(
@@ -750,7 +751,7 @@ def run_stage5(args: argparse.Namespace) -> None:
     STAGE_META[5] = [
         ("Classification backend", backend),
         ("Model", model),
-        ("Difficulty-confidence threshold", args.min_confidence if args.min_confidence is not None else 0.8),
+        ("Difficulty-confidence threshold", args.min_confidence if args.min_confidence is not None else 0.7),
     ]
     if not CLEANED_JSON.exists():
         sys.exit(

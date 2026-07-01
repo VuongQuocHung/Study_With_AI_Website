@@ -91,7 +91,7 @@ follows this curated structure (difficulty fields are added later by Stage 5):
 - `question_format` — a short label for how it's answered (`short_answer`, `fill_in_blank`, `true_false`, `calculation_justification`, `schedule_analysis`, ...)
 - `points` — the explicit "N points" marker for the question, grounded against the source text (else `null`); never guessed
 - `images[].role` — `"question"` | `"answer"` | `"context"`; `images[].kind` — `"local"` (downloaded, relative path) | `"url"` (remote)
-- **Added later by Stage 5/6** (`labeled_llm.json`, `confident_llm.json`): `difficulty`, `difficulty_confidence`, `difficulty_votes`, `label_source` — see those stages for details
+- **Added later by Stage 5/6** (`labeled_llm.json`, `confident_llm.json`): `difficulty`, `difficulty_confidence` (an **ordinal** score — the winning level's mass plus half its stronger adjacent neighbour, so `medium` isn't penalised for splitting mass with a neighbour), `highest_probability` (raw winning-class mass, for auditing), `difficulty_probs`, `label_source` — see those stages for details
 
 **Additional field on Stage 5/6 output** (`labeled_llm.json`, `confident_llm.json`) — not present on gold records:
 - `_classify_failed` / `_error` — present only when every sample for a record failed to produce a usable label (e.g. the configured model wasn't pulled); surfaces the actual cause instead of a silent `null`
@@ -119,9 +119,9 @@ data/exams/01_raw/   →  02_standardized/  →  03_aggregated/      →  04_nor
 | 1b | `scripts/pipeline/02_postprocess_md.py` | Fix Marker artifacts: code-block fences, inline math, encoding mojibake, **spaced-out LaTeX** (`X _ { \mathrm { t r a i n } }` → `X_{\mathrm{train}}`), **raw `<html><table>` → Markdown tables**, and stripping **exam page-break/footer boilerplate** (`# Extra Page … # END OF PAPER`) before it concatenates onto answers |
 | 1c | `scripts/pipeline/03_download_images.py` | Download remote images and rewrite links to local paths |
 | 2  | `scripts/pipeline/04_build_qa_dataset.py` | Parse all Markdown files → unified JSON schema (auto-detects exam vs GitHub format; LLM fallback uses a cheap OpenAI model, no GPU) |
-| 3  | `scripts/pipeline/05_normalize_topics.py` | Map free-form `topic`/`sub_topic` onto a fixed curated taxonomy (4 topics × canonical sub_topics) via an LLM (cheap OpenAI model, no GPU); preserves the originals as `topic_raw`/`sub_topic_raw`, attaches a labeling probability (`topic_confidence`, `sub_topic_confidence`, `label_confidence`), and splits on `--min-confidence` (default `0.8`) into a confident file + a low-confidence review file |
+| 3  | `scripts/pipeline/05_normalize_topics.py` | Map free-form `topic`/`sub_topic` onto a fixed curated taxonomy (4 topics, each with an **expanded** set of canonical sub_topics) via an LLM (cheap OpenAI model, no GPU); preserves the originals as `topic_raw`/`sub_topic_raw`, attaches a labeling probability (`topic_confidence`, `sub_topic_confidence`, `label_confidence`), and splits on `--min-confidence` (default `0.7`) into a confident file + a low-confidence review file, plus a `dataset_qa_subtopic_review.json` side view isolating records whose `sub_topic_confidence` alone is low (likely taxonomy gaps) |
 | 4  | `scripts/pipeline/06_clean.py` | Clean records and deduplicate into a single `cleaned.json` (records have no source difficulty, so there's no label split); broken records go to `rejected.json` |
-| 5  | `scripts/pipeline/07_classify_difficulty.py` | Classify `cleaned.json` with a cheap OpenAI model by default (no GPU; `--backend ollama` for a local model), using self-consistency sampling for a confidence score; checkpoints + resumes |
+| 5  | `scripts/pipeline/07_classify_difficulty.py` | Classify `cleaned.json` with a cheap OpenAI model by default (no GPU; `--backend ollama` for a local model), using self-consistency sampling (default `--k 7`) over a rubric with few-shot anchors; reports an **ordinal** `difficulty_confidence` (see schema notes) and folds in the confidence split at `--min-confidence` (default `0.7`); checkpoints + resumes |
 | 6  | `scripts/pipeline/08_filter_confident.py` | Keep only Stage 5 records with `difficulty_confidence` above a cutoff (default `0.8`) — these are the ones safe to treat as a label |
 
 After the last stage finishes, `run.py` writes a Markdown summary to
@@ -205,7 +205,7 @@ python scripts/pipeline/run.py --dataset exams --stages 5 6 --keep-rejected --mi
 | `--no-images` | Stage 1 | Skip remote image download |
 | `--no-zip` | Stage 1 | Skip intermediate zip |
 | `--keep-rejected` | Stage 4, 5 & 6 | Also write the discarded / low-confidence records (`rejected.json` / `low_confidence_llm.json`) |
-| `--min-confidence FLOAT` | Stage 2, 3, 5 & 6 | Confidence cutoff (default: `0.8`) — Stage 2 splits on `question_format_confidence`, Stage 3 on `label_confidence`, Stages 5 & 6 on `difficulty_confidence` |
+| `--min-confidence FLOAT` | Stage 2, 3, 5 & 6 | Confidence cutoff — defaults `0.8` for Stages 2 & 6, `0.7` for Stages 3 & 5. Stage 2 splits on `question_format_confidence`, Stage 3 on `label_confidence`, Stages 5 & 6 on `difficulty_confidence` (ordinal for Stage 5) |
 
 ### Backends — no GPU required
 
@@ -224,8 +224,9 @@ Ollama model you're already serving.
 | `data/exams/02_standardized/<course_slug>/*.md` | Clean Markdown, one file per source |
 | `data/exams/02_standardized/<course_slug>/*_images/` | Downloaded figures |
 | `data/exams/03_aggregated/dataset_qa_all.json` | All 312 records, unified schema |
-| `data/exams/04_normalized/dataset_qa_normalized.json` | Stage 3 output — records with `topic`/`sub_topic` snapped to the curated taxonomy (originals kept as `topic_raw`/`sub_topic_raw`) whose `label_confidence` ≥ threshold (default `0.8`) → feeds Stage 4 |
+| `data/exams/04_normalized/dataset_qa_normalized.json` | Stage 3 output — records with `topic`/`sub_topic` snapped to the curated taxonomy (originals kept as `topic_raw`/`sub_topic_raw`) whose `label_confidence` ≥ threshold (default `0.7`) → feeds Stage 4 |
 | `data/exams/04_normalized/dataset_qa_low_confidence.json` | Stage 3's low-confidence split (`label_confidence` < threshold) → review before trusting the label |
+| `data/exams/04_normalized/dataset_qa_subtopic_review.json` | Stage 3 side view — records whose `sub_topic_confidence` alone is below threshold (topic may be fine); flags where the taxonomy likely needs a new sub_topic |
 | `data/exams/05_curated/cleaned.json` | Cleaned, de-duplicated records (no source difficulty) → Stage 5 input |
 | `data/exams/05_curated/rejected.json` | Records too broken to use (only written with `--keep-rejected`) → inspection only |
 | `data/exams/06_llm_labeled/labeled_llm.json` | Stage 5 output — every cleaned record, with `difficulty` + `difficulty_confidence` |

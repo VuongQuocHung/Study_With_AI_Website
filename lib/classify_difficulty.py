@@ -9,9 +9,11 @@ The model emits a *calibrated probability distribution* over the three levels
 (easy / medium / hard) for each question, plus the argmax label. We don't trust a single
 greedy sample's verbalized numbers, so when k > 1 we draw k samples at temperature > 0 and
 average the per-sample distributions (Monte-Carlo probability averaging) for a steadier,
-better-calibrated estimate. `highest_probability` (the winning level's mass) doubles as
-`difficulty_confidence` so the downstream confidence filter (08_filter_confident.py) keeps
-working unchanged — filter on it to keep only the records the model was sure about.
+better-calibrated estimate. `highest_probability` is the winning level's raw mass (kept for
+auditing); `difficulty_confidence` is an ORDINAL confidence (winning level + its stronger
+neighbour on the easy<medium<hard scale — see `_ordinal_confidence`) so `medium` isn't
+penalised for splitting mass with an adjacent level. The downstream confidence filter
+(08_filter_confident.py) gates on `difficulty_confidence` unchanged.
 """
 import json
 import re
@@ -24,14 +26,27 @@ _SYS = (
     "output CALIBRATED probabilities for all three levels.\n"
     "\n"
     "Rubric — judge the COGNITIVE DEMAND of solving the question:\n"
-    "- easy: pure theory or recall — definitions, concept explanation, true/false, "
-    "multiple-choice, fact identification. No multi-step reasoning.\n"
-    "- medium: single-step or simple calculation/application; straightforward use of one "
-    "formula or one concept.\n"
-    "- hard: multi-step calculation, derivation, proof, or reasoning that chains several "
-    "concepts together.\n"
-    "Do NOT infer difficulty from how many points it is worth or how many sub-questions it "
-    "has — a long, multi-part question can still be easy.\n"
+    "- easy: pure recall of a single fact or definition — 'what is X', true/false, "
+    "identify-the-term, or restating a definition. The answer is memorized, not worked "
+    "out. NO application and NO reasoning.\n"
+    "- medium: ONE step of genuine thinking beyond recall — apply a concept to a "
+    "concrete scenario, plug into a single formula, compare/contrast two ideas, explain "
+    "WHY something happens, trace one algorithm on an input, or pick and justify an "
+    "approach. This is the DEFAULT whenever the student must DO something with knowledge "
+    "rather than merely state it, but the work is still short and self-contained.\n"
+    "- hard: several steps chained together — a multi-step calculation, a derivation or "
+    "proof, weighing trade-offs across multiple concepts, or reasoning where each step "
+    "depends on the previous one.\n"
+    "\n"
+    "Calibration guidance (IMPORTANT — the classes are otherwise easy-biased):\n"
+    "- Do NOT default to easy. 'Explain', 'why', 'how would you', 'compare', 'what "
+    "happens if', and 'apply' questions are AT LEAST medium, even when the answer is "
+    "short.\n"
+    "- Reserve easy strictly for pure recall with no reasoning. Reserve hard strictly "
+    "for genuinely multi-step work. When a question sits between recall and multi-step "
+    "work, it is medium — the middle is common, not rare.\n"
+    "- Do NOT infer difficulty from points, length, or number of sub-parts — a long, "
+    "multi-part question can still be easy, and a one-line question can be hard.\n"
     "\n"
     "Instructions:\n"
     "- Base the decision on the reasoning required, not the surface format alone.\n"
@@ -47,11 +62,48 @@ _SYS = (
     "object and nothing else."
 )
 
+# Few-shot anchors — one per level, with the medium example deliberately in the
+# recall-vs-multi-step grey zone the model tends to mislabel as easy. Injected as prior
+# turns (not prose in _SYS) so the model sees the exact input→JSON mapping it must mimic.
+_FEWSHOT: list[tuple[str, str, dict]] = [
+    (
+        "Define the term 'deadlock' in an operating system.",
+        "A deadlock is a state in which a set of processes are each waiting for a "
+        "resource held by another, so none can proceed.",
+        {"easy": 0.9, "medium": 0.1, "hard": 0.0, "label": "easy",
+         "highest_probability": 0.9},
+    ),
+    (
+        "Why does a hash table's average lookup time stay O(1) even as it fills up, and "
+        "what breaks that guarantee?",
+        "It stays O(1) because a good hash spreads keys uniformly across buckets so each "
+        "holds a constant number of entries on average; it breaks when the load factor "
+        "grows or the hash clusters keys, making one bucket hold many entries.",
+        {"easy": 0.15, "medium": 0.75, "hard": 0.1, "label": "medium",
+         "highest_probability": 0.75},
+    ),
+    (
+        "Given a transaction schedule, prove whether it is conflict-serializable and, if "
+        "so, give an equivalent serial order.",
+        "Build the precedence graph over the transactions, add an edge for each pair of "
+        "conflicting operations, check for a cycle; if acyclic it is conflict-"
+        "serializable and any topological sort of the graph is an equivalent serial "
+        "order.",
+        {"easy": 0.0, "medium": 0.2, "hard": 0.8, "label": "hard",
+         "highest_probability": 0.8},
+    ),
+]
+
 
 def build_prompt(question: str, answer: str) -> list:
-    user = f"QUESTION:\n{question}\n\nANSWER:\n{answer}\n\nReturn the JSON now."
-    return [{"role": "system", "content": _SYS},
-            {"role": "user", "content": user}]
+    messages = [{"role": "system", "content": _SYS}]
+    for q, a, label in _FEWSHOT:
+        messages.append({"role": "user",
+                         "content": f"QUESTION:\n{q}\n\nANSWER:\n{a}\n\nReturn the JSON now."})
+        messages.append({"role": "assistant", "content": json.dumps(label)})
+    messages.append({"role": "user",
+                     "content": f"QUESTION:\n{question}\n\nANSWER:\n{answer}\n\nReturn the JSON now."})
+    return messages
 
 
 def extract_json(text: str) -> dict:
@@ -96,6 +148,33 @@ def _parse_probs(obj: dict) -> dict | None:
     if total <= 0:
         return None
     return {d: vals[d] / total for d in DIFFICULTIES}
+
+
+# How much an ADJACENT difficulty level counts toward confidence, relative to the
+# winning level (1.0). Difficulty is ordinal (easy < medium < hard), so mass on a
+# neighbouring level is near-agreement, not confusion — but it shouldn't count in full
+# either (full credit collapses the metric to ~1.0 for everyone and the gate stops
+# discriminating). Half credit rescues `medium` (which a plain max-prob metric penalises
+# for splitting mass with a neighbour) while keeping a usable spread at the 0.7 gate.
+NEIGHBOR_WEIGHT = 0.5
+
+
+def _ordinal_confidence(probs: dict, label: str) -> float:
+    """Confidence on the ORDINAL difficulty scale (easy < medium < hard).
+
+    A plain max-prob confidence structurally punishes `medium`: when the model is torn
+    between medium and an ADJACENT level (e.g. medium 0.60 / hard 0.36) the winning mass
+    looks low even though the two candidates differ by only one step. We instead credit
+    the winning level in full plus NEIGHBOR_WEIGHT × its stronger neighbour, so mass one
+    step away helps but mass on the far level (real confusion) does not:
+        easy   -> easy   + w·medium
+        hard   -> hard   + w·medium
+        medium -> medium + w·max(easy, hard)
+    """
+    idx = DIFFICULTIES.index(label)
+    neighbors = [DIFFICULTIES[i] for i in (idx - 1, idx + 1) if 0 <= i < len(DIFFICULTIES)]
+    best_neighbor = max(neighbors, key=lambda d: probs[d])
+    return round(min(1.0, probs[label] + NEIGHBOR_WEIGHT * probs[best_neighbor]), 2)
 
 
 def _round_probs(probs: dict) -> dict:
@@ -183,8 +262,8 @@ def classify_difficulty(question: str, answer: str, k: int = 5, backend="openai"
     Unparseable/failed samples are dropped from the average (rather than ignored
     silently): if EVERY sample fails we surface why, so a misconfiguration like a wrong
     model name doesn't masquerade as a confident None. `label` is the argmax of the
-    averaged distribution and `highest_probability` its mass (mirrored into
-    `difficulty`/`difficulty_confidence` for downstream compatibility).
+    averaged distribution, `highest_probability` its raw mass, and `difficulty_confidence`
+    the ordinal confidence used by the downstream filter (see `_ordinal_confidence`).
     """
     messages = build_prompt(question, answer)
     acc = {d: 0.0 for d in DIFFICULTIES}
@@ -219,12 +298,16 @@ def classify_difficulty(question: str, answer: str, k: int = 5, backend="openai"
     probs = _round_probs(mean)
     label = max(DIFFICULTIES, key=lambda d: probs[d])
     highest = probs[label]
+    # Gate on ORDINAL confidence, not raw max-prob, so the middle class isn't penalised
+    # for splitting mass with an adjacent level (see _ordinal_confidence). highest_
+    # probability is kept as the plain winning-mass for auditing.
+    confidence = _ordinal_confidence(probs, label)
     return {
         "difficulty": label,            # canonical field used by Stages 5 & 6
         "label": label,                 # spec's name for the same value
         "label_source": "llm",
-        "difficulty_confidence": highest,   # 08_filter_confident.py filters on this
-        "highest_probability": highest,
+        "difficulty_confidence": confidence,  # ordinal; 08_filter_confident.py filters on this
+        "highest_probability": highest,       # raw winning-class mass (audit)
         "difficulty_probs": probs,
     }
 

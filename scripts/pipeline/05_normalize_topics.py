@@ -52,12 +52,17 @@ import checkpoint  # noqa: E402  — shared resume/checkpoint helper
 # of re-mapping everything. Lives next to the outputs in 04_normalized/.
 CHECKPOINT_NAME = ".stage3_mapping_checkpoint.json"
 
-DEFAULT_INPUT  = ROOT / "data" / "exams" / "03_aggregated" / "dataset_qa_format_confident.json"
+DEFAULT_INPUT  = ROOT / "data" / "exams" / "03_aggregated" / "dataset_qa_all.json"
 DEFAULT_OUTDIR = ROOT / "data" / "exams" / "04_normalized"
 # Split outputs: records whose label_confidence clears the threshold vs. those below.
 CONFIDENT_NAME      = "dataset_qa_normalized.json"        # >= threshold → feeds Stage 4
 LOW_CONFIDENCE_NAME = "dataset_qa_low_confidence.json"    # < threshold → review
-DEFAULT_MIN_CONFIDENCE = 0.8
+# Records whose sub_topic_confidence alone is below the threshold (regardless of the
+# joint label_confidence gate). This isolates likely TAXONOMY GAPS — the top-level
+# topic may be certain while the sub_topic is a stretch — so you can decide whether to
+# add/refine sub_topics rather than just re-review individual records.
+SUBTOPIC_REVIEW_NAME = "dataset_qa_subtopic_review.json"
+DEFAULT_MIN_CONFIDENCE = 0.7
 
 # ---------------------------------------------------------------------------
 # Curated taxonomy — the closed vocabulary every record is mapped into.
@@ -66,6 +71,8 @@ DEFAULT_MIN_CONFIDENCE = 0.8
 # ---------------------------------------------------------------------------
 TAXONOMY: dict[str, list[str]] = {
     "Database": [
+        "Relational Model & SQL",
+        "Relational Algebra & Calculus",
         "Query Optimization",
         "Query Execution & Join Algorithms",
         "Indexing",
@@ -73,7 +80,10 @@ TAXONOMY: dict[str, list[str]] = {
         "Transactions & Recovery",
         "Schema Design & Normalization",
         "Storage & File Organization",
+        "Buffer & Cache Management",
         "Distributed Databases",
+        "Data Warehousing & OLAP",
+        "NoSQL & Non-Relational Systems",
         "Other"
     ],
     "Operating System": [
@@ -81,30 +91,44 @@ TAXONOMY: dict[str, list[str]] = {
         "CPU Scheduling",
         "Synchronization",
         "Deadlocks",
+        "Inter-Process Communication",
         "Memory Management & Virtual Memory",
         "File Systems",
         "I/O & Devices",
+        "Interrupts & System Calls",
+        "Protection & Security",
         "Virtualization",
+        "Kernel Architecture & Boot",
         "Other"
     ],
     "Algorithms & Data Structures": [
         "Sorting & Searching",
         "Hashing",
         "Trees & Balanced Trees",
+        "Heaps & Priority Queues",
         "Graph Algorithms",
         "Dynamic Programming",
         "Greedy Algorithms",
+        "Divide & Conquer",
+        "Backtracking & Branch and Bound",
+        "String Algorithms",
         "Complexity Analysis",
+        "NP-Completeness & Reductions",
         "Core Data Structures",
         "Other"
     ],
     "Computer Networks": [
         "Network Models & Layering",
+        "Physical Layer & Encoding",
+        "Link & Wireless",
+        "Switching & Bridging",
+        "Network Addressing & IP",
         "Routing",
         "Transport (TCP/UDP)",
         "Congestion & Flow Control",
         "Application Protocols",
-        "Link & Wireless",
+        "DNS & Naming",
+        "Quality of Service",
         "Network Security",
         "Other"
     ],
@@ -364,9 +388,13 @@ def main() -> None:
     thresh = args.min_confidence
     confident = [r for r in normalized if r["label_confidence"] >= thresh]
     low_conf  = [r for r in normalized if r["label_confidence"] < thresh]
+    # Side view: records the model was unsure about at the SUB_TOPIC level specifically
+    # (topic may be fine). These flag where the taxonomy likely needs a new sub_topic.
+    subtopic_review = [r for r in normalized if r["sub_topic_confidence"] < thresh]
     print(f"\nconfidence threshold: {thresh}")
     print(f"  confident (≥ {thresh}): {len(confident)}")
     print(f"  low-confidence (< {thresh}): {len(low_conf)}")
+    print(f"  sub_topic-review (sub_topic_confidence < {thresh}): {len(subtopic_review)}")
     for r in confident[:2]:
         print("\n" + json.dumps(r, ensure_ascii=False, indent=2)[:700], "\n---")
 
@@ -377,12 +405,16 @@ def main() -> None:
     args.outdir.mkdir(parents=True, exist_ok=True)
     confident_path = args.outdir / CONFIDENT_NAME
     low_conf_path  = args.outdir / LOW_CONFIDENCE_NAME
+    subtopic_path  = args.outdir / SUBTOPIC_REVIEW_NAME
     with open(confident_path, "w", encoding="utf-8") as f:
         json.dump(confident, f, ensure_ascii=False, indent=2)
     with open(low_conf_path, "w", encoding="utf-8") as f:
         json.dump(low_conf, f, ensure_ascii=False, indent=2)
+    with open(subtopic_path, "w", encoding="utf-8") as f:
+        json.dump(subtopic_review, f, ensure_ascii=False, indent=2)
     print(f"\n✓ Saved {len(confident)} confident records → {confident_path}")
     print(f"✓ Saved {len(low_conf)} low-confidence records → {low_conf_path}")
+    print(f"✓ Saved {len(subtopic_review)} sub_topic-review records → {subtopic_path}")
 
     # Stage finished cleanly — the checkpoint is no longer needed.
     checkpoint.clear(ckpt_path)

@@ -60,12 +60,12 @@ def main() -> None:
     ap.add_argument("--model", default=None,
                      help="Model name (default gpt-4o-mini for openai, deepseek-r1:8b for ollama).")
     ap.add_argument("--host", default="http://localhost:11434", help="Ollama server URL (backend=ollama).")
-    ap.add_argument("--k", type=int, default=5, help="Self-consistency samples per record.")
+    ap.add_argument("--k", type=int, default=7, help="Self-consistency samples per record.")
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--checkpoint-every", type=int, default=5,
                      help="Write progress to disk every N newly-classified records.")
-    ap.add_argument("--min-confidence", type=float, default=0.8,
-                     help="Confidence cutoff for the folded-in confident_llm.json (default: 0.8).")
+    ap.add_argument("--min-confidence", type=float, default=0.7,
+                     help="Confidence cutoff for the folded-in confident_llm.json (default: 0.7).")
     ap.add_argument("--keep-rejected", action="store_true",
                      help="Also write low_confidence_llm.json (records below the cutoff).")
     ap.add_argument("--force", action="store_true",
