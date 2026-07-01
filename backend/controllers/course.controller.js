@@ -216,7 +216,7 @@ module.exports.submitExam = async (req, res) => {
     res.json(result);
 
     // ── Fire-and-forget: gọi AI Service chạy BKT + FSRS (không chặn response) ──
-    const AI_SERVICE = 'http://localhost:8001';
+    const AI_SERVICE = process.env.AI_SERVICE_URL || 'http://localhost:8001';
 
     // Bước 1: Gọi BKT xử lý kết quả bài thi
     fetch(`${AI_SERVICE}/api/v1/bkt/exam-attempts/${result._attemptId}/process`, {

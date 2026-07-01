@@ -1,177 +1,141 @@
-# AI20K Backend — LangGraph Agent Service
+# backend — API & Auth của VPStudy
 
-Thư mục này tài liệu hóa phần **Backend** chính nằm tại thư mục gốc của dự án. Đây là một dịch vụ API độc lập được xây dựng dựa trên **FastAPI** và kiến trúc tác tử thông minh **LangGraph**, cung cấp khả năng xử lý hội thoại nâng cao theo dạng đồ thị trạng thái (State Graph).
+Dịch vụ API xây bằng **Node.js + Express 5**, dùng **MongoDB Atlas** (Mongoose) và
+xác thực **JWT qua cookie**. Đây là tầng nghiệp vụ giữa frontend và ai-service:
+quản lý người dùng, môn học, đề thi, và **chấm bài** — sau khi chấm sẽ gọi
+ai-service (fire-and-forget) để chạy BKT/FSRS.
 
----
+> ⚠️ File README cũ mô tả một service FastAPI + LangGraph — đó là **boilerplate
+> sai**. Service thực tế là Express/MongoDB như tài liệu này.
 
-## Kiến trúc & Công nghệ sử dụng
+## Vai trò trong kiến trúc
 
-*   **Framework chính**: [FastAPI](https://fastapi.tiangolo.com/) phục vụ việc xây dựng API hiệu năng cao với khả năng tự động sinh tài liệu OpenAPI (Swagger).
-*   **Workflow Agent**: [LangGraph](https://langchain-ai.github.io/langgraph/) và [LangChain](https://www.langchain.com/) để xây dựng tác tử AI có trạng thái (Stateful Multi-Agent).
-*   **LLM Provider**: Sử dụng **OpenAI (`gpt-4o-mini`)** qua thư viện `langchain-openai`.
-*   **Cấu hình**: `pydantic-settings` giúp quản lý cấu hình tập trung từ file `.env`.
-*   **Lưu trữ (Dự kiến)**: Cấu hình sẵn đường dẫn SQLite (`app.db`) và Chroma Vector DB cho khả năng mở rộng bộ nhớ dài hạn của Agent.
-
----
-
-## Cấu trúc thư mục mã nguồn
-
-Mã nguồn của Backend được đặt trong thư mục `src/` ở root project:
-
-```text
-src/
-├── agents/                       # Thành phần cốt lõi của LangGraph Agent
-│   ├── nodes/                    # Các bước xử lý trong đồ thị (Nodes)
-│   │   └── example_node.py       # Node phân tích (analyze) và phản hồi (respond)
-│   ├── tools/                    # Các công cụ bổ trợ Agent có thể gọi (Tools)
-│   │   └── example_tool.py       # Công cụ tìm kiếm tri thức & tính toán an toàn
-│   ├── graph.py                  # Định nghĩa và biên dịch đồ thị LangGraph (StateGraph)
-│   └── state.py                  # Định nghĩa schema trạng thái chung (AgentState)
-│
-├── api/                          # Định tuyến API
-│   └── routes.py                 # Endpoint `/chat` và `/status`
-│
-├── models/                       # Schema dữ liệu Pydantic
-│   └── schemas.py                # Định nghĩa request ChatRequest và response ChatResponse
-│
-├── services/                     # Khởi tạo các dịch vụ dùng chung
-│   └── llm.py                    # Khởi tạo kết nối tới ChatOpenAI
-│
-├── config.py                     # Quản lý cấu hình & biến môi trường (.env)
-└── main.py                       # Điểm khởi chạy FastAPI app (Middleware, lifespan)
+```
+frontend ──▶ backend (Express :8000) ──▶ MongoDB Atlas
+                    │                       (users, courses, topics, exams,
+                    │                        questions, exam_attempts)
+                    └── submitExam xong ──▶ ai-service :8001
+                          POST /bkt/exam-attempts/{id}/process
+                          POST /fsrs/initialize-from-bkt   (fire-and-forget)
 ```
 
----
+Backend **ghi** `exam_attempts`; ai-service **đọc** attempt đó rồi cập nhật
+`user_topic_states`. Frontend lấy lộ trình ôn tập/tiến độ bằng cách gọi thẳng
+ai-service (không qua backend).
 
-## 🔄 Luồng hoạt động của Agent (LangGraph Workflow)
+## Công nghệ
 
-Khi có yêu cầu gửi tới endpoint `/api/v1/chat`, luồng xử lý sẽ đi qua đồ thị trạng thái được định nghĩa trong `src/agents/graph.py` như sau:
+| Nhóm | Thư viện |
+|------|----------|
+| Web | Express 5 |
+| DB | MongoDB + Mongoose |
+| Auth | bcryptjs (hash mật khẩu), jsonwebtoken (JWT), cookie-parser |
+| Khác | cors, dotenv, nodemon (dev) |
 
-```mermaid
-graph TD
-    Start([Bắt đầu: Gửi tin nhắn]) --> AnalyzeNode[Node: analyze<br/>Phân tích ý định & câu hỏi]
-    AnalyzeNode --> Cond{should_continue?<br/>Kiểm tra lỗi?}
-    Cond -- Có lỗi --> EndNode([Kết thúc: Trả về lỗi])
-    Cond -- Bình thường --> RespondNode[Node: respond<br/>Tạo câu trả lời từ phân tích]
-    RespondNode --> EndNode
+## Cấu trúc thư mục
+
+```
+backend/
+├── index.js                    # Entry point: middleware, CORS, mount routers, listen(8000)
+├── configs/
+│   └── database.config.js      # connectDB() — kết nối Atlas, resolve SRV qua Google DNS
+├── routers/
+│   ├── user.route.js           # /users, /api/v1/users
+│   └── course.route.js         # /courses
+├── controllers/
+│   ├── user.controller.js      # register, login, logout, updateProfile
+│   └── course.controller.js    # getCourses, getExamQuestions, submitExam, exam history...
+├── models/                     # Mongoose schemas (map tới collection MongoDB)
+│   ├── user.model.js           # → users
+│   ├── course.model.js         # → courses
+│   ├── topic.model.js          # → topics (bkt_default_params)
+│   ├── exam.model.js           # → exams
+│   ├── question.model.js       # → questions
+│   ├── examAttempt.model.js    # → exam_attempts
+│   ├── userTopicState.model.js # → users_topic_states (⚠️ xem lưu ý bên dưới)
+│   └── ...                     # enrollment, studySession, topicReviewEvent, questionAttempt
+├── Dockerfile                  # node:22-alpine, chạy `node index.js`, EXPOSE 8000
+└── package.json
 ```
 
-1.  **Trạng thái chung (`AgentState`)**: Được định nghĩa tại `src/agents/state.py` chứa các thông tin:
-    *   `query` (string): Câu hỏi gốc của người dùng.
-    *   `analysis` (string): Kết quả phân tích nội bộ.
-    *   `response` (string): Câu trả lời cuối cùng để gửi lại cho người dùng.
-    *   `error` (string): Lỗi phát sinh nếu có.
-2.  **Đồ thị thực thi**:
-    *   **analyze**: Nhận `query` từ trạng thái, thực hiện tiền xử lý hoặc phân tích ý định (`analyze_node` trong `example_node.py`).
-    *   **should_continue**: Liên kết điều kiện (Conditional Edge). Nếu trạng thái tồn tại khóa `error`, đồ thị rẽ nhánh đi thẳng tới kết thúc `END`. Ngược lại, tiếp tục chuyển sang node `respond`.
-    *   **respond**: Gọi mô hình ngôn ngữ lớn để sinh câu trả lời dựa trên kết quả phân tích trước đó (`respond_node` trong `example_node.py`), sau đó kết thúc luồng.
+## Data model (MongoDB — source of truth chung)
 
----
+| Collection | Field chính |
+|-----------|-------------|
+| `users` | `_id` (dạng `sv_xxxx`), `email` (unique), `password` (bcrypt), `full_name`, `role` (student/teacher/admin), `is_active`, `timezone`, `last_login_at` |
+| `courses` | `_id`, `name`, `owner_id`, `is_published` |
+| `topics` | `_id`, `course_id`, `name`, `bkt_default_params` `{ p_init, p_transit, p_slip, p_guess }` |
+| `exams` | `_id`, `course_id`, `name`, `type` (real/mock), `question_ids[]`, `topic_weights[]`, `time_limit_minutes` |
+| `questions` | `_id`, `course_id`, `topic_ids[]`, `type`, `stem`, `options[] {id,text}`, `correct_option_ids[]`, `explanation`, `content_difficulty` |
+| `exam_attempts` | `user_id`, `exam_id`, `course_id`, `attempt_number`, `status` (in_progress/submitted/timed_out), `score`, `correct_count`, `answers[]`, `started_at`, `submitted_at` |
+| `user_topic_states` | `user_id`, `topic_id`, `course_id`, `bkt {...}`, `fsrs {...}`, `is_review_optional` — **do ai-service ghi** |
 
-## 🛠️ Hướng dẫn cài đặt & Chạy ứng dụng
+## API Endpoints
 
-### 1. Kích hoạt môi trường ảo
-*   **Windows (PowerShell)**:
-    ```powershell
-    .venv\Scripts\Activate.ps1
-    ```
-*   **macOS / Linux**:
-    ```bash
-    source .venv/bin/activate
-    ```
+Backend xác thực bằng **JWT lưu trong cookie `token`** (set khi login, hết hạn
+7 ngày). CORS bật `credentials` cho `http://localhost:5173` và domain deploy.
 
-### 2. Cài đặt thư viện phụ thuộc
-Đứng ở thư mục gốc của dự án và chạy:
+### Users — `/api/v1/users` (alias `/users`)
+
+| Method | Path | Body | Mô tả |
+|--------|------|------|-------|
+| POST | `/register` | `{ email, password, full_name, role?, timezone? }` | Tạo user (`_id` = `sv_` + random), hash mật khẩu |
+| POST | `/login` | `{ email, password }` | Kiểm tra, set cookie `token`, trả user (ẩn password) |
+| POST | `/logout` | — | Xóa cookie `token` |
+| PATCH | `/profile` | `{ full_name }` (+ `user_id` tạm thời) | Cập nhật hồ sơ |
+
+### Courses & Exams — `/courses`
+
+| Method | Path | Mô tả |
+|--------|------|-------|
+| GET | `/courses` | Danh sách môn học |
+| GET | `/courses/exams/:examId/questions` | Câu hỏi của một đề (không lộ đáp án) |
+| POST | `/courses/exams/:examId/submit` | Chấm bài, lưu `exam_attempt`, kích hoạt BKT/FSRS |
+| GET | `/courses/exams/attempts/history` | Lịch sử làm bài |
+| GET | `/courses/exams/attempts/:attemptId` | Chi tiết một lần làm bài |
+
+Định dạng response: `{ code, message, data }` (users) hoặc JSON trực tiếp (exams).
+
+### Luồng `submitExam` (quan trọng)
+
+`POST /courses/exams/:examId/submit` với body `{ student_id, answers, duration_ms }`:
+
+1. Lấy `exam` + toàn bộ `questions`, so `answers` với `correct_option_ids` → tính
+   `score`, thống kê đúng/sai theo topic.
+2. Lưu document vào `exam_attempts` (status `submitted`, kèm snapshot `answers`).
+3. **Trả kết quả cho frontend ngay.**
+4. **Fire-and-forget** (không chặn response): gọi
+   `POST {AI_SERVICE_URL}/api/v1/bkt/exam-attempts/{attemptId}/process` → rồi
+   `POST /api/v1/fsrs/initialize-from-bkt`. Lỗi AI chỉ log, không ảnh hưởng client.
+
+Toàn bộ thao tác DB bọc trong `withRetry` để tự thử lại khi mạng chập chờn.
+
+## Cấu hình `.env`
+
+Tạo file `backend/.env`:
+
 ```bash
-pip install -r requirements.txt
+MONGODB_URL=mongodb+srv://<user>:<pass>@<cluster>/<db>
+JWT_SECRET=<chuỗi bí mật ít nhất 32 ký tự>
+AI_SERVICE_URL=http://localhost:8001      # Docker: http://ai-service:8000
 ```
 
-### 3. Cấu hình biến môi trường `.env`
-Tạo file `.env` ở thư mục gốc (hoặc copy từ `.env.example`) và cung cấp khóa API OpenAI:
-```env
-OPENAI_API_KEY=sk-proj-yourOpenAiKeyHere...
-MODEL_NAME=gpt-4o-mini
-APP_ENV=development
-APP_PORT=8000
-```
+> `database.config.js` tự resolve bản ghi SRV của `mongodb+srv://` qua Google DNS
+> (8.8.8.8) rồi chuyển sang `mongodb://` chuẩn để tránh `ECONNRESET` ở một số mạng.
 
-### 4. Khởi chạy Server Backend
-Chạy lệnh uvicorn để khởi chạy server:
+## Chạy
+
+Khuyến nghị chạy cả stack bằng Docker Compose ở root (xem [`README.md`](../README.md)).
+Chạy riêng backend để phát triển:
+
 ```bash
-uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
-```
-*   Tài liệu Swagger UI sẽ hiển thị tại: [http://localhost:8000/docs](http://localhost:8000/docs)
-*   Tài liệu ReDoc: [http://localhost:8000/redoc](http://localhost:8000/redoc)
-
----
-
-## 🔌 Đặc tả các API Endpoints
-
-### 1. Health Check
-*   **Đường dẫn**: `GET /health`
-*   **Mô tả**: Kiểm tra trạng thái hoạt động của server.
-*   **Response mẫu**:
-    ```json
-    {
-      "status": "ok",
-      "env": "development"
-    }
-    ```
-
-### 2. Chat với Agent
-*   **Đường dẫn**: `POST /api/v1/chat`
-*   **Mô tả**: Gửi tin nhắn để tác tử LangGraph xử lý và phản hồi.
-*   **Request Body**:
-    ```json
-    {
-      "message": "2 + 2 bằng mấy?"
-    }
-    ```
-*   **Response mẫu**:
-    ```json
-    {
-      "response": "Kết quả dựa trên phân tích: Phân tích: 2 + 2 bằng mấy?",
-      "analysis": "Phân tích: 2 + 2 bằng mấy?"
-    }
-    ```
-
-### 3. Trạng thái Agent
-*   **Đường dẫn**: `GET /api/v1/status`
-*   **Mô tả**: Lấy thông tin trạng thái và phiên bản của tác tử.
-*   **Response mẫu**:
-    ```json
-    {
-      "status": "ready",
-      "agent": "LangGraph Agent v1.0"
-    }
-    ```
-
----
-
-## 🌐 Thiết lập Node.js cho Frontend
-
-Mặc dù Backend được phát triển bằng Python, giao diện người dùng (**Frontend**) của hệ thống sử dụng React + Vite và yêu cầu môi trường **Node.js** (khuyến nghị phiên bản LTS v20 hoặc mới hơn).
-
-### 1. Hướng dẫn tải và cài đặt Node.js
-*   **Cách 1: Tải trực tiếp (Khuyến nghị)**: Truy cập trang chủ [Node.js Official Website](https://nodejs.org/) để tải và cài đặt phiên bản LTS.
-*   **Cách 2: Cài đặt qua Command Line (Windows)**:
-    Nếu máy của bạn đã cài đặt trình quản lý gói `winget`, mở PowerShell dưới quyền Admin và chạy:
-    ```powershell
-    winget install OpenJS.NodeJS.LTS
-    ```
-
-### 2. Kiểm tra phiên bản Node.js đã cài đặt
-Chạy các lệnh sau trong Terminal để xác minh cài đặt:
-```bash
-node -v
-npm -v
-```
-> 💡 *Thông tin: Máy của bạn hiện đã được cài đặt sẵn Node.js phiên bản **v20.20.0**.*
-
-### 3. Khởi chạy Frontend
-Để cài đặt các gói thư viện và chạy ứng dụng Frontend, thực hiện các lệnh sau:
-```bash
-cd frontend
+cd backend
 npm install
-npm run dev
+# tạo backend/.env như trên
+npm start        # nodemon index.js — http://localhost:8000
 ```
+
+Kiểm tra sống: `GET http://localhost:8000/` → `"Trang chủ"`.
+
+> Quy ước cổng dự án: **backend = 8000**, **ai-service = 8001**. Vì cả hai mặc định
+> nghe 8000 khi chạy tay, hãy đảm bảo `AI_SERVICE_URL` trỏ đúng 8001.

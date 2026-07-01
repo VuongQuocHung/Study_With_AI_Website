@@ -17,6 +17,6 @@ const schema = new mongoose.Schema(
 
 schema.index({ user_id: 1, topic_id: 1 }, { unique: true });
 
-const UserTopicState = mongoose.model('UserTopicState', schema, "users_topic_states");
+const UserTopicState = mongoose.model('UserTopicState', schema, "user_topic_states");
 
 module.exports = UserTopicState;
