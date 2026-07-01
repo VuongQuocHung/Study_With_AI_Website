@@ -45,6 +45,12 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 ROOT = SCRIPTS_DIR.parent.parent   # scripts/pipeline/ → repo root
 sys.path.insert(0, str(ROOT / "lib"))
 import qa_ingest  # noqa: E402
+import checkpoint  # noqa: E402  — shared resume/checkpoint helper
+
+# Mapping checkpoint: distinct (course, topic, sub_topic) triples mapped so far are
+# persisted here after every LLM batch, so a run killed mid-stage can resume instead
+# of re-mapping everything. Lives next to the outputs in 04_normalized/.
+CHECKPOINT_NAME = ".stage3_mapping_checkpoint.json"
 
 DEFAULT_INPUT  = ROOT / "data" / "exams" / "03_aggregated" / "dataset_qa_format_confident.json"
 DEFAULT_OUTDIR = ROOT / "data" / "exams" / "04_normalized"
@@ -214,11 +220,31 @@ def _coerce(topic: str, sub_topic: str, topic_conf, sub_conf,
 
 
 def build_mapping(triples: list[tuple], *, backend: str, model: str,
-                  host: str, verbose: bool = False) -> dict[tuple, tuple]:
-    """Map each distinct (course, topic, sub_topic) triple -> (topic, sub_topic)."""
+                  host: str, verbose: bool = False,
+                  checkpoint_path=None, resume: bool = False) -> dict[tuple, tuple]:
+    """Map each distinct (course, topic, sub_topic) triple -> (topic, sub_topic).
+
+    When `checkpoint_path` is set, the mapping built so far is saved after EVERY batch
+    and (when `resume`) reloaded on entry so already-mapped triples are skipped — a
+    run interrupted by a dropped connection or token exhaustion picks up mid-list."""
     mapping: dict[tuple, tuple] = {}
-    for start in range(0, len(triples), BATCH_SIZE):
-        batch = triples[start:start + BATCH_SIZE]
+    if checkpoint_path and resume:
+        state = checkpoint.load(checkpoint_path)
+        if state:
+            # Checkpoint stores [ [triple_list], [value_list] ] pairs (JSON has no tuples).
+            mapping = {tuple(k): tuple(v) for k, v in state.get("mapping", [])}
+            if verbose:
+                print(f"  ⏯ Stage 3: resuming — {len(mapping)} triple(s) already mapped")
+
+    def _save_checkpoint():
+        if checkpoint_path:
+            checkpoint.save(checkpoint_path,
+                            {"mapping": [[list(k), list(v)] for k, v in mapping.items()]})
+
+    # Only call the LLM for triples we haven't mapped yet (resume skips the rest).
+    todo = [t for t in triples if t not in mapping]
+    for start in range(0, len(todo), BATCH_SIZE):
+        batch = todo[start:start + BATCH_SIZE]
         messages = _build_messages(batch)
         raw = qa_ingest._llm_complete(
             messages, backend=backend, model=model, host=host,
@@ -236,11 +262,13 @@ def build_mapping(triples: list[tuple], *, backend: str, model: str,
             mapping[triple] = (topic, sub, t_conf, s_conf)
             if verbose and not ok:
                 print(f"  ⚠ fallback for {triple} -> ({topic}, {sub})")
+        _save_checkpoint()  # persist after every batch so progress survives a crash
     return mapping
 
 
 def normalize_records(records: list[dict], *, backend: str, model: str,
-                      host: str, verbose: bool = False) -> list[dict]:
+                      host: str, verbose: bool = False,
+                      checkpoint_path=None, resume: bool = False) -> list[dict]:
     """Rewrite topic/sub_topic on every record using an LLM mapping of distinct triples."""
     triples = sorted({
         (str((r.get("source_origin") or {}).get("course") or ""),
@@ -251,7 +279,8 @@ def normalize_records(records: list[dict], *, backend: str, model: str,
     if verbose:
         print(f"  {len(records)} records → {len(triples)} distinct (course, topic, sub_topic) triples")
 
-    mapping = build_mapping(triples, backend=backend, model=model, host=host, verbose=verbose)
+    mapping = build_mapping(triples, backend=backend, model=model, host=host,
+                            verbose=verbose, checkpoint_path=checkpoint_path, resume=resume)
 
     out = []
     for r in records:
@@ -289,6 +318,12 @@ def main() -> None:
                     help=f"label_confidence cutoff for the confident split (default: {DEFAULT_MIN_CONFIDENCE}).")
     ap.add_argument("--no-save", action="store_true",
                     help="Run and summarise but don't write the JSON files.")
+    ap.add_argument("--resume", action="store_true",
+                    help="Resume from the mapping checkpoint without prompting.")
+    ap.add_argument("--restart", action="store_true",
+                    help="Discard any mapping checkpoint and start over.")
+    ap.add_argument("--force", action="store_true",
+                    help="Alias for --restart: ignore the checkpoint and re-map everything.")
     args = ap.parse_args()
 
     model = args.model or ("gpt-4o-mini" if args.backend == "openai" else "deepseek-r1:8b")
@@ -309,8 +344,15 @@ def main() -> None:
     before_t = len(set(r.get("topic") for r in records))
     before_s = len(set(r.get("sub_topic") for r in records))
 
+    # Resume decision: prompt (or honour flags) if a mapping checkpoint is present.
+    ckpt_path = args.outdir / CHECKPOINT_NAME
+    resume = checkpoint.resume_decision(
+        ckpt_path, resume=args.resume, restart=args.restart, force=args.force,
+        stage="3 — Normalize topics")
+
     normalized = normalize_records(records, backend=args.backend, model=model,
-                                   host=args.ollama_host, verbose=True)
+                                   host=args.ollama_host, verbose=True,
+                                   checkpoint_path=ckpt_path, resume=resume)
 
     after_t = len(set(r.get("topic") for r in normalized))
     after_s = len(set(r.get("sub_topic") for r in normalized))
@@ -341,6 +383,9 @@ def main() -> None:
         json.dump(low_conf, f, ensure_ascii=False, indent=2)
     print(f"\n✓ Saved {len(confident)} confident records → {confident_path}")
     print(f"✓ Saved {len(low_conf)} low-confidence records → {low_conf_path}")
+
+    # Stage finished cleanly — the checkpoint is no longer needed.
+    checkpoint.clear(ckpt_path)
 
 
 if __name__ == "__main__":

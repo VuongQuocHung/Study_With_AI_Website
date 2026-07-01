@@ -31,6 +31,7 @@ SCRIPTS_DIR = Path(__file__).parent
 ROOT = SCRIPTS_DIR.parent.parent   # scripts/pipeline/ → repo root
 sys.path.insert(0, str(ROOT / "lib"))
 import classify_difficulty as cd
+import checkpoint  # shared resume/checkpoint helper
 
 DEFAULT_INPUT  = ROOT / "data" / "exams" / "05_curated" / "cleaned.json"
 DEFAULT_OUTDIR = ROOT / "data" / "exams" / "06_llm_labeled"
@@ -69,6 +70,10 @@ def main() -> None:
                      help="Also write low_confidence_llm.json (records below the cutoff).")
     ap.add_argument("--force", action="store_true",
                      help="Ignore any existing output and reclassify every record.")
+    ap.add_argument("--resume", action="store_true",
+                     help="Resume from labeled_llm.json without prompting.")
+    ap.add_argument("--restart", action="store_true",
+                     help="Discard labeled_llm.json and reclassify every record.")
     args = ap.parse_args()
 
     model = args.model or ("gpt-4o-mini" if args.backend == "openai" else "deepseek-r1:8b")
@@ -106,8 +111,13 @@ def main() -> None:
 
     # Resume: skip records already successfully classified in a prior run, retry
     # only ones that are new or that failed entirely last time (difficulty is None).
+    # The output file itself is the checkpoint; the shared helper prompts resume-vs-
+    # restart (or honours --resume/--restart/--force, or auto-resumes when non-TTY).
+    resume = checkpoint.resume_decision(
+        output_path, resume=args.resume, restart=args.restart, force=args.force,
+        stage="5 — Classify difficulty")
     done_by_id = {}
-    if not args.force and output_path.exists():
+    if resume and output_path.exists():
         with open(output_path, encoding="utf-8") as f:
             for r in json.load(f):
                 if r.get("difficulty") is not None:

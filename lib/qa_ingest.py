@@ -36,6 +36,8 @@ import json
 import hashlib
 import unicodedata
 
+import checkpoint  # sibling lib module — shared resume/checkpoint helper
+
 # ========================================================= question format ====
 #
 # A FIXED, closed vocabulary of question formats. The LLM (and the deterministic
@@ -982,20 +984,44 @@ def ingest_file(path, local_image_base=None, **llm_kw):
     fmt = detect_format(text)
     return fmt, _ADAPTERS[fmt](text, path, local_image_base, **llm_kw)
 
-def ingest_dir(root_dir, local_image_base=None, verbose=True, **llm_kw):
+def ingest_dir(root_dir, local_image_base=None, verbose=True,
+               checkpoint_path=None, resume=False, **llm_kw):
     """
     Walk a folder, route every .md file, return a flat list of records.
     local_image_base: prefix prepended to relative (local) image paths, e.g.
                       'data/processed' so resolved points to where you stored them.
     llm_kw: forwarded to parse_with_llm for files that fall through to it
             (backend, model, host, temperature, chunk_chars, overlap_chars, ...).
+
+    checkpoint_path: if given, the (raw, pre-`to_output_record`) pairs and the set of
+                     already-processed files are saved here after EVERY file, so a run
+                     killed mid-folder (lost connection / token exhaustion) can resume.
+    resume: when True and a checkpoint exists, reload its pairs and SKIP files already
+            recorded as processed. The caller decides resume vs. start-over (see
+            lib/checkpoint.resume_decision) and clears the checkpoint when done.
     """
-    all_pairs = []
+    state = checkpoint.load(checkpoint_path) if (checkpoint_path and resume) else None
+    processed = set(state.get("processed", [])) if state else set()
+    all_pairs = list(state.get("pairs", [])) if state else []
+    if state and verbose:
+        print(f"  ⏯ Stage 2: resuming — {len(processed)} file(s) already ingested, "
+              f"{len(all_pairs)} pair(s) carried over")
+
+    def _save_checkpoint():
+        if checkpoint_path:
+            checkpoint.save(checkpoint_path,
+                            {"processed": sorted(processed), "pairs": all_pairs})
+
     for root, _, files in os.walk(root_dir):
         for f in sorted(files):
             if not f.endswith(".md"):
                 continue
             path = os.path.join(root, f)
+            rel = os.path.relpath(path, root_dir)
+            if rel in processed:
+                if verbose:
+                    print(f"{f[:44]:44s} [DONE]       (checkpoint — skipped)")
+                continue
             try:
                 # Forward verbose to the adapters too, so the LLM extractor logs its
                 # per-chunk failures (timeouts / unparseable JSON) instead of a file
@@ -1008,6 +1034,10 @@ def ingest_dir(root_dir, local_image_base=None, verbose=True, **llm_kw):
             except NotImplementedError as e:
                 if verbose:
                     print(f"{f[:44]:44s} [SKIPPED]    {e}")
+            # Mark processed (even SKIPPED/empty files, so a resume doesn't retry them)
+            # and persist progress after each file.
+            processed.add(rel)
+            _save_checkpoint()
     if verbose:
         answered = sum(bool(r.get("answer")) for r in all_pairs)
         with_img = sum(bool(r["images"]) for r in all_pairs)

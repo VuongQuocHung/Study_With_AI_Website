@@ -95,12 +95,18 @@ import json
 import os
 import subprocess
 import sys
+import time
 import zipfile
 from datetime import datetime
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).parent          # scripts/pipeline/
 ROOT = SCRIPTS_DIR.parent.parent             # repo root (scripts/pipeline/ → repo)
+
+# Shared resume/checkpoint helper (lib/checkpoint.py) — used by Stage 2's in-process
+# ingest and surfaced to Stages 3 & 5 (subprocess) via pass-through flags.
+sys.path.insert(0, str(ROOT / "lib"))
+import checkpoint  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Per-dataset directory roots  (resolved after the user picks a dataset)
@@ -148,6 +154,7 @@ STAGE2_OUTPUT_NAME = "dataset_qa_all.json"  # ALL records — canonical Stage 3 
 STAGE2_CONFIDENT_NAME = "dataset_qa_format_confident.json"        # conf >= threshold
 STAGE2_LOW_CONF_NAME  = "dataset_qa_format_low_confidence.json"   # conf <  threshold
 STAGE2_FORMAT_THRESHOLD = 0.8
+STAGE2_CHECKPOINT_NAME = ".stage2_checkpoint.json"  # per-file ingest resume (03_aggregated/)
 STAGE3_OUTPUT_NAME = "dataset_qa_normalized.json"  # written by 05_normalize_topics.py
 STAGE3_SCRIPT   = SCRIPTS_DIR / "05_normalize_topics.py"
 STAGE4_SCRIPT   = SCRIPTS_DIR / "06_clean.py"
@@ -225,6 +232,10 @@ STAGE_META: dict[int, list[tuple[str, object]]] = {}
 # write_report() rebuilds pipeline_report.md from it. Re-running a stage replaces just
 # that stage's entry.
 STATS_JSON_NAME = "pipeline_stats.json"
+
+# Per-stage Markdown reports live under report/stages/stage_<n>.md (one file per stage),
+# written alongside the aggregated pipeline_report.md by write_stage_report().
+STAGES_REPORT_SUBDIR = "stages"
 
 
 # ---------------------------------------------------------------------------
@@ -335,10 +346,53 @@ def _stage_metrics(stage: int, folder: str | None) -> list[tuple[str, object]]:
     return []
 
 
-def record_stage(stage: int, folder: str | None, report_dir: Path = ROOT / "report") -> None:
-    """Collect a stage's output metrics + model/criteria, print a summary block, and
-    merge it into the persisted stats file so results accumulate across separate runs.
-    Re-running a stage replaces only that stage's entry."""
+def _stage_section_lines(entry: dict) -> list[str]:
+    """Render one stage's stats entry as Markdown lines (shared by the per-stage file
+    and the aggregate report)."""
+    status = entry.get("status", "ok")
+    badge = {"ok": "✅ ok", "interrupted": "⛔ interrupted"}.get(status, status)
+    lines = [
+        f"## Stage {entry['stage']} — {entry['title']}",
+        f"`{entry['path']}`",
+        "",
+        f"- **Status:** {badge}",
+    ]
+    if entry.get("duration_sec") is not None:
+        lines.append(f"- **Duration:** {entry['duration_sec']:.1f}s")
+    if entry.get("error"):
+        lines.append(f"- **Error:** {entry['error']}")
+    for label, value in entry.get("meta", []):
+        lines.append(f"- **{label}:** {value}")
+    lines.append("")
+    lines += ["| Metric | Count |", "| --- | --- |"]
+    lines += [f"| {label} | {_fmt(value)} |" for label, value in entry["metrics"]]
+    lines += ["", f"_Last run: {entry.get('generated', '—')}_"]
+    return lines
+
+
+def write_stage_report(entry: dict, report_dir: Path = ROOT / "report") -> None:
+    """Write a standalone Markdown report for a single stage to
+    report/stages/stage_<n>.md."""
+    stages_dir = report_dir / STAGES_REPORT_SUBDIR
+    stages_dir.mkdir(parents=True, exist_ok=True)
+    out = stages_dir / f"stage_{entry['stage']}.md"
+    lines = [f"# Stage {entry['stage']} Report", "",
+             f"- **Updated:** {entry.get('generated', '—')}", ""]
+    lines += _stage_section_lines(entry)
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"📄  Stage {entry['stage']} report → {out}")
+
+
+def record_stage(stage: int, folder: str | None, report_dir: Path = ROOT / "report",
+                 *, status: str = "ok", error: str | None = None,
+                 duration_sec: float | None = None) -> None:
+    """Collect a stage's output metrics + model/criteria, print a summary block, merge
+    it into the persisted stats file (so results accumulate across separate runs), and
+    write the stage's own report file. Re-running a stage replaces only its entry.
+
+    `status` is "ok" or "interrupted"; an interrupted stage is still recorded (with the
+    error and whatever partial output its checkpoint left on disk) instead of vanishing
+    from the report."""
     title, path = STAGE_LABELS[stage]
     metrics = _stage_metrics(stage, folder)
     meta = STAGE_META.get(stage, [])
@@ -346,12 +400,16 @@ def record_stage(stage: int, folder: str | None, report_dir: Path = ROOT / "repo
         "stage": stage,
         "title": title,
         "path": path,
+        "status": status,
+        "duration_sec": round(duration_sec, 1) if duration_sec is not None else None,
+        "error": error,
         "meta": [list(m) for m in meta],
         "metrics": [list(m) for m in metrics],
         "generated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
 
-    print(f"\n  ┄┄ Stage {stage} summary — {title}  ({path}) ┄┄")
+    flag = "" if status == "ok" else f"  [{status}]"
+    print(f"\n  ┄┄ Stage {stage} summary — {title}  ({path}){flag} ┄┄")
     for label, value in meta:
         print(f"     {label:<40} {value}")
     for label, value in metrics:
@@ -361,6 +419,7 @@ def record_stage(stage: int, folder: str | None, report_dir: Path = ROOT / "repo
     stats.append(entry)
     stats.sort(key=lambda e: e["stage"])
     _save_stats(report_dir, stats)
+    write_stage_report(entry, report_dir)
 
 
 def write_report(dataset: str, report_dir: Path, *, folder: str | None = None,
@@ -389,18 +448,8 @@ def write_report(dataset: str, report_dir: Path, *, folder: str | None = None,
         if not stats:
             lines.append("_No stages recorded yet._")
         for entry in stats:
-            lines += [
-                f"## Stage {entry['stage']} — {entry['title']}",
-                f"`{entry['path']}`",
-                "",
-            ]
-            for label, value in entry.get("meta", []):
-                lines.append(f"- **{label}:** {value}")
-            if entry.get("meta"):
-                lines.append("")
-            lines += ["| Metric | Count |", "| --- | --- |"]
-            lines += [f"| {label} | {_fmt(value)} |" for label, value in entry["metrics"]]
-            lines += ["", f"_Last run: {entry.get('generated', '—')}_", ""]
+            lines += _stage_section_lines(entry)
+            lines.append("")
 
     report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"\n📄  Report written → {report_path}")
@@ -596,8 +645,17 @@ def run_stage2(args: argparse.Namespace) -> None:
     import qa_ingest
 
     AGGREGATED_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Per-file ingest checkpoint: a run killed mid-folder (lost connection / token
+    # exhaustion) resumes from the last completed .md instead of re-ingesting all.
+    ckpt_path = AGGREGATED_DIR / STAGE2_CHECKPOINT_NAME
+    resume = checkpoint.resume_decision(
+        ckpt_path, resume=args.resume, restart=args.restart, force=args.force,
+        stage="2 — Build Q&A dataset")
+
     print(f"\n  ▷  ingest_dir({PROCESSED_DIR})  backend={backend}  model={model}")
-    records = qa_ingest.ingest_dir(str(PROCESSED_DIR), backend=backend, model=model, verbose=True)
+    records = qa_ingest.ingest_dir(str(PROCESSED_DIR), backend=backend, model=model,
+                                   verbose=True, checkpoint_path=str(ckpt_path), resume=resume)
 
     # Full set — canonical input to Stage 3 (schema unchanged for downstream; the new
     # question_format_* fields are purely additive). Written ALWAYS so next stages run.
@@ -619,6 +677,20 @@ def run_stage2(args: argparse.Namespace) -> None:
         print(f"  ✓  Wrote {len(subset):4d} records → {path}")
     print(f"  (question_format split at confidence ≥ {threshold}: "
           f"{len(confident)} confident, {len(low_conf)} low-confidence)")
+
+    # Ingest completed cleanly — drop the per-file checkpoint.
+    checkpoint.clear(ckpt_path)
+
+
+def _resume_flags(args: argparse.Namespace) -> list[str]:
+    """Translate the global resume flags into the flags the stage subprocesses expect,
+    so the run.py-level resume choice flows down to Stages 3 & 5."""
+    flags: list[str] = []
+    if getattr(args, "resume", False):
+        flags.append("--resume")
+    if getattr(args, "restart", False):
+        flags.append("--restart")
+    return flags
 
 
 def run_stage3(args: argparse.Namespace) -> None:
@@ -649,6 +721,9 @@ def run_stage3(args: argparse.Namespace) -> None:
         cmd += ["--model", args.stage3_model]
     if args.min_confidence is not None:
         cmd += ["--min-confidence", str(args.min_confidence)]
+    if args.force:
+        cmd.append("--force")
+    cmd += _resume_flags(args)
     _run(cmd)
 
 
@@ -699,6 +774,7 @@ def run_stage5(args: argparse.Namespace) -> None:
         cmd.append("--keep-rejected")
     if args.force:
         cmd.append("--force")
+    cmd += _resume_flags(args)
     _run(cmd)
 
 
@@ -824,6 +900,11 @@ def main() -> None:
     ap.add_argument("--folder", default=None, help="Stage 1: process this subfolder (skips folder prompt).")
     ap.add_argument("--all", action="store_true", help="Stage 1: process all subfolders.")
     ap.add_argument("--force", action="store_true", help="Re-do existing outputs / re-download images.")
+    ap.add_argument("--resume", action="store_true",
+                    help="Stages 2/3/5 (exams): resume from a checkpoint without prompting "
+                         "(use after a run was interrupted by a lost connection / token limit).")
+    ap.add_argument("--restart", action="store_true",
+                    help="Stages 2/3/5 (exams): discard any checkpoint and start the stage over.")
     ap.add_argument("--llm", choices=["gemini", "ollama", "openai", "none"], default=None,
                     help="Stage 1: LLM backend for math repair.")
     ap.add_argument("--ollama-model", default=None, help="Stage 1: Ollama model (when --llm ollama).")
@@ -863,6 +944,9 @@ def main() -> None:
                           "question_format_confidence; Stage 3 splits on label_confidence; Stage 5 (folded-in "
                           "filter) and Stage 6 split on difficulty_confidence.")
     args = ap.parse_args()
+
+    if args.resume and args.restart:
+        ap.error("--resume and --restart are mutually exclusive.")
 
     # ------------------------------------------------------------------ #
     # Step 0 — scrape MIT OCW (optional, feeds either dataset's 01_raw)  #
@@ -927,20 +1011,34 @@ def main() -> None:
         # Run selected stages. record_stage() merges each stage into the persisted
         # stats and we rebuild the report after EVERY stage, so the report is saved
         # progressively and accumulates across separate (step-by-step) invocations.
+        runners = {
+            1: lambda: run_stage1(folder, args, _EXAMS_PROCESSED, _EXAMS_RAW),
+            2: lambda: run_stage2(args),
+            3: lambda: run_stage3(args),
+            4: lambda: run_stage4(args),
+            5: lambda: run_stage5(args),
+            6: lambda: run_stage6(args),
+        }
         for stage in stages:
-            if stage == 1:
-                run_stage1(folder, args, _EXAMS_PROCESSED, _EXAMS_RAW)
-            elif stage == 2:
-                run_stage2(args)
-            elif stage == 3:
-                run_stage3(args)
-            elif stage == 4:
-                run_stage4(args)
-            elif stage == 5:
-                run_stage5(args)
-            elif stage == 6:
-                run_stage6(args)
-            record_stage(stage, folder)
+            started = time.monotonic()
+            try:
+                runners[stage]()
+            except (KeyboardInterrupt, SystemExit, Exception) as e:
+                # A stage died (interrupt, lost connection, token exhaustion, subprocess
+                # failure). Record what its checkpoint left on disk + the error so the
+                # report shows the interruption instead of the stage silently vanishing,
+                # then propagate. Re-running resumes from the checkpoint.
+                err = e.code if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"
+                if isinstance(e, KeyboardInterrupt):
+                    err = "KeyboardInterrupt (user aborted)"
+                record_stage(stage, folder, status="interrupted", error=str(err),
+                             duration_sec=time.monotonic() - started)
+                write_report(dataset, ROOT / "report", folder=folder)
+                print(f"\n⛔ Stage {stage} interrupted — progress checkpointed. "
+                      "Re-run the same command to resume.")
+                raise
+            record_stage(stage, folder, status="ok",
+                         duration_sec=time.monotonic() - started)
             write_report(dataset, ROOT / "report", folder=folder)
 
     print("\n✅ Pipeline complete.")
