@@ -1,6 +1,13 @@
 from __future__ import annotations
 
-from models.schemas import Flashcard
+import json
+
+from src.modules.content.core.logger import get_logger
+from src.modules.content.generation.openai_client import OpenAIClient
+from src.modules.content.generation.prompt_builder import build_flashcard_prompt
+from src.modules.content.models.schemas import Flashcard
+
+logger = get_logger(__name__)
 
 
 def generate_flashcards(
@@ -8,7 +15,7 @@ def generate_flashcards(
 ) -> list[Flashcard]:
     """Sinh flashcard từ nội dung ôn tập để hỗ trợ active recall.
 
-    Yêu cầu Gemini trả về JSON, sau đó parse thành list Flashcard.
+    Yêu cầu OpenAI trả về JSON, sau đó parse thành list Flashcard.
     Mỗi Flashcard có:
     - front: câu hỏi hoặc thuật ngữ
     - back: câu trả lời hoặc định nghĩa
@@ -24,9 +31,30 @@ def generate_flashcards(
         n_cards: Số lượng flashcard cần sinh. Mặc định 10.
 
     Returns:
-        Danh sách Flashcard đã được parse từ JSON response của Gemini.
+        Danh sách Flashcard đã được parse từ JSON response của OpenAI.
 
     Raises:
-        ValueError: Nếu Gemini trả về JSON không đúng format.
+        ValueError: Nếu OpenAI trả về JSON không đúng format.
     """
-    pass
+    prompt = build_flashcard_prompt(study_notes, topic, n_cards)
+    raw = OpenAIClient().generate(prompt, temperature=0.5)
+
+    cleaned = raw.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.split("\n")
+        cleaned = "\n".join(lines[1:-1])
+
+    try:
+        data = json.loads(cleaned)
+    except json.JSONDecodeError as exc:
+        logger.error("Invalid JSON from flashcard generation | raw=%s", raw[:200])
+        raise ValueError(
+            f"OpenAI trả về JSON không hợp lệ cho flashcard: {exc}"
+        ) from exc
+
+    return [
+        Flashcard(
+            front=item["front"], back=item["back"], tag=item.get("tag", topic)
+        )
+        for item in data
+    ]

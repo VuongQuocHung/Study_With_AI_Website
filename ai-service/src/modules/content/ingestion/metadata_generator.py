@@ -1,6 +1,6 @@
-"""LLM Metadata Generator — dùng Gemini để tự động sinh metadata cho chunk.
+"""LLM Metadata Generator — dùng OpenAI để tự động sinh metadata cho chunk.
 
-Gửi nội dung chunk lên Gemini kèm system prompt yêu cầu phân loại:
+Gửi nội dung chunk lên OpenAI kèm system prompt yêu cầu phân loại:
     - Tên môn học (tiếng Việt)
     - Danh sách chủ đề cụ thể
     - Mức độ khó
@@ -16,16 +16,15 @@ import json
 import logging
 import time
 
-from google import genai
-from google.genai import types
+from openai import OpenAI
 
-from core.config import get_settings
-from models.schemas import Chunk, ChunkMetadata
+from src.modules.content.core.config import get_settings
+from src.modules.content.models.schemas import Chunk, ChunkMetadata
 
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# System prompt — hướng dẫn Gemini phân loại chunk
+# System prompt — hướng dẫn OpenAI phân loại chunk
 # ---------------------------------------------------------------------------
 
 _SYSTEM_PROMPT = """\
@@ -38,6 +37,7 @@ dưới dạng JSON THUẦN TÚY (không có markdown, không có ```json```, ch
 
 ### 1. subject (bắt buộc, chuỗi, tiếng Việt)
 Tên đầy đủ của môn học mà chunk thuộc về.
+Dựa vào id_subject được cung cấp để biết được đó là môn nào.
 Ví dụ:
 - "Cấu trúc dữ liệu và giải thuật"
 - "Lập trình hướng đối tượng"
@@ -52,9 +52,10 @@ Nếu không xác định được môn học cụ thể, ghi "Chưa xác địn
 
 ### 2. topics (bắt buộc, mảng chuỗi, tiếng Việt)
 Danh sách các chủ đề / khái niệm cụ thể xuất hiện trong chunk.
+Dựa vào subject đã biết bên trên để dự đoán chủ đề sát nhất
 Mỗi phần tử là một khái niệm ngắn gọn.
 Ví dụ: ["Cây nhị phân", "Duyệt cây theo chiều sâu", "Đệ quy"]
-Phải có ít nhất 1 chủ đề. Tối đa 5 chủ đề.
+Phải có ít nhất 1 chủ đề. Tối đa 8 chủ đề.
 
 ### 3. difficulty_level (bắt buộc, chuỗi, tiếng Anh)
 Chọn MỘT trong ba giá trị:
@@ -71,9 +72,6 @@ Chọn MỘT trong sáu cấp độ Bloom (tiếng Việt):
 - "đánh giá": So sánh ưu nhược điểm, đề xuất giải pháp
 - "sáng tạo": Thiết kế hệ thống mới, kết hợp nhiều khái niệm
 
-### 5. has_code (bắt buộc, boolean)
-true nếu chunk chứa đoạn code lập trình (bao gồm pseudocode).
-false nếu chỉ có lý thuyết thuần túy.
 
 ## Định dạng đầu ra:
 Chỉ trả về JSON object, KHÔNG kèm bất kỳ text giải thích nào.
@@ -83,40 +81,41 @@ Chỉ trả về JSON object, KHÔNG kèm bất kỳ text giải thích nào.
     "topics": ["Cây nhị phân tìm kiếm", "Phép chèn node"],
     "difficulty_level": "medium",
     "bloom_level": "áp dụng",
-    "has_code": true
 }
 """
 
 
 class LLMMetadataGenerator:
-    """Dùng Gemini để tự động gắn metadata cho từng chunk.
+    """Dùng OpenAI để tự động gắn metadata cho từng chunk.
 
     Metadata được sinh ra gồm: môn học, các chủ đề cụ thể,
     mức độ khó, cấp độ Bloom, có chứa code hay không.
     Tất cả metadata được viết bằng tiếng Việt.
 
-    Class này sử dụng google-genai SDK để gọi Gemini API trực tiếp.
+    Class này sử dụng openai SDK để gọi OpenAI Chat Completions API
+    trực tiếp, với response_format="json_object" để đảm bảo output
+    luôn là JSON hợp lệ.
 
     Attributes:
-        _client: google.genai.Client instance.
-        _model: Tên model Gemini (VD: "gemini-2.5-flash").
+        _client: openai.OpenAI instance.
+        _model: Tên model OpenAI (VD: "gpt-4o-mini").
     """
 
     def __init__(self) -> None:
         """Khởi tạo LLMMetadataGenerator.
 
-        Tạo Gemini client từ API key trong Settings.
+        Tạo OpenAI client từ API key trong Settings.
         """
         settings = get_settings()
-        self._client = genai.Client(api_key=settings.gemini_api_key)
-        self._model = settings.gemini_model
+        self._client = OpenAI(api_key=settings.openai_api_key)
+        self._model = settings.openai_model
 
         logger.info(
             "LLMMetadataGenerator initialized | model=%s", self._model
         )
 
     def generate(self, chunk: Chunk) -> ChunkMetadata:
-        """Gửi nội dung chunk lên Gemini và nhận về metadata có cấu trúc.
+        """Gửi nội dung chunk lên OpenAI và nhận về metadata có cấu trúc.
 
         Xây dựng user prompt từ chunk content + section_title,
         gửi kèm system prompt, parse JSON response thành ChunkMetadata.
@@ -128,30 +127,31 @@ class LLMMetadataGenerator:
             ChunkMetadata chứa thông tin phân loại tự động bằng tiếng Việt.
 
         Raises:
-            ValueError: Nếu Gemini trả về JSON không hợp lệ hoặc thiếu trường.
+            ValueError: Nếu OpenAI trả về JSON không hợp lệ hoặc thiếu trường.
         """
         # Xây user prompt
         user_prompt = self._build_user_prompt(chunk)
 
-        # Gọi Gemini API
+        # Gọi OpenAI API
         try:
-            response = self._client.models.generate_content(
+            response = self._client.chat.completions.create(
                 model=self._model,
-                contents=user_prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=_SYSTEM_PROMPT,
-                    temperature=0.2,
-                    max_output_tokens=512,
-                ),
+                messages=[
+                    {"role": "system", "content": _SYSTEM_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ],
+                temperature=0.2,
+                max_tokens=1024,
+                response_format={"type": "json_object"},
             )
-            raw_text = response.text.strip()
+            raw_text = response.choices[0].message.content.strip()
         except Exception as exc:
             logger.error(
-                "Gemini API call failed | chunk_id=%s | error=%s",
+                "OpenAI API call failed | chunk_id=%s | error=%s",
                 chunk.id, exc,
             )
             raise RuntimeError(
-                f"Gemini API call failed khi sinh metadata: {exc}"
+                f"OpenAI API call failed khi sinh metadata: {exc}"
             ) from exc
 
         # Parse JSON response → ChunkMetadata
@@ -164,7 +164,7 @@ class LLMMetadataGenerator:
     ) -> list[ChunkMetadata]:
         """Sinh metadata cho nhiều chunk, gọi generate() lần lượt.
 
-        Thêm delay giữa các request để tránh vượt rate limit của Gemini API.
+        Thêm delay giữa các request để tránh vượt rate limit của OpenAI API.
         Nếu một chunk lỗi, log warning và dùng metadata mặc định thay vì
         dừng toàn bộ batch.
 
@@ -211,7 +211,7 @@ class LLMMetadataGenerator:
             chunk: Chunk cần sinh metadata.
 
         Returns:
-            Chuỗi user prompt gửi kèm system prompt cho Gemini.
+            Chuỗi user prompt gửi kèm system prompt cho OpenAI.
         """
         parts: list[str] = []
 
@@ -219,18 +219,20 @@ class LLMMetadataGenerator:
             parts.append(f"Tiêu đề section: {chunk.section_title}")
 
         parts.append(f"Nội dung chunk:\n\n{chunk.content}")
+        parts.append(f"Id môn học: {chunk.metadata.get('id_subject')}")
+        parts.append(f"Chunk thuộc file: {chunk.doc_id}")
 
         return "\n\n".join(parts)
 
     @staticmethod
     def _parse_response(raw_text: str, chunk_id: str) -> ChunkMetadata:
-        """Parse JSON response từ Gemini thành ChunkMetadata.
+        """Parse JSON response từ OpenAI thành ChunkMetadata.
 
-        Xử lý các trường hợp Gemini trả về markdown code block
+        Xử lý các trường hợp OpenAI trả về markdown code block
         hoặc JSON thuần túy.
 
         Args:
-            raw_text: Chuỗi text response từ Gemini.
+            raw_text: Chuỗi text response từ OpenAI.
             chunk_id: ID của chunk (dùng cho log lỗi).
 
         Returns:
@@ -239,7 +241,7 @@ class LLMMetadataGenerator:
         Raises:
             ValueError: Nếu JSON không hợp lệ hoặc thiếu trường bắt buộc.
         """
-        # Loại bỏ markdown code block nếu Gemini vẫn trả về
+        # Loại bỏ markdown code block nếu OpenAI vẫn trả về
         cleaned = raw_text
         if cleaned.startswith("```"):
             # Bỏ dòng đầu (```json) và dòng cuối (```)
@@ -250,11 +252,11 @@ class LLMMetadataGenerator:
             data = json.loads(cleaned)
         except json.JSONDecodeError as exc:
             logger.error(
-                "Invalid JSON from Gemini | chunk_id=%s | raw=%s",
+                "Invalid JSON from OpenAI | chunk_id=%s | raw=%s",
                 chunk_id, raw_text[:200],
             )
             raise ValueError(
-                f"Gemini trả về JSON không hợp lệ cho chunk {chunk_id}: {exc}"
+                f"OpenAI trả về JSON không hợp lệ cho chunk {chunk_id}: {exc}"
             ) from exc
 
         # Validate và tạo ChunkMetadata qua Pydantic
@@ -271,7 +273,7 @@ class LLMMetadataGenerator:
 
     @staticmethod
     def _default_metadata(chunk: Chunk) -> ChunkMetadata:
-        """Tạo metadata mặc định khi Gemini API lỗi.
+        """Tạo metadata mặc định khi OpenAI API lỗi.
 
         Args:
             chunk: Chunk cần metadata mặc định.
@@ -289,6 +291,5 @@ class LLMMetadataGenerator:
             subject="Chưa xác định",
             topics=["Chưa phân loại"],
             difficulty_level="medium",
-            bloom_level="hiểu",
-            has_code=has_code,
+            bloom_level="hiểu"
         )

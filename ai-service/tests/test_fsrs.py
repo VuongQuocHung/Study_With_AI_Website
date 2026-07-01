@@ -1,51 +1,68 @@
-"""Tests for FSRS module."""
+"""Tests cho FSRS mới."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+
+from src.modules.fsrs.models import FSRSState, Rating
 from src.modules.fsrs.scheduler import FSRSScheduler
-from src.modules.fsrs.models import Card, CardState
 
 
-def test_new_card_first_review():
-    """First review of a new card should set learning state."""
+def test_new_topic_first_good_review_schedules_future_review():
+    """Review đầu tiên với rating good phải tạo lịch ôn tiếp theo."""
     scheduler = FSRSScheduler()
-    card = Card(card_id="test-1")
+    reviewed_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
-    card, log = scheduler.review(card, rating=3)
-    assert card.state == CardState.LEARNING
-    assert card.stability > 0
-    assert card.next_review is not None
+    state = scheduler.review(FSRSState(), Rating.GOOD, reviewed_at)
+
+    assert state.state == "review"
+    assert state.reps == 1
+    assert state.stability > 0
+    assert state.due_at is not None
+    assert state.due_at > reviewed_at
 
 
-def test_again_rating_causes_relearning():
-    """Rating=1 (Again) should trigger relearning state."""
+def test_again_rating_causes_relearning_and_short_due_time():
+    """Rating again phải chuyển sang relearning và hẹn ôn rất gần."""
     scheduler = FSRSScheduler()
-    card = Card(card_id="test-2")
+    first_time = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    second_time = first_time + timedelta(days=1)
 
-    # First review
-    card, _ = scheduler.review(card, rating=3)
-    # Second review — forgot
-    card, _ = scheduler.review(card, rating=1, review_date=card.next_review)
+    state = scheduler.review(FSRSState(), Rating.GOOD, first_time)
+    state = scheduler.review(state, Rating.AGAIN, second_time)
 
-    assert card.state == CardState.RELEARNING
-    assert card.lapses == 1
+    assert state.state == "relearning"
+    assert state.lapses == 1
+    assert state.scheduled_days == 0
+    assert state.due_at == second_time + timedelta(minutes=30)
 
 
-def test_easy_rating_longer_interval():
-    """Easy rating should produce longer interval than Good."""
+def test_easy_rating_has_longer_or_equal_interval_than_good():
+    """Rating easy nên cho interval dài hơn hoặc bằng good ở lần đầu."""
     scheduler = FSRSScheduler()
+    reviewed_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
-    card_good = Card(card_id="good")
-    card_easy = Card(card_id="easy")
+    good = scheduler.review(FSRSState(), Rating.GOOD, reviewed_at)
+    easy = scheduler.review(FSRSState(), Rating.EASY, reviewed_at)
 
-    card_good, _ = scheduler.review(card_good, rating=3)
-    card_easy, _ = scheduler.review(card_easy, rating=4)
-
-    assert card_easy.scheduled_days >= card_good.scheduled_days
+    assert easy.scheduled_days >= good.scheduled_days
 
 
 def test_retrievability_decreases_over_time():
-    """Retrievability should decrease as time passes."""
+    """Retrievability phải giảm khi elapsed_days tăng."""
     scheduler = FSRSScheduler()
-    r1 = scheduler._retrievability(stability=10.0, elapsed_days=1)
-    r2 = scheduler._retrievability(stability=10.0, elapsed_days=30)
+
+    r1 = scheduler.retrievability(stability=10.0, elapsed_days=1)
+    r2 = scheduler.retrievability(stability=10.0, elapsed_days=30)
+
     assert r1 > r2
+
+
+def test_init_from_bkt_weak_due_now_average_due_in_hours():
+    """Init từ BKT phải đưa weak/average vào lịch ôn gần."""
+    scheduler = FSRSScheduler()
+    now = datetime(2026, 1, 1, 8, tzinfo=timezone.utc)
+
+    weak = scheduler.init_from_mastery(FSRSState(), "weak", now)
+    average = scheduler.init_from_mastery(FSRSState(), "average", now)
+
+    assert weak.due_at == now
+    assert average.due_at == now + timedelta(hours=4)

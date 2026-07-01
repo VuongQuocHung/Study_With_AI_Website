@@ -1,103 +1,31 @@
-"""BKT API Router — Bayesian Knowledge Tracing endpoints."""
+"""API BKT mới dùng MongoDB Atlas làm source of truth."""
 
-from fastapi import APIRouter
-from src.core.schemas import (
-    BKTUpdateRequest, BKTUpdateResponse,
-    BKTDashboardResponse, SkillMastery,
-)
-from src.modules.bkt.tracker import StudentTracker
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from fastapi.concurrency import run_in_threadpool
+
+from src.modules.bkt.schemas import BKTAttemptResult
+from src.modules.bkt.tracker import BKTAttemptProcessor
 
 router = APIRouter()
 
-# In-memory student trackers (replace with DB in production)
-_trackers: dict[str, StudentTracker] = {}
 
+@router.post(
+    "/exam-attempts/{exam_attempt_id}/process",
+    response_model=BKTAttemptResult,
+)
+async def process_exam_attempt_bkt(exam_attempt_id: str) -> BKTAttemptResult:
+    """Chạy BKT cho một bài làm đã submit hoặc timed out.
 
-def _get_tracker(student_id: str) -> StudentTracker:
-    if student_id not in _trackers:
-        _trackers[student_id] = StudentTracker(student_id)
-    return _trackers[student_id]
-
-
-@router.post("/update", response_model=BKTUpdateResponse)
-async def update_mastery(request: BKTUpdateRequest):
-    """Update skill mastery after student responses.
-
-    Processes each response through BKT Bayesian update
-    and returns updated mastery for affected skills.
+    Endpoint này đọc document trong `exam_attempts`, lấy `answers`, cập nhật
+    từng topic trong `user_topic_states`, rồi trả về danh sách topic vừa đổi.
     """
-    tracker = _get_tracker(request.student_id)
-    updated = []
-
-    for resp in request.responses:
-        state = tracker.record_response(resp.skill_id, resp.is_correct)
-        model = tracker._models[resp.skill_id]
-        updated.append(
-            SkillMastery(
-                skill_id=resp.skill_id,
-                p_mastery=round(state.p_mastery, 4),
-                level=model.mastery_level(state),
-                is_mastered=model.is_mastered(state),
-                attempts=state.attempts,
-                accuracy=round(state.correct / max(state.attempts, 1), 3),
-                predict_correct=round(model.predict_correct(state), 4),
-            )
+    try:
+        return await run_in_threadpool(
+            lambda: BKTAttemptProcessor().process_attempt(exam_attempt_id)
         )
-
-    return BKTUpdateResponse(
-        student_id=request.student_id,
-        updated_skills=updated,
-        weak_skills=tracker.get_weak_skills(),
-    )
-
-
-@router.get("/dashboard/{student_id}", response_model=BKTDashboardResponse)
-async def get_mastery_dashboard(student_id: str):
-    """Get full mastery dashboard for a student.
-
-    Returns mastery state for all tracked skills,
-    priority review list, and overall mastery score.
-    """
-    tracker = _get_tracker(student_id)
-    all_mastery = tracker.get_all_mastery()
-
-    skills = [
-        SkillMastery(
-            skill_id=sid,
-            p_mastery=data["p_mastery"],
-            level=data["level"],
-            is_mastered=data["is_mastered"],
-            attempts=data["attempts"],
-            accuracy=data["accuracy"],
-            predict_correct=data["predict_correct"],
-        )
-        for sid, data in all_mastery.items()
-    ]
-
-    overall = (
-        sum(s.p_mastery for s in skills) / len(skills)
-        if skills else 0.0
-    )
-
-    return BKTDashboardResponse(
-        student_id=student_id,
-        skills=skills,
-        priority_review=tracker.get_priority_review(),
-        overall_mastery=round(overall, 4),
-    )
-
-
-@router.get("/predict/{student_id}/{skill_id}")
-async def predict_next(student_id: str, skill_id: str):
-    """Predict probability of correct answer on next attempt."""
-    tracker = _get_tracker(student_id)
-    state = tracker.get_skill(skill_id)
-    model = tracker._models[skill_id]
-
-    return {
-        "student_id": student_id,
-        "skill_id": skill_id,
-        "p_mastery": round(state.p_mastery, 4),
-        "predict_correct": round(model.predict_correct(state), 4),
-        "is_mastered": model.is_mastered(state),
-    }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc

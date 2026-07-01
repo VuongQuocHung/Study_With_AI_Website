@@ -1,105 +1,237 @@
-"""BKT Tracker — Multi-skill knowledge tracking for a student."""
+"""BKT service mới dựa trên `exam_attempts` và `user_topic_states`.
 
-from typing import Dict, Optional
-from src.modules.bkt.model import BKTModel, BKTParams, SkillState
+Luồng chính:
+1. Sinh viên nộp bài, backend đã có document trong `exam_attempts`.
+2. BKT đọc `answers` của attempt đó.
+3. Mỗi answer tạo một hoặc nhiều observation theo `topic_ids`.
+4. Với mỗi topic, BKT cập nhật `p_know` từ state cũ trong `user_topic_states`.
+5. State mới được upsert lại vào `user_topic_states.bkt`.
+
+Lưu ý quan trọng:
+- BKT chỉ chạy cho attempt có status `submitted` hoặc `timed_out`.
+- Đáp án bỏ qua vẫn được đưa vào thuật toán như một câu sai.
+- Một câu hỏi có nhiều topic thì mỗi topic nhận một observation riêng.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any
+
+from src.modules.bkt.model import (
+    BKTParams,
+    is_review_optional_for,
+    mastery_level_for,
+    update_p_know,
+)
+from src.modules.bkt.repository import BKTRepository, to_public_id
+from src.modules.bkt.schemas import BKTAttemptResult, BKTTopicUpdate
 
 
-# ── Default BKT params per subject/skill type ──
-DEFAULT_PARAMS: Dict[str, BKTParams] = {
-    "default": BKTParams(p_init=0.1, p_learn=0.2, p_guess=0.25, p_slip=0.1),
-    "sql": BKTParams(p_init=0.15, p_learn=0.25, p_guess=0.25, p_slip=0.08),
-    "algorithm": BKTParams(p_init=0.05, p_learn=0.15, p_guess=0.2, p_slip=0.12),
-    "network": BKTParams(p_init=0.1, p_learn=0.2, p_guess=0.25, p_slip=0.1),
-    "os": BKTParams(p_init=0.1, p_learn=0.18, p_guess=0.25, p_slip=0.1),
-}
+@dataclass
+class TopicObservation:
+    """Một quan sát đúng/sai của sinh viên trên một topic."""
+
+    is_correct: bool
+    is_skipped: bool
 
 
-class StudentTracker:
-    """Track knowledge states for all skills of a student.
+class BKTAttemptProcessor:
+    """Điều phối việc chạy BKT cho một exam_attempt."""
 
-    Manages multiple SkillStates and their BKT models.
-    """
+    def __init__(self, repository: BKTRepository | None = None) -> None:
+        self.repository = repository or BKTRepository()
 
-    def __init__(self, student_id: str):
-        self.student_id = student_id
-        self._skills: Dict[str, SkillState] = {}
-        self._models: Dict[str, BKTModel] = {}
-
-    def get_skill(self, skill_id: str) -> SkillState:
-        """Get or create a skill state."""
-        if skill_id not in self._skills:
-            self._skills[skill_id] = SkillState(skill_id=skill_id)
-            # Choose params based on skill category
-            category = self._categorize_skill(skill_id)
-            params = DEFAULT_PARAMS.get(category, DEFAULT_PARAMS["default"])
-            self._models[skill_id] = BKTModel(params)
-        return self._skills[skill_id]
-
-    def record_response(self, skill_id: str, is_correct: bool) -> SkillState:
-        """Record a student response and update mastery.
+    def process_attempt(self, exam_attempt_id: str) -> BKTAttemptResult:
+        """Chạy BKT cho toàn bộ answers của một exam_attempt.
 
         Args:
-            skill_id: Which skill this response belongs to
-            is_correct: Whether the response was correct
+            exam_attempt_id: `_id` của document trong collection
+                `exam_attempts`. Có thể là ObjectId string hoặc string id.
 
         Returns:
-            Updated SkillState
+            `BKTAttemptResult` chứa danh sách topic vừa được cập nhật.
+
+        Raises:
+            ValueError: Nếu attempt không tồn tại hoặc vẫn đang in_progress.
         """
-        state = self.get_skill(skill_id)
-        model = self._models[skill_id]
-        return model.update(state, is_correct)
+        attempt = self.repository.get_exam_attempt(exam_attempt_id)
+        if not attempt:
+            raise ValueError(f"Không tìm thấy exam_attempt: {exam_attempt_id}")
 
-    def get_all_mastery(self) -> Dict[str, dict]:
-        """Get mastery summary for all tracked skills."""
-        result = {}
-        for skill_id, state in self._skills.items():
-            model = self._models[skill_id]
-            result[skill_id] = {
-                "p_mastery": round(state.p_mastery, 4),
-                "level": model.mastery_level(state),
-                "is_mastered": model.is_mastered(state),
-                "attempts": state.attempts,
-                "accuracy": round(state.correct / max(state.attempts, 1), 3),
-                "predict_correct": round(model.predict_correct(state), 4),
-            }
-        return result
+        status = attempt.get("status")
+        if status not in {"submitted", "timed_out"}:
+            raise ValueError(
+                "BKT chỉ xử lý attempt đã submitted hoặc timed_out; "
+                f"status hiện tại là {status!r}."
+            )
 
-    def get_weak_skills(self, threshold: float = 0.4) -> list[str]:
-        """Get list of skills below mastery threshold."""
-        return [
-            skill_id
-            for skill_id, state in self._skills.items()
-            if state.p_mastery < threshold
+        user_id = attempt["user_id"]
+        course_id = attempt["course_id"]
+        observations_by_topic = self._collect_observations(attempt.get("answers", []))
+
+        updated_topics = [
+            self._update_topic(
+                user_id=user_id,
+                course_id=course_id,
+                topic_id=topic_id,
+                observations=observations,
+            )
+            for topic_id, observations in observations_by_topic.items()
         ]
 
-    def get_priority_review(self, n: int = 5) -> list[dict]:
-        """Get top-N skills that need review most urgently.
+        return BKTAttemptResult(
+            exam_attempt_id=to_public_id(attempt["_id"]),
+            user_id=to_public_id(user_id),
+            course_id=to_public_id(course_id),
+            updated_topics=updated_topics,
+        )
 
-        Sorted by P(mastery) ascending (weakest first).
+    def _collect_observations(
+        self,
+        answers: list[dict],
+    ) -> dict[Any, list[TopicObservation]]:
+        """Gom answers thành observation theo topic.
+
+        Mỗi answer có thể chứa nhiều `topic_ids`, vì vậy một answer có thể
+        tạo nhiều observation. Nếu `selected_option_ids` rỗng hoặc thiếu,
+        answer được xem là bỏ qua; BKT vẫn xử lý như sai nhưng thống kê riêng
+        bằng `skipped_observations`.
         """
-        skills = [
-            {
-                "skill_id": sid,
-                "p_mastery": round(state.p_mastery, 4),
-                "level": self._models[sid].mastery_level(state),
-                "attempts": state.attempts,
-            }
-            for sid, state in self._skills.items()
-            if not self._models[sid].is_mastered(state)
-        ]
-        skills.sort(key=lambda x: x["p_mastery"])
-        return skills[:n]
+        observations_by_topic: dict[Any, list[TopicObservation]] = defaultdict(list)
+
+        for answer in answers:
+            topic_ids = answer.get("topic_ids") or []
+            if not topic_ids:
+                continue
+
+            selected_option_ids = answer.get("selected_option_ids") or []
+            is_skipped = len(selected_option_ids) == 0
+            is_correct = False if is_skipped else self._answer_is_correct(answer)
+
+            observation = TopicObservation(
+                is_correct=is_correct,
+                is_skipped=is_skipped,
+            )
+
+            for topic_id in topic_ids:
+                observations_by_topic[topic_id].append(observation)
+
+        return observations_by_topic
 
     @staticmethod
-    def _categorize_skill(skill_id: str) -> str:
-        """Map skill_id to a parameter category."""
-        lower = skill_id.lower()
-        if any(k in lower for k in ["sql", "join", "query", "database", "db"]):
-            return "sql"
-        elif any(k in lower for k in ["sort", "search", "tree", "graph", "algorithm"]):
-            return "algorithm"
-        elif any(k in lower for k in ["tcp", "udp", "osi", "network", "ip"]):
-            return "network"
-        elif any(k in lower for k in ["process", "thread", "memory", "os", "deadlock"]):
-            return "os"
-        return "default"
+    def _answer_is_correct(answer: dict) -> bool:
+        """Xác định answer đúng/sai.
+
+        Nếu document đã snapshot `is_correct`, dùng trực tiếp giá trị đó.
+        Nếu chưa có, so sánh tập `selected_option_ids` với
+        `correct_option_ids`. So sánh theo tập để hỗ trợ cả single choice và
+        multiple choice.
+        """
+        if "is_correct" in answer:
+            return bool(answer["is_correct"])
+
+        selected = {str(option_id) for option_id in answer.get("selected_option_ids", [])}
+        correct = {str(option_id) for option_id in answer.get("correct_option_ids", [])}
+        return bool(selected) and selected == correct
+
+    def _update_topic(
+        self,
+        *,
+        user_id: Any,
+        course_id: Any,
+        topic_id: Any,
+        observations: list[TopicObservation],
+    ) -> BKTTopicUpdate:
+        """Cập nhật BKT cho một topic và ghi lại vào MongoDB."""
+        current_state = self.repository.get_user_topic_state(
+            user_id=user_id,
+            course_id=course_id,
+            topic_id=topic_id,
+        )
+
+        params = self._resolve_params(topic_id, current_state)
+        bkt_state = (current_state or {}).get("bkt", {})
+
+        previous_p_know = float(bkt_state.get("p_know", params.p_init))
+        p_know = previous_p_know
+
+        correct_count = int(bkt_state.get("correct_observations", 0))
+        incorrect_count = int(bkt_state.get("incorrect_observations", 0))
+        skipped_count = int(bkt_state.get("skipped_observations", 0))
+
+        for observation in observations:
+            p_know = update_p_know(p_know, observation.is_correct, params)
+            if observation.is_skipped:
+                skipped_count += 1
+            elif observation.is_correct:
+                correct_count += 1
+            else:
+                incorrect_count += 1
+
+        num_observations = correct_count + incorrect_count + skipped_count
+        mastery_level = mastery_level_for(p_know)
+        is_review_optional = is_review_optional_for(mastery_level)
+        updated_at = datetime.now(timezone.utc)
+
+        bkt_payload = {
+            "p_know": round(p_know, 6),
+            "mastery_level": mastery_level,
+            "p_init": params.p_init,
+            "p_transit": params.p_transit,
+            "p_slip": params.p_slip,
+            "p_guess": params.p_guess,
+            "num_observations": num_observations,
+            "correct_observations": correct_count,
+            "incorrect_observations": incorrect_count,
+            "skipped_observations": skipped_count,
+        }
+
+        self.repository.upsert_user_topic_state(
+            user_id=user_id,
+            course_id=course_id,
+            topic_id=topic_id,
+            bkt_payload=bkt_payload,
+            is_review_optional=is_review_optional,
+            updated_at=updated_at,
+        )
+
+        return BKTTopicUpdate(
+            user_id=to_public_id(user_id),
+            course_id=to_public_id(course_id),
+            topic_id=to_public_id(topic_id),
+            previous_p_know=round(previous_p_know, 6),
+            p_know=round(p_know, 6),
+            mastery_level=mastery_level,
+            p_init=params.p_init,
+            p_transit=params.p_transit,
+            p_slip=params.p_slip,
+            p_guess=params.p_guess,
+            num_observations=num_observations,
+            correct_observations=correct_count,
+            incorrect_observations=incorrect_count,
+            skipped_observations=skipped_count,
+            is_review_optional=is_review_optional,
+            updated_at=updated_at,
+        )
+
+    def _resolve_params(self, topic_id: Any, current_state: dict | None) -> BKTParams:
+        """Lấy tham số BKT theo thứ tự ưu tiên state cũ → topic (MongoDB) → default."""
+        bkt_state = (current_state or {}).get("bkt", {})
+        if all(key in bkt_state for key in ("p_init", "p_transit", "p_slip", "p_guess")):
+            return BKTParams(
+                p_init=bkt_state["p_init"],
+                p_transit=bkt_state["p_transit"],
+                p_slip=bkt_state["p_slip"],
+                p_guess=bkt_state["p_guess"],
+            )
+
+        topic_params = self.repository.get_topic_default_params(topic_id) or {}
+        return BKTParams(
+            p_init=topic_params.get("p_init", BKTParams.p_init),
+            p_transit=topic_params.get("p_transit", BKTParams.p_transit),
+            p_slip=topic_params.get("p_slip", BKTParams.p_slip),
+            p_guess=topic_params.get("p_guess", BKTParams.p_guess),
+        )

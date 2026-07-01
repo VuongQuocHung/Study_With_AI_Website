@@ -1,51 +1,89 @@
-"""FSRS API Router — Spaced repetition scheduling endpoints."""
+"""API FSRS mới dùng `user_topic_states.fsrs` trong MongoDB."""
+
+from __future__ import annotations
 
 from fastapi import APIRouter
-from datetime import datetime
-from src.core.schemas import ReviewRequest, ScheduleResponse
-from src.modules.fsrs.scheduler import FSRSScheduler
-from src.modules.fsrs.models import Card
+from fastapi.concurrency import run_in_threadpool
+
+from src.modules.fsrs.models import Rating
+from src.modules.fsrs.schemas import (
+    FSRSInitFromBKTRequest,
+    FSRSInitFromBKTResponse,
+    FSRSReviewRequest,
+    FSRSTopicSchedule,
+    FSRSDueTopicsResponse,
+    StudyPlanResponse,
+    CourseProgressResponse,
+)
+from src.modules.fsrs.service import FSRSService
 
 router = APIRouter()
-scheduler = FSRSScheduler()
-
-# In-memory card store (replace with DB in production)
-_cards: dict[str, Card] = {}
 
 
-@router.post("/review", response_model=ScheduleResponse)
-async def process_review(request: ReviewRequest):
-    """Process a flashcard review and return next schedule.
+@router.post("/review", response_model=FSRSTopicSchedule)
+async def review_topic(request: FSRSReviewRequest) -> FSRSTopicSchedule:
+    """Cập nhật lịch ôn sau một review thật của sinh viên."""
+    return await run_in_threadpool(
+        lambda: FSRSService().review_topic(
+            user_id=request.user_id,
+            course_id=request.course_id,
+            topic_id=request.topic_id,
+            rating=Rating(request.rating),
+            reviewed_at=request.reviewed_at,
+        )
+    )
 
-    Takes rating (1-4) and returns next review date,
-    stability, difficulty, and retrievability.
+
+@router.post("/initialize-from-bkt", response_model=FSRSInitFromBKTResponse)
+async def initialize_from_bkt(
+    request: FSRSInitFromBKTRequest,
+) -> FSRSInitFromBKTResponse:
+    """Khởi tạo lịch ôn gần/xa dựa trên mastery_level từ BKT."""
+    return await run_in_threadpool(
+        lambda: FSRSService().initialize_from_bkt(
+            user_id=request.user_id,
+            course_id=request.course_id,
+        )
+    )
+
+
+@router.get("/due-topics", response_model=FSRSDueTopicsResponse)
+async def get_due_topics(
+    user_id: str,
+    course_id: str | None = None,
+    limit: int = 20,
+) -> FSRSDueTopicsResponse:
+    """Lấy danh sách topic đã tới hạn ôn."""
+    return await run_in_threadpool(
+        lambda: FSRSService().get_due_topics(
+            user_id=user_id,
+            course_id=course_id,
+            limit=limit,
+        )
+    )
+
+
+@router.get("/study-plan/{student_id}", response_model=StudyPlanResponse)
+async def get_study_plan(student_id: str) -> StudyPlanResponse:
+    """Lấy lộ trình ôn tập cá nhân hóa cho sinh viên.
+
+    Đọc tất cả user_topic_states, phân loại thành:
+    - scheduled: topic yếu/trung bình/tốt → cần ôn, có lịch FSRS
+    - optional: topic rất tốt/thành thạo → đã chắc, ôn thêm nếu muốn
     """
-    card = _cards.get(request.card_id, Card(card_id=request.card_id))
-    card, log = scheduler.review(card, request.rating, request.review_date)
-    _cards[request.card_id] = card
-
-    retrievability = scheduler._retrievability(
-        card.stability,
-        (datetime.utcnow() - card.last_review).days if card.last_review else 0,
-    )
-
-    return ScheduleResponse(
-        card_id=card.card_id,
-        next_review=card.next_review or datetime.utcnow(),
-        interval_days=card.scheduled_days,
-        stability=round(card.stability, 3),
-        difficulty=round(card.difficulty, 3),
-        retrievability=round(retrievability, 3),
+    return await run_in_threadpool(
+        lambda: FSRSService().get_study_plan(user_id=student_id)
     )
 
 
-@router.get("/due-cards")
-async def get_due_cards(student_id: str, limit: int = 20):
-    """Get cards due for review today."""
-    now = datetime.utcnow()
-    due = [
-        {"card_id": c.card_id, "next_review": c.next_review, "state": c.state}
-        for c in _cards.values()
-        if c.next_review and c.next_review <= now
-    ]
-    return {"student_id": student_id, "due_cards": due[:limit], "total": len(due)}
+@router.get("/course-progress/{student_id}", response_model=CourseProgressResponse)
+async def get_course_progress(student_id: str) -> CourseProgressResponse:
+    """Lấy tiến độ hoàn thành từng môn học cho dashboard.
+
+    Đếm số topic có mastery_level = "very_good" hoặc "excellent"
+    chia cho tổng số topic → ra phần trăm hoàn thành mỗi course.
+    """
+    return await run_in_threadpool(
+        lambda: FSRSService().get_course_progress(user_id=student_id)
+    )
+

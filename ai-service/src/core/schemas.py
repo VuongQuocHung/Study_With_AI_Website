@@ -108,8 +108,15 @@ class ContentResponse(BaseModel):
     generated_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+class StudyPackageRequest(BaseModel):
+    """Yêu cầu sinh nội dung ôn tập + quiz + flashcard cho một topic."""
+    student_id: str = "guest"
+    topic_id: str = Field(description="topic_id trong MongoDB topics collection")
+
+
 class QARequest(BaseModel):
     question: str
+    student_id: str = "guest"
     subject: Optional[str] = None
     topic: Optional[str] = None
     conversation_history: List[dict] = Field(default_factory=list)
@@ -144,6 +151,87 @@ class GeneratedQuestion(BaseModel):
     difficulty: float
     topic: str
     bloom_level: Optional[str] = None  # remember, understand, apply, analyze
+
+
+# ── Assessment Schemas (đề đánh giá năng lực ban đầu cho BKT) ──
+class AssessmentSubjectInfo(BaseModel):
+    subject: str
+    name: str
+    total_questions: int
+
+
+class AssessmentQuestionOut(BaseModel):
+    """Câu hỏi trả cho frontend — không lộ đáp án đúng/giải thích."""
+    id: str
+    subject: str
+    topics: List[str]
+    question: str
+    options: dict[str, str]
+    difficulty: str
+
+
+class AssessmentResponse(BaseModel):
+    subject: str
+    questions: List[AssessmentQuestionOut]
+
+
+class AssessmentAnswer(BaseModel):
+    question_id: str
+    selected: str = Field(description="Đáp án sinh viên chọn: A | B | C | D")
+
+
+class AssessmentSubmitRequest(BaseModel):
+    student_id: str
+    subject: str
+    answers: List[AssessmentAnswer]
+
+
+class AssessmentResultItem(BaseModel):
+    question_id: str
+    topics: List[str]
+    is_correct: bool
+    correct_answer: str
+    explanation: str
+
+
+class AssessmentSubmitResponse(BaseModel):
+    student_id: str
+    subject: str
+    score: float = Field(description="Tỉ lệ câu đúng, từ 0 đến 1")
+    results: List[AssessmentResultItem]
+    updated_skills: List[SkillMastery]
+    weak_skills: List[str] = Field(description="Topic có P(L) < 0.4 sau khi chấm bài")
+
+
+# ── Study Plan Schemas (BKT → FSRS bridge) ──
+class ScheduledReviewItem(BaseModel):
+    """Topic Yếu/Trung bình — FSRS đã tính lịch ôn cụ thể."""
+    skill_id: str
+    subject: Optional[str] = None
+    level: str
+    p_mastery: float
+    next_review: datetime
+    interval_days: int
+    stability: float
+    difficulty: float
+
+
+class OptionalReviewItem(BaseModel):
+    """Topic Tốt/Thành thạo — không ép lịch, chỉ gợi ý ôn thêm."""
+    skill_id: str
+    subject: Optional[str] = None
+    level: str
+    p_mastery: float
+    last_reviewed_at: Optional[datetime] = None
+    is_stale: bool = Field(description="True nếu quá lâu không ôn lại dù P(L) vẫn cao")
+
+
+class StudyPlanResponse(BaseModel):
+    student_id: str
+    subject: Optional[str] = None
+    scheduled: List[ScheduledReviewItem]
+    optional: List[OptionalReviewItem]
+    generated_at: datetime = Field(default_factory=datetime.utcnow)
 
 
 class ExamGenerateResponse(BaseModel):

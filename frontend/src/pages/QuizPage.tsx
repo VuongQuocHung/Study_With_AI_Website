@@ -1,7 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Badge, Button, ProgressBar } from '../components/ui';
 import { getSubjectById } from '../data/quizData';
+import type { Question } from '../data/quizData';
+import { FRONTEND_TO_BACKEND_SUBJECT } from '../data/bktTopics';
+import { fetchAssessment, submitAssessment, saveAssessmentResult, fetchExamQuestions, submitExam } from '../api/assessment';
+import type { AssessmentQuestion } from '../api/assessment';
 import {
   Clock,
   ChevronLeft,
@@ -10,7 +14,20 @@ import {
   Flag,
   CheckCircle2,
   ArrowLeft,
+  Loader2,
 } from 'lucide-react';
+
+// ============================================================
+// Helper: chuyển câu hỏi backend (options dạng {A,B,C,D}) sang
+// shape Question{options: [{label,text}]} mà UI hiện tại đang render.
+// ============================================================
+function adaptBackendQuestion(q: AssessmentQuestion): Question {
+  return {
+    id: q.id,
+    content: q.question,
+    options: Object.entries(q.options).map(([label, text]) => ({ label, text })),
+  };
+}
 
 // ============================================================
 // Helper: format thời gian
@@ -25,20 +42,69 @@ function formatTime(seconds: number): string {
 // Component chính
 // ============================================================
 export default function QuizPage() {
-  const { subjectId } = useParams<{ subjectId: string }>();
+  const { subjectId } = useParams<{ subjectId: string }>(); // : Lấy các tham số động từ đường dẫn URL (Path Parameters) được định nghĩa trong Router.
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams(); // : Lấy tham số động từ đường dẫn URL (Query Parameters).
+  const examId = searchParams.get('examId');
   const subject = getSubjectById(subjectId || '');
+  const backendSubject = subjectId ? FRONTEND_TO_BACKEND_SUBJECT[subjectId] : undefined;
 
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [flagged, setFlagged] = useState<Set<number>>(new Set());
   const [timeLeft, setTimeLeft] = useState(0);
+  const [totalDuration, setTotalDuration] = useState(0); // Lưu trữ thời gian giới hạn ban đầu của bài kiểm tra (giây)
   const [showSubmitModal, setShowSubmitModal] = useState(false);
+
+  // Câu hỏi luôn lấy từ ngân hàng đề thật qua backend (5/5 môn)
+  const [remoteQuestions, setRemoteQuestions] = useState<Question[] | null>(null);
+  const [loadingQuestions, setLoadingQuestions] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   // Set timer khi subject load
   useEffect(() => {
-    if (subject) setTimeLeft(subject.duration * 60);
+    if (subject) {
+      setTimeLeft(subject.duration * 60);
+      setTotalDuration(subject.duration * 60);
+    }
   }, [subject]);
+
+  // Tải câu hỏi thật từ database (hoặc ai-service cho đánh giá chung)
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingQuestions(true);
+    setLoadError(null);
+
+    const loadQuestionsPromise = examId
+      ? fetchExamQuestions(examId) // Lấy đề thi từ Database nếu có examId
+      : backendSubject
+        ? fetchAssessment(backendSubject) // Lấy đề đánh giá năng lực từ ai-service nếu ko có examId 
+        : null;
+
+    if (!loadQuestionsPromise) {
+      setLoadingQuestions(false);
+      return;
+    }
+
+    loadQuestionsPromise
+      .then((res) => {
+        if (cancelled) return;
+        setRemoteQuestions(res.questions.map(adaptBackendQuestion)); // Chuyển đổi câu hỏi từ backend sang format Question
+        if (res.duration) {
+          setTimeLeft(res.duration * 60);
+          setTotalDuration(res.duration * 60); // Cập nhật lại thời gian theo cấu hình thực tế của kỳ thi trong database
+        }
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setLoadError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingQuestions(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [backendSubject, examId]);
 
   // Đồng hồ đếm ngược
   useEffect(() => {
@@ -82,8 +148,83 @@ export default function QuizPage() {
     );
   }
 
-  const questions = subject.questions;
+  // ── Guard: môn chưa có trong ngân hàng đề (lỗi cấu hình) ──
+  if (!backendSubject && !examId) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col items-center justify-center py-20 text-center">
+        <span className="text-5xl mb-4">⚠️</span>
+        <h2 className="text-xl font-bold text-text-primary mb-2">Môn học chưa có đề đánh giá</h2>
+        <p className="text-sm text-text-secondary mb-6">
+          Môn này chưa được cấu hình trong ngân hàng câu hỏi.
+        </p>
+        <Button variant="primary" onClick={() => navigate('/quiz')}>
+          <ArrowLeft className="h-4 w-4" />
+          Quay lại danh sách
+        </Button>
+      </div>
+    );
+  }
+
+  // ── Guard: đang tải câu hỏi từ backend ──
+  if (loadingQuestions) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col items-center justify-center py-20 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
+        <h2 className="text-lg font-semibold text-text-primary">Đang tải đề đánh giá...</h2>
+        <p className="text-sm text-text-secondary mt-1">{subject.name}</p>
+      </div>
+    );
+  }
+
+  // ── Guard: tải câu hỏi lỗi ──
+  if (loadError) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col items-center justify-center py-20 text-center">
+        <span className="text-5xl mb-4">⚠️</span>
+        <h2 className="text-xl font-bold text-text-primary mb-2">Không tải được đề</h2>
+        <p className="text-sm text-text-secondary mb-6">{loadError}</p>
+        <Button variant="primary" onClick={() => navigate('/quiz')}>
+          <ArrowLeft className="h-4 w-4" />
+          Quay lại danh sách
+        </Button>
+      </div>
+    );
+  }
+
+  const questions = remoteQuestions ?? [];
   const totalQuestions = questions.length;
+
+  // Nộp bài: chấm điểm qua ngân hàng đề + cập nhật BKT thật rồi mới chuyển trang
+  async function handleSubmit() {
+    setShowSubmitModal(false);
+    setSubmitting(true);
+    try {
+      const payload = questions
+        .map((q: Question, idx: number) => ({ question_id: String(q.id), selected: answers[idx] }))
+        .filter((a: { question_id: string; selected: string | undefined }): a is { question_id: string; selected: string } => Boolean(a.selected));
+
+      // Tính toán thời gian làm bài thực tế (ms)
+      const durationMs = (totalDuration - timeLeft) * 1000;
+
+      const submitResponse = examId
+        ? await submitExam(examId, payload, durationMs)
+        : await submitAssessment(backendSubject!, payload);
+
+      const elapsedMinutes = Math.max(1, Math.round((totalDuration - timeLeft) / 60));
+
+      saveAssessmentResult(subject!.id, {
+        submitResponse,
+        totalQuestionsAssigned: totalQuestions,
+        timeMinutes: elapsedMinutes,
+      });
+
+      navigate(`/result/${subject!.id}`);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Không thể nộp bài, vui lòng thử lại.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
   const question = questions[currentQuestion];
   const progress = ((currentQuestion + 1) / totalQuestions) * 100;
   const isLowTime = timeLeft < 5 * 60;
@@ -96,9 +237,9 @@ export default function QuizPage() {
   // Badge variant cho subject
   const badgeVariant = (
     subject.color === 'info' ? 'info' :
-    subject.color === 'success' ? 'success' :
-    subject.color === 'danger' ? 'danger' :
-    subject.color === 'warning' ? 'warning' : 'info'
+      subject.color === 'success' ? 'success' :
+        subject.color === 'danger' ? 'danger' :
+          subject.color === 'warning' ? 'warning' : 'info'
   ) as 'info' | 'success' | 'danger' | 'warning';
 
   // Grid column count — responsive theo số câu hỏi
@@ -142,11 +283,10 @@ export default function QuizPage() {
 
           {/* Timer */}
           <div
-            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold tabular-nums ${
-              isLowTime
-                ? 'animate-pulse border-warning/30 bg-warning/10 text-warning'
-                : 'border-border bg-gray-50 text-text-primary'
-            }`}
+            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold tabular-nums ${isLowTime
+              ? 'animate-pulse border-warning/30 bg-warning/10 text-warning'
+              : 'border-border bg-gray-50 text-text-primary'
+              }`}
           >
             <Clock className="h-4 w-4" />
             {formatTime(timeLeft)}
@@ -180,11 +320,10 @@ export default function QuizPage() {
           </div>
           <button
             onClick={toggleFlag}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
-              flagged.has(currentQuestion)
-                ? 'bg-warning/10 text-warning'
-                : 'text-text-secondary hover:bg-gray-100'
-            }`}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${flagged.has(currentQuestion)
+              ? 'bg-warning/10 text-warning'
+              : 'text-text-secondary hover:bg-gray-100'
+              }`}
             title="Đánh dấu xem lại"
           >
             <Flag className={`h-3.5 w-3.5 ${flagged.has(currentQuestion) ? 'fill-warning' : ''}`} />
@@ -212,28 +351,25 @@ export default function QuizPage() {
               <button
                 key={opt.label}
                 onClick={() => selectAnswer(opt.label)}
-                className={`group flex w-full items-center gap-4 rounded-xl border-2 p-4 text-left transition-all duration-150 ${
-                  isSelected
-                    ? 'border-primary bg-[#FFF5F5] shadow-sm'
-                    : 'border-border bg-surface hover:border-primary/40 hover:bg-primary-light'
-                }`}
+                className={`group flex w-full items-center gap-4 rounded-xl border-2 p-4 text-left transition-all duration-150 ${isSelected
+                  ? 'border-primary bg-[#FFF5F5] shadow-sm'
+                  : 'border-border bg-surface hover:border-primary/40 hover:bg-primary-light'
+                  }`}
               >
                 {/* Label circle */}
                 <span
-                  className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold transition-all ${
-                    isSelected
-                      ? 'bg-primary text-white shadow-sm'
-                      : 'bg-gray-100 text-text-secondary group-hover:bg-primary/10 group-hover:text-primary'
-                  }`}
+                  className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold transition-all ${isSelected
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'bg-gray-100 text-text-secondary group-hover:bg-primary/10 group-hover:text-primary'
+                    }`}
                 >
                   {opt.label}
                 </span>
 
                 {/* Text */}
                 <span
-                  className={`flex-1 text-sm leading-relaxed ${
-                    isSelected ? 'font-medium text-text-primary' : 'text-text-secondary group-hover:text-text-primary'
-                  }`}
+                  className={`flex-1 text-sm leading-relaxed ${isSelected ? 'font-medium text-text-primary' : 'text-text-secondary group-hover:text-text-primary'
+                    }`}
                 >
                   {opt.text}
                 </span>
@@ -385,13 +521,11 @@ export default function QuizPage() {
               </Button>
               <Button
                 variant="primary"
-                icon={<Send className="h-4 w-4" />}
-                onClick={() => {
-                  setShowSubmitModal(false);
-                  navigate(`/result/${subject.id}`);
-                }}
+                icon={submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                disabled={submitting}
+                onClick={handleSubmit}
               >
-                Nộp bài ngay
+                {submitting ? 'Đang nộp bài...' : 'Nộp bài ngay'}
               </Button>
             </div>
           </div>

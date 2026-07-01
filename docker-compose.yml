@@ -1,19 +1,56 @@
-version: "3.8"
-
 services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:8001
+        VITE_BACKEND_URL: http://localhost:8000
+    container_name: c2-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_started
+      ai-service:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - c2-network
+
   backend:
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
+    container_name: c2-backend
+    env_file:
+      - ./backend/.env
+    environment:
+      AI_SERVICE_URL: http://ai-service:8000
     ports:
       - "8000:8000"
-    env_file:
-      - .env
-    volumes:
-      - ./data:/app/data
+    depends_on:
+      ai-service:
+        condition: service_healthy
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+    networks:
+      - c2-network
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: c2-ai-service
+    env_file:
+      - ./ai-service/.env
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./ai-service/data:/app/data
+    restart: unless-stopped
+    networks:
+      - c2-network
+
+networks:
+  c2-network:
+    driver: bridge
