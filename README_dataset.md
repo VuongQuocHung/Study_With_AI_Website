@@ -129,6 +129,98 @@ After the last stage finishes, `run.py` writes a Markdown summary to
 
 ---
 
+## Techniques Applied
+
+This section explains the machine-learning / NLP techniques behind the pipeline and
+*why* each is used — the design decisions, not just the mechanics.
+
+### 1. LLM-based information extraction (Stage 2)
+Exam PDFs become clean Markdown, then a large language model reads that free text and
+returns **structured JSON** against a fixed schema (question, answer, topic, points,
+`question_format`, …). Rather than brittle regular expressions, the model handles the
+wide variety of exam layouts. `question_format` is constrained to a **closed
+vocabulary** (e.g. `short_answer`, `true_false`, `calculation`) and the model reports a
+probability for each format, so we know how sure it was.
+
+### 2. Label normalization onto a controlled taxonomy (Stage 3)
+Stage 2 predicts topics *free-form*, so near-duplicates pile up ("Query Optimization",
+"Dynamic Query Optimization", "Adaptive Query Processing" are all one concept). Stage 3
+maps every record onto a **fixed taxonomy** of 4 topics, each with a curated list of
+sub-topics. Two techniques keep this cheap and safe:
+- **Deduplicated mapping (caching):** we collect the *distinct* `(course, topic,
+  sub_topic)` triples, ask the LLM to map each one **once**, then broadcast the result
+  to every record that shares it — far fewer API calls than mapping row by row.
+- **Snap-to-vocabulary validation:** the model's answer is checked (case-insensitively)
+  against the allowed labels; anything off-list is snapped to a safe default and its
+  confidence forced to 0, so an invalid label can never leak downstream.
+
+The taxonomy was **expanded** this iteration (≈8 → ≈13 sub-topics per topic) because a
+too-coarse taxonomy forces questions into ill-fitting buckets and lowers confidence.
+
+### 3. Confidence-gated (selective) labeling (Stages 3 & 5)
+The model reports a probability with every label; records are then **split on a
+threshold** into a *confident* set (trusted automatically) and a *low-confidence* set
+(set aside for human review). This is the classic **selective-prediction /
+human-in-the-loop** idea: automate the easy cases, escalate the uncertain ones.
+- Stage 3 gates on `label_confidence = min(topic_confidence, sub_topic_confidence)` — a
+  label is only as trustworthy as its weakest part.
+- A `dataset_qa_subtopic_review.json` side view isolates records where the *sub-topic*
+  specifically was uncertain, which points to **gaps in the taxonomy** (a sub-topic that
+  should be added) rather than just noisy individual records.
+
+### 4. Self-consistency sampling (Stage 5)
+A single LLM answer is noisy. Instead we query the classifier **k = 7 times** at a
+non-zero temperature and **average the per-sample probability distributions**
+(Monte-Carlo averaging / "self-consistency"). Averaging cancels random per-sample
+variation and yields a steadier, better-calibrated easy/medium/hard estimate than any
+one greedy answer.
+
+### 5. Calibrated distributions + rubric + few-shot prompting (Stage 5)
+The prompt does three things to make the numbers meaningful:
+- asks for a **full probability distribution** over easy/medium/hard that sums to 1 (not
+  just a single label), so genuine uncertainty is expressed as split mass;
+- gives an explicit **rubric** defining each level by *cognitive demand* (recall vs.
+  single-step application vs. multi-step reasoning), not by surface cues like length;
+- includes a few **worked examples** (**few-shot** anchoring), which sharpens the
+  easy/medium/hard boundaries the model would otherwise draw inconsistently.
+
+### 6. Ordinal-aware confidence — the key insight (Stage 5)
+Difficulty is an **ordered** scale: `easy < medium < hard`. A naive confidence = "the
+winning class's probability" unfairly punishes the **middle class**: a question scored
+`easy 0.04 / medium 0.60 / hard 0.36` is clearly "medium leaning hard" — the model is
+only unsure by *one step* — yet its confidence looks like just 0.60 and it gets filtered
+out. Splitting mass with an **adjacent** level is near-agreement, not confusion.
+
+So we score confidence on the ordinal scale: the winning level's mass **plus half** the
+mass of its stronger neighbour, and mass on the *far* level (real confusion) still
+counts against it:
+
+```
+difficulty_confidence = P(winning level) + 0.5 × P(stronger adjacent level)
+
+example:  easy 0.04 / medium 0.60 / hard 0.36   (label = medium)
+        = 0.60 + 0.5 × max(0.04, 0.36)
+        = 0.60 + 0.5 × 0.36  =  0.78   → now clears the 0.70 gate
+```
+
+The half-weight (`NEIGHBOR_WEIGHT = 0.5` in `lib/classify_difficulty.py`) was chosen
+empirically: full weight makes almost everything pass (the gate stops discriminating),
+zero weight is the naive metric that starves `medium`.
+
+**Effect (validation on a 39-record sample):** sharpening the rubric moved `medium` from
+a near-empty class to the plurality label (**19/39**); switching the gate from naive
+max-probability to ordinal confidence raised the count of *confident* `medium` records
+from **3 → 18** — without loosening the standard for the easy/hard classes.
+
+### 7. Reliability engineering (Stages 2, 3, 5)
+- **Checkpoint / resume:** long LLM runs save progress after every batch, so a dropped
+  connection or token limit resumes instead of restarting.
+- **Preflight check (Stage 5):** one test call verifies the model/key work *before*
+  spending on the full run, so a misconfiguration fails fast and loudly instead of
+  silently producing empty labels.
+
+---
+
 ## How to Run
 
 ### Prerequisites

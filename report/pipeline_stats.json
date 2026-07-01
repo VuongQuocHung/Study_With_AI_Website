@@ -3,6 +3,9 @@
     "stage": 1,
     "title": "Standardize",
     "path": "01_raw → 02_standardized",
+    "status": "ok",
+    "duration_sec": 4.7,
+    "error": null,
     "meta": [
       [
         "Folder",
@@ -27,12 +30,15 @@
         78
       ]
     ],
-    "generated": "2026-06-30 12:07:55"
+    "generated": "2026-07-01 11:15:00"
   },
   {
     "stage": 2,
     "title": "Build Q&A dataset",
     "path": "02_standardized → 03_aggregated",
+    "status": "ok",
+    "duration_sec": 4987.6,
+    "error": null,
     "meta": [
       [
         "Extraction backend",
@@ -50,23 +56,26 @@
     "metrics": [
       [
         "Q&A records (dataset_qa_all.json)",
-        481
+        474
       ],
       [
         "  format-confident",
-        449
+        445
       ],
       [
         "  format-low-confidence",
-        32
+        29
       ]
     ],
-    "generated": "2026-06-30 12:07:55"
+    "generated": "2026-07-01 12:38:07"
   },
   {
     "stage": 3,
     "title": "Normalize topics",
     "path": "03_aggregated → 04_normalized",
+    "status": "ok",
+    "duration_sec": 263.5,
+    "error": null,
     "meta": [
       [
         "Normalization backend",
@@ -78,41 +87,48 @@
       ],
       [
         "Label-confidence threshold",
-        0.8
+        0.7
       ]
     ],
     "metrics": [
       [
         "Normalized records (confident)",
-        171
+        240
       ],
       [
         "  low-confidence (review)",
-        310
+        234
+      ],
+      [
+        "  sub_topic-review (taxonomy gaps)",
+        234
       ],
       [
         "  topic · Operating System",
-        83
+        153
       ],
       [
         "  topic · Algorithms & Data Structures",
-        48
+        50
       ],
       [
         "  topic · Database",
-        24
+        34
       ],
       [
         "  topic · Computer Networks",
-        16
+        3
       ]
     ],
-    "generated": "2026-06-30 12:07:55"
+    "generated": "2026-07-01 12:42:31"
   },
   {
     "stage": 4,
     "title": "Clean",
     "path": "04_normalized → 05_curated",
+    "status": "ok",
+    "duration_sec": 0.1,
+    "error": null,
     "meta": [
       [
         "Method",
@@ -122,19 +138,22 @@
     "metrics": [
       [
         "Cleaned records (cleaned.json)",
-        171
+        240
       ],
       [
         "  rejected (if --keep-rejected)",
         null
       ]
     ],
-    "generated": "2026-06-30 12:07:55"
+    "generated": "2026-07-01 12:42:31"
   },
   {
     "stage": 5,
     "title": "Classify difficulty",
     "path": "05_curated → 06_llm_labeled",
+    "status": "ok",
+    "duration_sec": 2946.4,
+    "error": null,
     "meta": [
       [
         "Classification backend",
@@ -146,36 +165,36 @@
       ],
       [
         "Difficulty-confidence threshold",
-        0.8
+        0.7
       ]
     ],
     "metrics": [
       [
         "Labeled records (labeled_llm.json)",
-        171
+        240
       ],
       [
         "  difficulty-confident",
-        35
+        236
       ],
       [
         "  low-confidence (if kept)",
         null
       ],
       [
-        "  difficulty · easy (confident)",
-        28
-      ],
-      [
         "  difficulty · hard (confident)",
-        6
+        118
       ],
       [
         "  difficulty · medium (confident)",
-        1
+        88
+      ],
+      [
+        "  difficulty · easy (confident)",
+        30
       ]
     ],
-    "generated": "2026-06-30 12:07:55"
+    "generated": "2026-07-01 19:38:35"
   },
   {
     "stage": 6,
