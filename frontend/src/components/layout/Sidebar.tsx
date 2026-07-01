@@ -97,7 +97,7 @@ function SidebarContent({ collapsed = false, showClose = false }: { collapsed?: 
         {!collapsed && (
           <div className="min-w-0 flex-1">
             <h1 className="text-sm font-bold tracking-tight text-text-primary">Hệ thống</h1>
-            <p className="text-xs font-medium text-primary">Học tập VinUni</p>
+            <p className="text-xs font-medium text-primary">Học tập VPStudy</p>
           </div>
         )}
         {showClose && (

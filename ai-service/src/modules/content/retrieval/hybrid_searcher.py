@@ -183,4 +183,4 @@ class HybridSearcher:
 if __name__ == "__main__":
     import pprint
     searcher = HybridSearcher()
-    pprint.pprint(asyncio.run(searcher.search_async(query = "thuật toán Dijkstra")))
+    pprint.pprint(asyncio.run(searcher.search_async(query = "Mảng 1 chiều là gì?")))

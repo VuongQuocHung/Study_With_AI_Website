@@ -1,242 +1,254 @@
-# 🎨 Design System — Hệ thống Học tập Sinh viên (VinUni)
+# 🎨 Design System — VPStudy
 
-> Tài liệu mô tả chi tiết hệ thống thiết kế (Design System) cho ứng dụng học tập sinh viên, lấy cảm hứng từ S-Link PTIT.
+> Hệ thống thiết kế cho **frontend** của VPStudy (React 19 + **TailwindCSS v4** +
+> Vite). Nguồn sự thật: [`frontend/src/index.css`](../frontend/src/index.css) (tokens
+> qua `@theme`) và [`frontend/src/components/ui/index.tsx`](../frontend/src/components/ui/index.tsx)
+> (component tái sử dụng). Màu chủ đạo đỏ, có hỗ trợ **dark mode**.
 
 ---
 
-## 1. Bảng Màu (Color Palette)
+## 1. Bảng màu (Color Palette)
 
-| Token             | Hex Code    | Mô tả                          |
-|--------------------|-------------|----------------------------------|
-| `primary`          | `#C8102E`   | Đỏ PTIT — màu chủ đạo           |
-| `primary-dark`     | `#A00D24`   | Đỏ đậm — hover / active states  |
-| `secondary`        | `#1A73E8`   | Xanh dương nhấn                  |
-| `background`       | `#F5F6FA`   | Nền chung toàn app               |
-| `surface`          | `#FFFFFF`   | Nền card, panel, modal           |
-| `text-primary`     | `#1A1A2E`   | Văn bản chính                    |
-| `text-secondary`   | `#6B7280`   | Văn bản phụ / mô tả             |
-| `success`          | `#22C55E`   | Trạng thái thành công            |
-| `warning`          | `#F59E0B`   | Trạng thái cảnh báo              |
-| `danger`           | `#DC2626`   | Trạng thái lỗi / nguy hiểm      |
-| `info`             | `#3B82F6`   | Trạng thái thông tin             |
-| `border`           | `#E5E7EB`   | Viền nhẹ                         |
+Khai báo trong `index.css` bằng `@theme` → Tailwind tự sinh class `bg-*`, `text-*`,
+`border-*`. Dùng qua tên token, **không** hardcode hex.
 
-### Cách sử dụng trong Tailwind CSS v4:
-```css
-/* Đã được khai báo trong index.css qua @theme */
-bg-primary         /* Nền đỏ PTIT */
-text-primary-dark  /* Text đỏ đậm */
-border-border      /* Viền nhẹ */
+| Token | Hex | Mô tả |
+|-------|-----|-------|
+| `primary` | `#C8102E` | Đỏ — màu chủ đạo |
+| `primary-dark` | `#A00D24` | Đỏ đậm — hover / active |
+| `primary-light` | `#FEF2F2` | Đỏ rất nhạt — nền nhấn nhẹ |
+| `secondary` | `#1A73E8` | Xanh dương nhấn |
+| `secondary-dark` | `#1557B0` | Xanh đậm |
+| `background` | `#F5F6FA` | Nền chung toàn app |
+| `surface` | `#FFFFFF` | Nền card, panel, modal |
+| `text-primary` | `#1A1A2E` | Văn bản chính |
+| `text-secondary` | `#6B7280` | Văn bản phụ / mô tả |
+| `success` | `#22C55E` | Thành công |
+| `warning` | `#F59E0B` | Cảnh báo |
+| `danger` | `#DC2626` | Lỗi / nguy hiểm |
+| `info` | `#3B82F6` | Thông tin |
+| `border` | `#E5E7EB` | Viền nhẹ |
+
 ```
+bg-primary          /* nền đỏ */      text-text-secondary   /* text phụ */
+hover:bg-primary-dark                 border-border          /* viền nhẹ */
+bg-success/10 text-success            /* nền mờ 10% + chữ đậm màu */
+```
+
+### Dark mode
+
+Bật bằng cách thêm class `.dark` lên `<html>` (toggle trong
+[`SettingsPage.tsx`](../frontend/src/pages/SettingsPage.tsx), lưu `localStorage['theme']`).
+`.dark` override các token nền/chữ/viền — component dùng token nên **tự đổi màu**, không
+cần sửa:
+
+| Token | Light | Dark |
+|-------|-------|------|
+| `background` | `#F5F6FA` | `#0F0F1A` |
+| `surface` | `#FFFFFF` | `#1A1A2E` |
+| `text-primary` | `#1A1A2E` | `#E5E7EB` |
+| `text-secondary` | `#6B7280` | `#9CA3AF` |
+| `border` | `#E5E7EB` | `#2D2D44` |
+| `primary-light` | `#FEF2F2` | `#2A1015` |
 
 ---
 
 ## 2. Typography
 
-### Font Family
-- **Primary Font:** `Inter` (Google Fonts)
-- **Fallback:** `system-ui, -apple-system, sans-serif`
+- **Font:** `Inter` (Google Fonts, import trong `index.css`), fallback
+  `system-ui, -apple-system, sans-serif`. `body` line-height 1.6, bật font smoothing.
 
-### Quy tắc sử dụng
-| Loại        | Class Tailwind                    | Mô tả                    |
-|-------------|-----------------------------------|---------------------------|
-| Heading 1   | `text-3xl font-bold tracking-tight` | Tiêu đề trang             |
-| Heading 2   | `text-2xl font-bold tracking-tight` | Tiêu đề section           |
-| Heading 3   | `text-xl font-semibold`           | Tiêu đề nhỏ               |
-| Body        | `text-base font-normal leading-relaxed` | Văn bản chính         |
-| Caption     | `text-sm text-text-secondary`     | Văn bản phụ / chú thích   |
-| Small       | `text-xs text-text-secondary`     | Nhãn nhỏ, metadata        |
+| Loại | Class Tailwind |
+|------|----------------|
+| Heading 1 | `text-3xl font-bold tracking-tight` |
+| Heading 2 | `text-2xl font-bold tracking-tight` |
+| Heading 3 | `text-xl font-semibold` |
+| Body | `text-base font-normal leading-relaxed` |
+| Caption | `text-sm text-text-secondary` |
+| Small | `text-xs text-text-secondary` |
+
+> Nội dung Markdown do LLM sinh (chat, lý thuyết) render qua
+> [`components/ui/Markdown.tsx`](../frontend/src/components/ui/Markdown.tsx) với 2
+> variant: `chat` (cỡ nhỏ, cho ChatbotWidget) và `article` (cỡ lớn, cho trang lý thuyết).
 
 ---
 
 ## 3. Layout
 
-### Cấu trúc tổng thể
 ```
 ┌─────────────────────────────────────────────────┐
-│                  Header (64px)                  │
+│                  Header (h-16)                  │
 ├──────────┬──────────────────────────────────────┤
-│          │                                      │
 │ Sidebar  │           Main Content               │
-│ (240px)  │         (flex-1, scroll)             │
+│ (w-60)   │         (flex-1, scroll)             │
 │ (fixed)  │                                      │
-│          │                                      │
 ├──────────┴──────────────────────────────────────┤
 │                                    [💬 FAB]      │
 └─────────────────────────────────────────────────┘
 ```
 
-### Sidebar (Cố định bên trái, `w-60`)
-- **Chiều rộng:** 240px (`w-60`)
-- **Vị trí:** Fixed, full height
-- **Nền:** `surface` (#FFFFFF)
-- **Border:** border-right `border` (#E5E7EB)
+Bao bọc trong [`components/layout/Layout.tsx`](../frontend/src/components/layout/Layout.tsx).
 
-#### Nội dung Sidebar:
-1. **Logo + Tên hệ thống** (top) — icon + "Hệ thống Học tập"
-2. **Navigation Menu:**
-   - 🏠 Trang chủ
-   - 🗺️ Bản đồ năng lực
-   - 📋 Lộ trình ôn tập
-   - 📊 Dashboard học tập
-   - 📝 Lịch sử bài thi
-   - ⚙️ Cài đặt
-3. **User Info** (bottom) — Avatar + Tên SV + Mã SV
+### Sidebar — 3 trạng thái responsive
 
-#### Active State:
-- Background: `bg-primary/10` (đỏ nhạt 10%)
-- Text: `text-primary` (#C8102E)
-- Border-left hoặc rounded-lg highlight
+| Màn hình | Trạng thái | Class |
+|----------|-----------|-------|
+| `≥ lg` (1024px) | Đầy đủ, có label | `w-60` |
+| `sm–lg` | Thu gọn, chỉ icon | `w-16` |
+| `< sm` | Drawer bật/tắt (hamburger) | overlay |
 
-### Header (Top Bar, `h-16`)
-- **Chiều cao:** 64px (`h-16`)
-- **Nền:** `surface` (#FFFFFF)
-- **Shadow:** `shadow-sm`
-- **Border:** `border-b border-border`
-- **Trái:** Breadcrumb navigation
-- **Phải:** Bell icon + Avatar dropdown
+Nền `surface`, `border-r border-border`. Menu điều hướng (khớp
+[`Sidebar.tsx`](../frontend/src/components/layout/Sidebar.tsx)):
 
-### Chatbot Widget (Fixed, bottom-right)
-- **FAB Button:** Tròn 56px, `bg-primary`, `shadow-lg`, `z-[9999]`
-- **Panel Chat:** 380×520px, `rounded-2xl`, `shadow-2xl`
-- **Xuất hiện ở MỌI trang** (được đặt trong Layout)
+1. 🏠 Trang chủ — `/`
+2. 🗺️ Bản đồ năng lực — `/competency-map`
+3. 📋 Lộ trình ôn tập — `/study-plan`
+4. 📊 Dashboard học tập — `/dashboard`
+5. 📝 Lịch sử bài thi — `/exam-history`
+6. ⚙️ Cài đặt — `/settings`
+
+Dưới cùng: avatar + tên + nút đăng xuất. **Active state**: `bg-primary/10 text-primary`,
+bo góc.
+
+### Header (`h-16`)
+Nền `surface`, `shadow-sm`, `border-b border-border`. Trái: breadcrumb; phải: chuông
+thông báo + avatar (gradient `from-primary to-primary-dark`).
+
+### Chatbot Widget (fixed, bottom-right)
+- FAB tròn ~56px, `bg-primary`, `shadow-lg`, `z-[9999]`.
+- Panel chat bo `rounded-2xl`, `shadow-2xl`.
+- Đặt trong `Layout` → xuất hiện ở **mọi trang**. Gọi `POST /api/v1/content/ask`.
 
 ---
 
-## 4. Components UI tái sử dụng
+## 4. Component UI tái sử dụng
 
-### 4.1 `<Badge>`
-Hiển thị trạng thái dạng nhãn nhỏ.
+Tất cả nằm trong **một file** [`components/ui/index.tsx`](../frontend/src/components/ui/index.tsx)
+(không phải mỗi component một file). Import: `import { Button, Card, Badge } from '../components/ui'`.
 
-| Variant   | Background         | Text Color   |
-|-----------|---------------------|--------------|
-| `success` | `bg-success/10`    | `text-success` |
-| `warning` | `bg-warning/10`    | `text-warning` |
-| `danger`  | `bg-danger/10`     | `text-danger`  |
-| `info`    | `bg-info/10`       | `text-info`    |
+### 4.1 `<Badge variant children>`
+Nhãn trạng thái tròn (`rounded-full`, `text-xs font-semibold`).
+`variant`: `success | warning | danger | info` (dạng `bg-{color}/10 text-{color}`).
+> ⚠️ Badge **không** có variant `primary` — muốn nhãn đỏ dùng `<Tag color="primary">`.
 
-**Props:** `variant`, `children`
+### 4.2 `<ProgressBar value color? size? showLabel?>`
+Thanh tiến trình ngang. `value` 0–100 (tự kẹp); `color` class Tailwind (mặc định
+`bg-primary`); `size` `sm`(h-1.5)|`md`(h-2.5); `showLabel` hiện "Tiến trình … %".
 
-### 4.2 `<ProgressBar>`
-Thanh tiến trình ngang.
+### 4.3 `<Card children padding? hover? className?>`
+`rounded-xl border border-border bg-surface shadow-sm`. `padding`: `sm`(p-3)|`md`(p-5)|`lg`(p-7).
+`hover=true` → nhấc nhẹ `hover:-translate-y-0.5 hover:shadow-md`.
 
-**Props:**
-- `value`: `0–100` (phần trăm)
-- `color`: Tailwind color class (default: `bg-primary`)
-- `size`: `sm | md` (default: `md`)
+### 4.4 `<Button variant? size? icon? fullWidth? ...props>`
+Kế thừa `ButtonHTMLAttributes` (nhận `onClick`, `disabled`, `type`...).
 
-### 4.3 `<Card>`
-Container với padding, shadow, bo góc.
+| `variant` | Style |
+|-----------|-------|
+| `primary` | `bg-primary text-white hover:bg-primary-dark` + shadow |
+| `outline` | `border-2 border-primary text-primary hover:bg-primary/5` |
+| `ghost` | `text-text-secondary hover:bg-gray-100` |
 
-**Props:**
-- `children`
-- `className` (cho custom style)
-- `padding`: `sm | md | lg` (default: `md`)
-- `hover`: boolean (thêm hover effect)
+| `size` | Padding / font |
+|--------|----------------|
+| `sm` | `px-3 py-1.5 text-sm` |
+| `md` | `px-4 py-2 text-sm` |
+| `lg` | `px-6 py-3 text-base` |
 
-### 4.4 `<Button>`
-Nút bấm đa năng.
+Có `focus-visible:ring-2 ring-primary` và `disabled:opacity-50`.
 
-| Variant   | Style                                |
-|-----------|--------------------------------------|
-| `primary` | `bg-primary text-white hover:bg-primary-dark` |
-| `outline` | `border-primary text-primary hover:bg-primary/5` |
-| `ghost`   | `text-text-secondary hover:bg-gray-100` |
+### 4.5 `<Tag label color? >`
+Nhãn viền mỏng (`rounded-md border text-xs`). `color`: `primary | secondary | success |
+warning | danger | info` (mặc định `primary`).
 
-**Size:**
-| Size | Padding            | Font Size   |
-|------|--------------------|-------------|
-| `sm` | `px-3 py-1.5`     | `text-sm`   |
-| `md` | `px-4 py-2`       | `text-base` |
-| `lg` | `px-6 py-3`       | `text-lg`   |
+### 4.6 Loading — `<Skeleton>`, `<SkeletonCard>`, `<SkeletonList rows>`, `<Spinner size>`
+- `Skeleton` — placeholder shimmer (`width`, `height`, `rounded`: sm/md/lg/full). Dùng
+  utility `.skeleton` (gradient shimmer) trong `index.css`.
+- `SkeletonCard` / `SkeletonList` — preset ghép sẵn cho card và danh sách.
+- `Spinner` — vòng xoay (`sm`/`md`/`lg`), dùng utility `.spinner`, có `role="status"`.
 
-### 4.5 `<Tag>`
-Nhãn hiển thị thông tin ngắn.
-
-**Props:**
-- `label`: string
-- `color`: Tailwind color (default: `primary`)
+### 4.7 `<EmptyState icon? title description? action?>`
+Trạng thái rỗng: icon (mặc định SVG hộp rỗng) + tiêu đề + mô tả + nút hành động
+tùy chọn (`{ label, onClick }`).
 
 ---
 
 ## 5. Spacing & Sizing
 
-| Token    | Value  | Sử dụng               |
-|----------|--------|------------------------|
-| `xs`     | 4px    | Khoảng cách nhỏ nhất   |
-| `sm`     | 8px    | Padding nhỏ            |
-| `md`     | 16px   | Padding mặc định       |
-| `lg`     | 24px   | Gap giữa sections      |
-| `xl`     | 32px   | Padding lớn            |
-| `2xl`    | 48px   | Section spacing         |
-
----
+| Token | Value | Dùng |
+|-------|-------|------|
+| `xs` | 4px | khoảng cách nhỏ nhất |
+| `sm` | 8px | padding nhỏ |
+| `md` | 16px | padding mặc định |
+| `lg` | 24px | gap giữa section |
+| `xl` | 32px | padding lớn |
+| `2xl` | 48px | section spacing |
 
 ## 6. Border Radius
 
-| Token       | Value  | Sử dụng              |
-|-------------|--------|-----------------------|
-| `rounded`   | 6px    | Button, input         |
-| `rounded-lg`| 8px    | Card nhỏ              |
-| `rounded-xl`| 12px   | Card lớn              |
-| `rounded-2xl`| 16px  | Modal, panel          |
-| `rounded-full`| 50%  | Avatar, FAB           |
-
----
+| Class | Value | Dùng |
+|-------|-------|------|
+| `rounded` | 6px | button nhỏ, input |
+| `rounded-lg` | 8px | button, card nhỏ |
+| `rounded-xl` | 12px | Card |
+| `rounded-2xl` | 16px | modal, chat panel |
+| `rounded-full` | 50% | avatar, FAB, badge |
 
 ## 7. Shadow
 
-| Token        | Mô tả                  | Sử dụng            |
-|--------------|-------------------------|---------------------|
-| `shadow-sm`  | Shadow nhẹ              | Header, input       |
-| `shadow`     | Shadow vừa              | Card                |
-| `shadow-lg`  | Shadow nổi              | FAB button          |
-| `shadow-xl`  | Shadow đậm              | Dropdown            |
-| `shadow-2xl` | Shadow rất đậm          | Modal, chat panel   |
+| Class | Dùng |
+|-------|------|
+| `shadow-sm` | header, input, Card |
+| `shadow` / `shadow-md` | Card hover |
+| `shadow-lg` | FAB |
+| `shadow-xl` | dropdown |
+| `shadow-2xl` | modal, chat panel |
+
+## 8. Utilities tùy biến (trong `index.css`)
+
+| Class | Công dụng |
+|-------|-----------|
+| `.skeleton` | nền gradient shimmer (loading) |
+| `.spinner`, `.spinner-sm` | vòng xoay loading |
+| `.line-clamp-2` | cắt text còn 2 dòng |
+| `.scrollbar-thin` | scrollbar mảnh cho vùng cuộn ngang |
+| `*:focus-visible` | ring đỏ 2px (WCAG AA) áp dụng toàn cục |
 
 ---
 
-## 8. File Structure
+## 9. File structure
 
 ```
 frontend/src/
 ├── components/
 │   ├── layout/
-│   │   ├── Layout.tsx          # Layout wrapper chính
-│   │   ├── Sidebar.tsx         # Sidebar navigation
-│   │   ├── Header.tsx          # Top bar
-│   │   └── ChatbotWidget.tsx   # Chatbot FAB + panel
+│   │   ├── Layout.tsx          # wrapper: Sidebar + Header + Outlet + ChatbotWidget
+│   │   ├── Sidebar.tsx         # nav (3 trạng thái responsive)
+│   │   ├── Header.tsx          # top bar
+│   │   └── ChatbotWidget.tsx   # FAB + panel chat (RAG)
 │   └── ui/
-│       ├── Badge.tsx
-│       ├── Button.tsx
-│       ├── Card.tsx
-│       ├── ProgressBar.tsx
-│       ├── Tag.tsx
-│       └── index.ts            # Re-export tất cả UI components
-├── index.css                   # Tailwind config + custom theme
-├── App.tsx                     # Router + Layout
-└── main.tsx                    # Entry point
+│       ├── index.tsx           # Badge, ProgressBar, Card, Button, Tag,
+│       │                       #   Skeleton(+Card/List), Spinner, EmptyState
+│       └── Markdown.tsx        # render Markdown (variant chat | article)
+├── index.css                   # @theme tokens + dark mode + utilities
+├── App.tsx                     # Router + ProtectedRoute + Layout
+└── main.tsx                    # entry point
 ```
 
 ---
 
-## 9. Responsive Breakpoints
+## 10. Responsive Breakpoints (Tailwind mặc định)
 
-| Breakpoint | Min Width | Mô tả            |
-|------------|-----------|-------------------|
-| `sm`       | 640px     | Mobile landscape  |
-| `md`       | 768px     | Tablet            |
-| `lg`       | 1024px    | Desktop           |
-| `xl`       | 1280px    | Large desktop     |
-| `2xl`      | 1536px    | Extra large       |
+| Breakpoint | Min width | Ghi chú |
+|------------|-----------|---------|
+| `sm` | 640px | sidebar chuyển sang dạng icon |
+| `md` | 768px | tablet |
+| `lg` | 1024px | sidebar đầy đủ (`w-60`) |
+| `xl` | 1280px | desktop lớn |
+| `2xl` | 1536px | rất lớn |
 
-> **Lưu ý:** Sidebar sẽ collapse thành hamburger menu trên màn hình < `lg` (1024px).
+## 11. Accessibility
 
----
-
-## 10. Accessibility
-
-- Tất cả interactive elements phải có `focus-visible` ring
-- Sử dụng `aria-label` cho icon buttons
-- Contrast ratio tối thiểu 4.5:1 cho text
-- Keyboard navigation support cho sidebar menu
+- Ring focus đỏ toàn cục qua `*:focus-visible` (outline 2px, offset 2px).
+- Icon button có `aria-label`; `Spinner` có `role="status"`; `Skeleton` có `aria-hidden`.
+- Contrast tối thiểu 4.5:1 cho text (đỏ `#C8102E` trên nền trắng đạt AA).
+- Sidebar hỗ trợ điều hướng bàn phím; drawer mobile có nút đóng `aria-label`.
