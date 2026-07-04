@@ -12,10 +12,10 @@ interface BadgeProps {
 }
 
 const badgeStyles: Record<BadgeVariant, string> = {
-  success: 'bg-success/10 text-success',
-  warning: 'bg-warning/10 text-warning',
-  danger: 'bg-danger/10 text-danger',
-  info: 'bg-info/10 text-info',
+  success: 'bg-success/10 text-success border border-success/20',
+  warning: 'bg-warning/10 text-warning border border-warning/20',
+  danger: 'bg-danger/10 text-danger border border-danger/20',
+  info: 'bg-info/10 text-info border border-info/20',
 };
 
 export const Badge: React.FC<BadgeProps> = ({ variant, children, className = '' }) => (
@@ -88,10 +88,8 @@ export const Card: React.FC<CardProps> = ({
   hover = false,
 }) => (
   <div
-    className={`rounded-xl border border-border bg-surface shadow-sm ${cardPaddingMap[padding]} ${
-      hover
-        ? 'cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md'
-        : ''
+    className={`rounded-2xl border border-border bg-surface shadow-soft ${cardPaddingMap[padding]} transition-all duration-300 ${
+      hover ? 'cursor-pointer hover-lift' : ''
     } ${className}`}
   >
     {children}
@@ -114,11 +112,11 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const buttonVariantMap: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary text-white hover:bg-primary-dark active:bg-primary-dark shadow-sm hover:shadow-md',
+    'bg-gradient-to-r from-primary to-primary-dark text-white hover:shadow-glow-primary hover:-translate-y-0.5 shadow-soft border border-transparent',
   outline:
-    'border-2 border-primary text-primary hover:bg-primary/5 active:bg-primary/10',
+    'border-2 border-primary/20 text-primary hover:border-primary hover:bg-primary/5 hover:-translate-y-0.5 shadow-sm',
   ghost:
-    'text-text-secondary hover:bg-gray-100 active:bg-gray-200',
+    'text-text-secondary hover:bg-black/5 hover:text-text-primary',
 };
 
 const buttonSizeMap: Record<ButtonSize, string> = {
@@ -137,7 +135,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => (
   <button
-    className={`inline-flex items-center justify-center rounded-lg font-medium transition-all duration-150 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${buttonVariantMap[variant]} ${buttonSizeMap[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
+    className={`inline-flex items-center justify-center rounded-xl font-medium transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 active-press ${buttonVariantMap[variant]} ${buttonSizeMap[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
     {...props}
   >
     {icon && <span className="flex-shrink-0">{icon}</span>}

@@ -56,13 +56,13 @@ const Header: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface px-4 shadow-sm sm:h-16 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/20 glass px-4 shadow-soft sm:h-16 sm:px-6 transition-all duration-300">
       {/* Left: hamburger + breadcrumb */}
       <div className="flex items-center gap-2 text-sm">
         {/* Hamburger — mobile only */}
         <button
           onClick={toggleMobile}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-gray-100 hover:text-text-primary sm:hidden"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-all hover:bg-black/5 hover:text-text-primary sm:hidden active-press"
           aria-label="Mở menu"
         >
           <Menu className="h-5 w-5" />
@@ -85,18 +85,18 @@ const Header: React.FC = () => {
       {/* Right: actions */}
       <div className="flex items-center gap-2 sm:gap-3">
         <button
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-gray-100 hover:text-text-primary"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-all hover:bg-black/5 hover:text-primary active-press"
           aria-label="Tìm kiếm"
         >
           <Search className="h-4.5 w-4.5" />
         </button>
 
         <button
-          className="relative flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-gray-100 hover:text-text-primary"
+          className="relative flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-all hover:bg-black/5 hover:text-primary active-press"
           aria-label="Thông báo"
         >
           <Bell className="h-4.5 w-4.5" />
-          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary ring-2 ring-surface" />
+          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary ring-2 ring-white animate-pulse" />
         </button>
 
         <div className="h-6 w-px bg-border hidden sm:block" />
@@ -105,10 +105,10 @@ const Header: React.FC = () => {
         <div className="relative" ref={dropdownRef}>
           <button 
             onClick={() => setShowDropdown(!showDropdown)}
-            className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-gray-50 sm:px-2 cursor-pointer" 
+            className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition-all hover:bg-black/5 sm:px-2 cursor-pointer active-press group" 
             aria-label="Tài khoản"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-dark text-xs font-bold text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-dark text-xs font-bold text-white shadow-soft transition-transform group-hover:scale-105">
               {user ? getInitials(user.full_name) : 'US'}
             </div>
             <span className="hidden text-sm font-medium text-text-primary sm:inline">
@@ -117,7 +117,7 @@ const Header: React.FC = () => {
           </button>
 
           {showDropdown && (
-            <div className="absolute right-0 mt-2 w-52 rounded-xl border border-border bg-surface py-1 shadow-lg z-50 animate-fadeIn">
+            <div className="absolute right-0 mt-2 w-52 rounded-2xl border border-white/20 glass-panel py-1 shadow-hover z-50 animate-fade-in-up">
               <div className="px-4 py-2 border-b border-border">
                 <p className="text-sm font-semibold text-text-primary truncate">{user?.full_name}</p>
                 <p className="text-xs text-text-secondary truncate">{user?.email}</p>

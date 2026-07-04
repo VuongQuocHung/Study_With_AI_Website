@@ -209,10 +209,10 @@ function TaskItem({ task, onToggle, onStart }: TaskItemProps) {
 
   return (
     <div
-      className={`group flex items-center gap-3 rounded-xl border p-3.5 transition-all duration-200 ${
+      className={`group flex items-center gap-3 rounded-2xl border p-3.5 transition-all duration-300 ${
         isCompleted
-          ? 'border-border/50 bg-gray-50/50'
-          : 'border-border bg-white hover:shadow-sm hover:border-primary/20'
+          ? 'border-border/50 bg-gray-50/50 opacity-70'
+          : 'border-border bg-white hover:shadow-soft hover:border-primary/20 hover:-translate-y-0.5'
       }`}
     >
       {/* Checkbox */}
@@ -382,8 +382,8 @@ export default function DashboardPage() {
       {/* ═══════════════════════════════════════════════════
           ROW 1 — Welcome + Stats
          ═══════════════════════════════════════════════════ */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+      <div className="animate-fade-in-up">
+        <h1 className="text-3xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-primary to-primary-dark pb-1">
           {getGreeting()}, {fullName} 👋
         </h1>
         <p className="mt-1 text-sm text-text-secondary leading-relaxed">
@@ -562,9 +562,9 @@ export default function DashboardPage() {
       {/* ═══════════════════════════════════════════════════
           ROW 3 — Topic Progress (60%) + Calendar (40%)
          ═══════════════════════════════════════════════════ */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         {/* ── Left: Topic progress cards (2×3 grid) ── */}
-        <div className="lg:col-span-3">
+        <div className="xl:col-span-3">
           <Card padding="lg">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold tracking-tight text-text-primary">
@@ -590,12 +590,12 @@ export default function DashboardPage() {
                 <p className="text-xs text-text-secondary">Hãy làm bài đánh giá để xem tiến độ môn học.</p>
               </div>
             ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
               {courseProgress.map((course) => (
                 <button
                   key={course.course_id}
                   onClick={() => navigate('/study-plan')}
-                  className="group flex items-center gap-3 rounded-xl border border-border p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/20 bg-white"
+                  className="group flex items-center gap-3 rounded-2xl border border-border p-3.5 text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-soft hover:border-primary/20 bg-white"
                 >
                   <DonutProgress value={course.progress} />
                   <div className="min-w-0 flex-1">
@@ -627,7 +627,7 @@ export default function DashboardPage() {
         </div>
 
         {/* ── Right: Calendar + Upcoming ── */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="xl:col-span-2 space-y-6">
           {/* Mini Calendar */}
           <Card padding="lg">
             <MiniCalendar />
@@ -670,7 +670,7 @@ export default function DashboardPage() {
                 <div
                   key={exam.id}
                   onClick={() => navigate(`/exam-history/${exam.id}`)}
-                  className="flex-shrink-0 w-56 rounded-xl border border-border bg-white p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/20 cursor-pointer"
+                  className="flex-shrink-0 w-56 rounded-2xl border border-border bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-soft hover:border-primary/20 cursor-pointer"
                 >
                   {/* Điểm số dạng tròn */}
                   <div className={`inline-flex items-center justify-center h-10 w-10 rounded-full ${scoreBg} mb-2`}>

@@ -49,10 +49,10 @@ export default function HomePage() {
   }, [courseProgress]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in-up">
       {/* Welcome */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+        <h1 className="text-3xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-primary to-primary-dark pb-1">
           Xin chào, {fullName} 👋
         </h1>
         <p className="mt-1 text-sm text-text-secondary leading-relaxed">
@@ -64,8 +64,8 @@ export default function HomePage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {statsData.map((s) => (
           <Card key={s.label} hover>
-            <div className="flex items-center gap-4">
-              <div className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gray-50 ${s.color}`}>
+            <div className="flex items-center gap-4 group">
+              <div className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-gray-50 to-gray-100 ${s.color} shadow-sm group-hover:scale-110 transition-transform duration-300`}>
                 {s.icon}
               </div>
               <div>
@@ -98,7 +98,7 @@ export default function HomePage() {
         ) : (
           <div className="space-y-4">
             {courseProgress.map((c) => (
-              <div key={c.course_id} className="flex items-center gap-4 rounded-lg border border-border p-4 transition-colors hover:bg-gray-50/50">
+              <div key={c.course_id} className="flex items-center gap-4 rounded-2xl border border-border bg-white p-4 transition-all duration-300 hover:shadow-soft hover:border-primary/20 hover:-translate-y-0.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-xl">{c.icon}</span>
