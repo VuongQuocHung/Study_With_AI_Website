@@ -1,15 +1,17 @@
 const express = require('express');
 const multer = require('multer');
 const controller = require('../controllers/document.controller');
-const { requireAuth } = require('../middlewares/auth.middleware');
-const { upload, MAX_PDF_SIZE } = require('../middlewares/upload.middleware');
+const { requireAuth } = require('../middleware/auth.middleware');
+const { requireRole } = require('../middleware/role.middleware');
+const { upload, MAX_PDF_SIZE } = require('../middleware/upload.middleware');
 
 const router = express.Router();
 
 router.use(requireAuth);
 router.get('/:id/download', controller.downloadDocument);
 router.get('/:scope', controller.listDocuments);
-router.post('/:scope', upload.single('file'), controller.createDocument);
+router.post('/teacher', requireRole('teacher'), upload.single('file'), controller.createDocument);
+router.post('/student', upload.single('file'), controller.createDocument);
 router.delete('/:id', controller.deleteDocument);
 
 router.use((error, _req, res, next) => {

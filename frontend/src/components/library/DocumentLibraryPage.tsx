@@ -46,6 +46,7 @@ export default function DocumentLibraryPage({ scope, title, description, accent 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isBlue = accent === 'blue';
+  const canUpload = scope !== 'teacher' || user?.role === 'teacher';
   const accentText = isBlue ? 'text-secondary' : 'text-primary';
   const accentBg = isBlue ? 'bg-secondary hover:bg-secondary-dark' : 'bg-primary hover:bg-primary-dark';
   const accentSoft = isBlue ? 'bg-secondary/10 text-secondary' : 'bg-primary/10 text-primary';
@@ -162,9 +163,15 @@ export default function DocumentLibraryPage({ scope, title, description, accent 
           <h1 className="text-3xl font-bold tracking-tight text-text-primary">{title}</h1>
           <p className="mt-1 text-sm text-text-secondary">{description}</p>
         </div>
-        <button onClick={openUpload} className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm ${accentBg}`}>
-          <Plus className="h-4 w-4" /> Upload PDF
-        </button>
+        {canUpload ? (
+          <button onClick={openUpload} className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm ${accentBg}`}>
+            <Plus className="h-4 w-4" /> Upload PDF
+          </button>
+        ) : (
+          <span className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text-secondary">
+            Chỉ giáo viên được upload
+          </span>
+        )}
       </div>
 
       {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-xl border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger">
