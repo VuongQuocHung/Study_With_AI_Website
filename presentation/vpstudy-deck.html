@@ -1,0 +1,559 @@
+<title>VPStudy - Demo Day</title>
+<style>
+  :root{
+    --navy-900:#0C1626; --navy-850:#0E1A2B; --navy-800:#101F33;
+    --navy-700:#152741; --navy-650:#1A2E4C; --navy-600:#22375A;
+    --paper:#F6F8FB; --paper-2:#FFFFFF; --line:#E5EBF1;
+    --ink:#17293B; --ink-2:#39506A; --muted:#5E7086;
+    --wht-1:rgba(255,255,255,.92); --wht-2:rgba(255,255,255,.66); --wht-3:rgba(255,255,255,.42);
+    --teal:#1FB6C9; --teal-2:#37D0E2; --violet:#7B6CF2; --green:#2FCB8F; --amber:#F5A524; --coral:#F26D7D;
+    --font-display:Georgia,"Times New Roman",serif;
+    --font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:
+      radial-gradient(120% 90% at 85% -10%, #14263f 0%, transparent 55%),
+      radial-gradient(90% 80% at -10% 110%, #14263f 0%, transparent 55%),
+      var(--navy-900);
+    font-family:var(--font-sans); color:var(--ink);
+    display:flex; align-items:center; justify-content:center;
+    min-height:100%; overflow:hidden;
+  }
+
+  /* ---------- Stage / scaling ---------- */
+  .stage{
+    position:relative;
+    width:min(95.5vw, 169.7vh);
+    aspect-ratio:16/9;
+    container-type:inline-size;
+    border-radius:1.4cqw;
+    overflow:hidden;
+    box-shadow:0 3.5cqw 9cqw -3cqw rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.05);
+  }
+  .slide{
+    position:absolute; inset:0;
+    padding:5.4cqw 5.8cqw 4.8cqw;
+    display:flex; flex-direction:column;
+    opacity:0; visibility:hidden;
+    transform:translateX(2.2cqw);
+    transition:opacity .45s ease, transform .45s ease, visibility .45s;
+  }
+  .slide.is-active{opacity:1; visibility:visible; transform:none}
+  .slide.is-prev{transform:translateX(-2.2cqw)}
+  @media (prefers-reduced-motion:reduce){
+    .slide{transition:opacity .2s ease; transform:none!important}
+  }
+
+  /* light vs dark slide grounds */
+  .slide.light{background:var(--paper)}
+  .slide.dark{background:
+      radial-gradient(110% 130% at 88% -20%, #16304f 0%, transparent 52%),
+      radial-gradient(90% 120% at -8% 118%, #17233b 0%, transparent 55%),
+      var(--navy-850); color:var(--wht-1)}
+
+  /* ---------- Shared type ---------- */
+  .eyebrow{font-size:1.18cqw; font-weight:800; letter-spacing:.2em; text-transform:uppercase;
+    color:var(--teal); margin:0 0 1.7cqw}
+  .eyebrow.violet{color:var(--violet)} .eyebrow.green{color:var(--green)}
+  .eyebrow.amber{color:var(--amber)} .eyebrow.coral{color:var(--coral)}
+  h1.title{font-family:var(--font-display); font-weight:700; color:inherit;
+    font-size:4.05cqw; line-height:1.08; margin:0; text-wrap:balance; letter-spacing:-.01em}
+  .lede{font-size:1.62cqw; line-height:1.55; color:var(--ink-2); margin:1.5cqw 0 0; max-width:64cqw}
+  .dark .lede{color:var(--wht-2)}
+  .subhead{font-style:italic; color:var(--muted); font-size:1.55cqw; margin:.9cqw 0 0}
+
+  .foot{position:absolute; left:5.8cqw; right:5.8cqw; bottom:2.6cqw;
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:1.05cqw; color:var(--muted); letter-spacing:.02em}
+  .dark .foot{color:var(--wht-3)}
+  .foot .pg{font-variant-numeric:tabular-nums}
+
+  /* ---------- Icon tiles ---------- */
+  .ico{width:5.6cqw; height:5.6cqw; border-radius:1.5cqw; display:grid; place-items:center;
+    box-shadow:0 1.4cqw 2.6cqw -1.2cqw rgba(0,0,0,.45)}
+  .ico svg{width:3cqw; height:3cqw; stroke:#fff; stroke-width:1.85; fill:none;
+    stroke-linecap:round; stroke-linejoin:round}
+  .bg-teal{background:linear-gradient(150deg,#25c3d6,#159bad)}
+  .bg-violet{background:linear-gradient(150deg,#8b7cf6,#6a58e6)}
+  .bg-green{background:linear-gradient(150deg,#3ad79c,#22ab7c)}
+  .bg-amber{background:linear-gradient(150deg,#f8b542,#e8930f)}
+  .bg-coral{background:linear-gradient(150deg,#f67d8c,# e85667)}
+  .bg-coral{background:linear-gradient(150deg,#f67d8c,#e85667)}
+  .bg-blue{background:linear-gradient(150deg,#5b8cf0,#3f6fe0)}
+
+  /* ---------- Cards ---------- */
+  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:2.4cqw; margin-top:3.4cqw}
+  .grid2{display:grid; grid-template-columns:repeat(2,1fr); gap:2.6cqw; margin-top:3.4cqw}
+  .card{background:var(--paper-2); border:1px solid var(--line); border-radius:1.7cqw;
+    padding:2.7cqw 2.5cqw; box-shadow:0 1.8cqw 3.4cqw -2cqw rgba(23,41,59,.16)}
+  .card h3{font-family:var(--font-display); font-weight:700; font-size:2cqw; margin:2.3cqw 0 1.2cqw; color:var(--ink)}
+  .card p{font-size:1.42cqw; line-height:1.6; color:var(--muted); margin:0}
+
+  .card.dk{background:var(--navy-700); border-color:rgba(255,255,255,.08);
+    box-shadow:0 1.8cqw 3.4cqw -2cqw rgba(0,0,0,.5)}
+  .card.dk h3{color:var(--wht-1)} .card.dk p{color:var(--wht-2)}
+
+  /* ---------- Title slide ---------- */
+  .brandrow{display:flex; align-items:center; gap:1.5cqw; margin-bottom:auto}
+  .logo{width:5.4cqw; height:5.4cqw; border-radius:1.4cqw; background:linear-gradient(150deg,#25c3d6,#159bad);
+    display:grid; place-items:center; box-shadow:0 1.6cqw 3cqw -1cqw rgba(31,182,201,.6)}
+  .logo svg{width:3.1cqw; height:3.1cqw; stroke:#fff; stroke-width:1.7; fill:none; stroke-linecap:round; stroke-linejoin:round}
+  .kicker{font-size:1.28cqw; font-weight:800; letter-spacing:.24em; text-transform:uppercase; color:var(--wht-2)}
+  .hero-name{font-family:var(--font-display); font-weight:700; font-size:8.4cqw; line-height:1;
+    letter-spacing:-.015em; margin:0; color:#fff}
+  .hero-name .vp{color:var(--teal-2)}
+  .hero-sub{font-size:1.72cqw; line-height:1.55; color:var(--wht-2); margin:2cqw 0 0; max-width:66cqw}
+  .pill{display:inline-flex; align-items:center; gap:1cqw; padding:1.15cqw 1.9cqw; border-radius:99cqw;
+    border:1.5px solid var(--teal); color:var(--teal-2); font-weight:700; font-size:1.45cqw; letter-spacing:.01em}
+  .pill svg{width:1.8cqw; height:1.8cqw; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round}
+  .title-cta{display:flex; align-items:flex-end; justify-content:space-between; gap:2cqw; margin-top:3.2cqw}
+  .subjects-mini{display:flex; flex-wrap:wrap; gap:.8cqw; max-width:52cqw}
+  .chip-s{font-size:1.18cqw; color:var(--wht-2); border:1px solid rgba(255,255,255,.16);
+    padding:.7cqw 1.2cqw; border-radius:99cqw; background:rgba(255,255,255,.04)}
+
+  /* header block for content slides */
+  .head{margin-bottom:.4cqw}
+
+  /* ---------- Solution: feature list + example ---------- */
+  .split{display:grid; grid-template-columns:1.05fr 1fr; gap:3.6cqw; margin-top:3cqw; align-items:center}
+  .feat{display:flex; gap:1.9cqw; align-items:flex-start; margin-bottom:2.8cqw}
+  .feat:last-child{margin-bottom:0}
+  .feat .ico{width:4.7cqw; height:4.7cqw; border-radius:1.25cqw; flex:none}
+  .feat .ico svg{width:2.5cqw; height:2.5cqw}
+  .feat h3{font-family:var(--font-display); font-weight:700; font-size:1.95cqw; margin:.3cqw 0 .7cqw; color:var(--ink)}
+  .feat p{font-size:1.4cqw; line-height:1.55; color:var(--muted); margin:0}
+  .example{background:var(--navy-800); border-radius:1.9cqw; padding:3cqw; color:var(--wht-1);
+    box-shadow:0 2.2cqw 4.4cqw -2cqw rgba(0,0,0,.4)}
+  .example .lbl{font-size:1.12cqw; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:var(--wht-3); margin:0 0 1.8cqw}
+  .topic-name{font-family:var(--font-display); font-size:2.15cqw; margin:0 0 1.5cqw}
+  .meter{height:1.5cqw; border-radius:99cqw; background:rgba(255,255,255,.1); overflow:hidden}
+  .meter > i{display:block; height:100%; width:42%; border-radius:99cqw;
+    background:linear-gradient(90deg,var(--coral),var(--amber))}
+  .meter-row{display:flex; justify-content:space-between; font-size:1.28cqw; margin:1.1cqw 0 0}
+  .meter-row .st{color:var(--coral); font-weight:700}
+  .exline{display:flex; gap:1cqw; align-items:flex-start; font-size:1.35cqw; color:var(--wht-2); margin-top:1.9cqw; line-height:1.45}
+  .exline b{color:#fff; font-weight:700}
+  .exarrow{color:var(--teal-2); font-weight:800; flex:none}
+
+  /* ---------- Steps (architecture) ---------- */
+  .steps-wrap{display:grid; grid-template-columns:1.15fr 1fr; gap:3.6cqw; margin-top:2.8cqw; align-items:center}
+  .step{display:flex; gap:1.8cqw; align-items:flex-start; position:relative; padding-bottom:2.1cqw}
+  .step:last-child{padding-bottom:0}
+  .step .num{width:3.6cqw; height:3.6cqw; border-radius:99cqw; flex:none; color:#fff; font-weight:800;
+    font-size:1.6cqw; display:grid; place-items:center; box-shadow:0 1cqw 2cqw -.8cqw rgba(0,0,0,.4)}
+  .step:not(:last-child) .num::after{content:""; position:absolute; left:1.78cqw; top:3.9cqw; bottom:.2cqw;
+    width:2px; background:linear-gradient(var(--line),transparent)}
+  .step h3{font-family:var(--font-display); font-weight:700; font-size:1.8cqw; margin:.35cqw 0 .55cqw; color:var(--ink)}
+  .step p{font-size:1.32cqw; line-height:1.5; color:var(--muted); margin:0}
+  .why{background:var(--navy-800); border-radius:1.9cqw; padding:2.9cqw 2.7cqw; color:var(--wht-1);
+    box-shadow:0 2.2cqw 4.4cqw -2cqw rgba(0,0,0,.4)}
+  .why .lbl{font-size:1.12cqw; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:var(--wht-3); margin:0 0 2cqw}
+  .why-item{display:flex; gap:1.3cqw; align-items:flex-start; margin-bottom:2cqw}
+  .why-item:last-child{margin-bottom:0}
+  .chk{width:2.6cqw; height:2.6cqw; border-radius:99cqw; background:rgba(47,203,143,.16); display:grid; place-items:center; flex:none}
+  .chk svg{width:1.5cqw; height:1.5cqw; stroke:var(--green); stroke-width:2.4; fill:none; stroke-linecap:round; stroke-linejoin:round}
+  .why-item p{font-size:1.35cqw; line-height:1.45; color:var(--wht-2); margin:.15cqw 0 0}
+
+  /* ---------- Tech grid (6) ---------- */
+  .grid6{display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(2,1fr); gap:2.2cqw; margin-top:3cqw}
+  .tcard{position:relative; background:var(--paper-2); border:1px solid var(--line); border-radius:1.6cqw;
+    padding:2.3cqw 2.3cqw; box-shadow:0 1.6cqw 3cqw -2cqw rgba(23,41,59,.14); overflow:hidden}
+  .tcard .bignum{position:absolute; top:1.4cqw; right:2cqw; font-family:var(--font-display); font-weight:700;
+    font-size:4.2cqw; color:rgba(23,41,59,.07); line-height:1}
+  .tcard .ico{width:4.6cqw; height:4.6cqw; border-radius:1.25cqw}
+  .tcard .ico svg{width:2.5cqw; height:2.5cqw}
+  .tcard h3{font-family:var(--font-display); font-weight:700; font-size:1.85cqw; margin:1.8cqw 0 .8cqw; color:var(--ink)}
+  .tcard p{font-size:1.28cqw; line-height:1.5; color:var(--muted); margin:0}
+
+  /* ---------- Traction stats bar ---------- */
+  .statbar{margin-top:2.6cqw; background:var(--navy-800); border-radius:1.6cqw; padding:2.6cqw 3cqw;
+    display:grid; grid-template-columns:repeat(3,1fr)}
+  .stat{display:flex; align-items:center; gap:1.6cqw; padding-left:2.4cqw}
+  .stat + .stat{border-left:1px solid rgba(255,255,255,.1)}
+  .stat:first-child{padding-left:0}
+  .stat .big{font-family:var(--font-display); font-weight:700; font-size:4.4cqw; line-height:1; font-variant-numeric:tabular-nums}
+  .stat .lb{font-size:1.35cqw; line-height:1.35; color:var(--wht-2)}
+  .stat.t .big{color:var(--teal-2)} .stat.v .big{color:var(--violet)} .stat.g .big{color:var(--green)}
+
+  /* market cards */
+  .mcard{position:relative}
+  .mcard .bignum{position:absolute; top:1.6cqw; right:2.2cqw; font-family:var(--font-display); font-weight:700;
+    font-size:4.6cqw; color:rgba(23,41,59,.07)}
+  .mcard .tag{display:inline-block; margin-top:2cqw; font-size:1.35cqw; font-weight:700; padding:1cqw 1.8cqw; border-radius:99cqw}
+  .tag.teal{background:rgba(31,182,201,.12); color:#12889a}
+  .tag.violet{background:rgba(123,108,242,.14); color:#5a49d8}
+  .banner{margin-top:2.6cqw; background:var(--navy-800); border-radius:1.5cqw; padding:2.2cqw 2.8cqw;
+    display:flex; align-items:center; gap:1.8cqw}
+  .banner .ico{width:4cqw; height:4cqw; border-radius:1.1cqw; flex:none}
+  .banner .ico svg{width:2.2cqw; height:2.2cqw}
+  .banner p{font-family:var(--font-display); font-size:1.75cqw; color:#fff; margin:0; line-height:1.35}
+
+  /* team */
+  .tm{display:flex; flex-direction:column; align-items:center; text-align:center}
+  .avatar{width:8.4cqw; height:8.4cqw; border-radius:99cqw; display:grid; place-items:center; color:#fff;
+    font-family:var(--font-display); font-weight:700; font-size:3cqw; margin-top:.6cqw;
+    box-shadow:0 1.8cqw 3.4cqw -1.4cqw rgba(0,0,0,.35)}
+  .av-teal{background:linear-gradient(150deg,#25c3d6,#159bad)}
+  .av-green{background:linear-gradient(150deg,#3ad79c,#22ab7c)}
+  .av-violet{background:linear-gradient(150deg,#8b7cf6,#6a58e6)}
+  .tm h3{font-family:var(--font-display); font-weight:700; font-size:2cqw; margin:2.2cqw 0 .7cqw; color:var(--ink)}
+  .tm .role{font-size:1.32cqw; font-weight:700; margin:0}
+  .tm .role.teal{color:#12889a} .tm .role.green{color:#1c9e73} .tm .role.violet{color:#5a49d8}
+  .tm .sid{font-size:1.28cqw; color:var(--muted); margin:2cqw 0 0; font-variant-numeric:tabular-nums; letter-spacing:.02em}
+
+  /* CTA */
+  .cta-bottom{display:flex; align-items:center; justify-content:space-between; margin-top:auto; gap:2cqw}
+  .thanks{font-family:var(--font-display); font-weight:700; font-size:5.4cqw; color:#fff; margin:0}
+  .subjects-chip-row{display:flex; flex-wrap:wrap; gap:1cqw; margin-top:3.2cqw}
+  .chip{display:inline-flex; align-items:center; gap:.9cqw; background:var(--navy-700); border:1px solid rgba(255,255,255,.09);
+    border-radius:1.1cqw; padding:1.1cqw 1.6cqw; font-size:1.35cqw; color:var(--wht-1); font-weight:600}
+  .chip i{width:1cqw; height:1cqw; border-radius:99cqw; display:inline-block}
+
+  /* ---------- Nav ---------- */
+  .progress{position:fixed; top:0; left:0; height:3px; background:linear-gradient(90deg,var(--teal),var(--teal-2));
+    width:0; transition:width .4s ease; z-index:10}
+  .nav{position:fixed; bottom:1.6vh; left:50%; transform:translateX(-50%); z-index:10;
+    display:flex; align-items:center; gap:14px; background:rgba(12,22,38,.72); backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.12); border-radius:99px; padding:7px 10px}
+  .nav button{width:34px; height:34px; border-radius:99px; border:none; cursor:pointer; color:#fff;
+    background:rgba(255,255,255,.08); font-size:16px; display:grid; place-items:center; transition:background .15s}
+  .nav button:hover{background:rgba(255,255,255,.2)}
+  .nav button:disabled{opacity:.35; cursor:default}
+  .nav .count{color:#fff; font-size:13px; font-variant-numeric:tabular-nums; letter-spacing:.05em; min-width:52px; text-align:center}
+  .dots{display:flex; gap:7px; padding:0 6px}
+  .dots i{width:7px; height:7px; border-radius:99px; background:rgba(255,255,255,.25); cursor:pointer; transition:all .2s}
+  .dots i.on{background:var(--teal-2); width:20px}
+  .nav :focus-visible, .dots i:focus-visible{outline:2px solid var(--teal-2); outline-offset:2px}
+  .hint{position:fixed; bottom:1.9vh; right:2vw; z-index:10; color:rgba(255,255,255,.35); font-size:12px}
+  @media (max-width:640px){.hint{display:none}}
+</style>
+
+<div class="progress" id="progress"></div>
+
+<div class="stage" id="stage">
+
+  <!-- 1 · TITLE -->
+  <section class="slide dark is-active" aria-label="Title">
+    <div class="brandrow">
+      <div class="logo"><svg viewBox="0 0 24 24"><path d="M9.5 3.5A3 3 0 0 0 6.5 6.5 3 3 0 0 0 5 9a3 3 0 0 0 0 6 3 3 0 0 0 1.5 2.5 3 3 0 0 0 3 3zM14.5 3.5a3 3 0 0 1 3 3A3 3 0 0 1 19 9a3 3 0 0 1 0 6 3 3 0 0 1-1.5 2.5 3 3 0 0 1-3 3z"/><path d="M9.5 3.5v17M14.5 3.5v17M6.5 9h3M14.5 9h3M6 15h3.5M14.5 15H18"/></svg></div>
+      <div class="kicker">AI20K Build · Cohort 2 &nbsp;-&nbsp; Demo Day</div>
+    </div>
+
+    <h1 class="hero-name"><span class="vp">VP</span>Study</h1>
+    <p class="hero-sub">Vin Practice Study - nền tảng <b style="color:#fff;font-weight:700">AI ôn tập thích nghi</b>: đo năng lực theo từng chủ đề, lập lịch ôn đúng lúc và sinh nội dung đúng chỗ yếu thay vì học dồn và ôn lan man.</p>
+
+    <div class="title-cta">
+      <div class="subjects-mini">
+        <span class="chip-s">Cấu trúc dữ liệu &amp; Giải thuật</span>
+        <span class="chip-s">Cơ sở dữ liệu</span>
+        <span class="chip-s">Mạng máy tính</span>
+        <span class="chip-s">Hệ điều hành</span>
+        <span class="chip-s">Lập trình hướng đối tượng</span>
+      </div>
+      <div class="pill"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.6 3 14.4 0 18M12 3c-3 3.6-3 14.4 0 18"/></svg>c2-app-164.onrender.com</div>
+    </div>
+
+    <div class="foot"><span>Team C2-App-164 · AI20K Build Cohort 2</span><span class="pg">01 / 10</span></div>
+  </section>
+
+  <!-- 2 · PROBLEM -->
+  <section class="slide light" aria-label="Vấn đề">
+    <div class="head">
+      <p class="eyebrow coral">01 · Vấn đề</p>
+      <h1 class="title">Ôn thi kém hiệu quả - điểm số không chỉ ra chỗ yếu</h1>
+      <p class="subhead">Ba thói quen phổ biến khiến sinh viên tốn thời gian mà vẫn không an tâm.</p>
+    </div>
+    <div class="grid3">
+      <div class="card">
+        <div class="ico bg-coral"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></div>
+        <h3>Học dồn phút chót</h3>
+        <p>Nhồi nhét ngay trước kỳ thi khiến kiến thức chỉ ở trí nhớ ngắn hạn - thi xong là quên, căng thẳng và mệt mỏi.</p>
+      </div>
+      <div class="card">
+        <div class="ico bg-amber"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.3" fill="#fff" stroke="none"/></svg></div>
+        <h3>Ôn lan man, không trọng tâm</h3>
+        <p>Không biết mình yếu chủ đề nào nên ôn dàn trải, ôn lại cả phần đã chắc.</p>
+      </div>
+      <div class="card">
+        <div class="ico bg-violet"><svg viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M8 3v3l4 4 4-4V3M8 21v-3l4-4 4 4v3"/></svg></div>
+        <h3>Quên do không ôn lại đúng lúc</h3>
+        <p>Không ai nhắc ôn lại vào thời điểm tối ưu theo đường cong lãng quên, nên kiến thức rơi rụng dần.</p>
+      </div>
+    </div>
+    <div class="foot"><span>VPStudy · Vin Practice Study</span><span class="pg">02 / 10</span></div>
+  </section>
+
+  <!-- 3 · SOLUTION -->
+  <section class="slide light" aria-label="Giải pháp">
+    <div class="head">
+      <p class="eyebrow">02 · Giải pháp</p>
+      <h1 class="title">Ôn thích nghi ở mức từng chủ đề</h1>
+    </div>
+    <div class="split">
+      <div>
+        <div class="feat">
+          <div class="ico bg-teal"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4.5-3.5"/><circle cx="12" cy="16" r="1.4" fill="#fff" stroke="none"/></svg></div>
+          <div><h3>Đo năng lực yếu (BKT)</h3><p>Bayesian Knowledge Tracing cập nhật xác suất thành thạo P(L) từng topic sau mỗi câu trả lời - phân loại Yếu / TB / Tốt / Thành thạo.</p></div>
+        </div>
+        <div class="feat">
+          <div class="ico bg-violet"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3M9 14l2 2 4-4"/></svg></div>
+          <div><h3>Lập lịch ôn khoa học (FSRS)</h3><p>Free Spaced Repetition Scheduler tính ngày ôn lại theo forgetting curve - nhắc đúng lúc sắp quên, không ép lịch topic đã chắc.</p></div>
+        </div>
+        <div class="feat">
+          <div class="ico bg-green"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9.5 13.8 11.4 12 16l-1.8-4.6L5.5 9.5l4.7-1.9z"/><path d="M18.5 15l.7 1.7 1.8.8-1.8.8-.7 1.7-.7-1.7-1.8-.8 1.8-.8z"/></svg></div>
+          <div><h3>Nội dung ôn thích nghi (RAG)</h3><p>Retrieve giáo trình rồi sinh: 1 bài lý thuyết + 10 flashcard + 1 mini quiz đúng topic, độ khó bám mức nắm vững hiện tại.</p></div>
+        </div>
+      </div>
+      <div class="example">
+        <p class="lbl">Ví dụ - một topic cần ôn</p>
+        <h3 class="topic-name">Cây nhị phân tìm kiếm</h3>
+        <div class="meter"><i></i></div>
+        <div class="meter-row"><span>P(L) = 42%</span><span class="st">Yếu - cần ôn</span></div>
+        <div class="exline"><span class="exarrow">→</span><span><b>FSRS</b> xếp lịch ôn ngay hôm nay</span></div>
+        <div class="exline"><span class="exarrow">→</span><span><b>RAG</b> sinh lý thuyết + 10 flashcard + mini quiz đúng chủ đề này</span></div>
+        <div class="exline"><span class="exarrow">→</span><span>Làm quiz xong, <b>BKT</b> cập nhật lại P(L)</span></div>
+      </div>
+    </div>
+    <div class="foot"><span>VPStudy · Vin Practice Study</span><span class="pg">03 / 10</span></div>
+  </section>
+
+  <!-- 4 · DEMO -->
+  <section class="slide dark" aria-label="Demo">
+    <div class="head">
+      <p class="eyebrow">Demo · Sản phẩm chạy thật</p>
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:2cqw">
+        <h1 class="title" style="color:#fff">Trải nghiệm tại c2-app-164.onrender.com</h1>
+        <div class="pill" style="flex:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.6 3 14.4 0 18M12 3c-3 3.6-3 14.4 0 18"/></svg>Live demo</div>
+      </div>
+    </div>
+    <div class="grid3">
+      <div class="card dk">
+        <div class="ico bg-teal"><svg viewBox="0 0 24 24"><path d="M7 5h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3V7a2 2 0 0 1 2-2zM9 10h.01M12 10h.01M15 10h.01"/></svg></div>
+        <h3>Đánh giá đầu vào</h3>
+        <p>Bài kiểm tra 50 câu/môn, BKT ước lượng P(L) từng topic ngay từ lần đầu.</p>
+      </div>
+      <div class="card dk">
+        <div class="ico bg-violet"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13"/><circle cx="4" cy="5" r="1.4"/><circle cx="4" cy="12" r="1.4"/><circle cx="4" cy="19" r="1.4"/></svg></div>
+        <h3>Lộ trình ôn tập</h3>
+        <p>Danh sách topic cần ôn (scheduled) và tùy chọn (optional), sắp theo mức nắm vững.</p>
+      </div>
+      <div class="card dk">
+        <div class="ico bg-green"><svg viewBox="0 0 24 24"><path d="M7 4h9l4 4v12H7z"/><path d="M15 4v5h5M10 13h6M10 16.5h4"/></svg></div>
+        <h3>Nội dung &amp; Chatbot</h3>
+        <p>Sinh lý thuyết + flashcard + mini quiz, và chatbot hỏi-đáp RAG theo giáo trình.</p>
+      </div>
+    </div>
+    <div class="subjects-chip-row">
+      <span class="chip"><i style="background:var(--teal)"></i>Cấu trúc dữ liệu &amp; Giải thuật</span>
+      <span class="chip"><i style="background:var(--violet)"></i>Cơ sở dữ liệu</span>
+      <span class="chip"><i style="background:var(--green)"></i>Mạng máy tính</span>
+      <span class="chip"><i style="background:var(--amber)"></i>Hệ điều hành</span>
+      <span class="chip"><i style="background:var(--coral)"></i>Lập trình hướng đối tượng</span>
+    </div>
+    <div class="foot"><span>VPStudy · Vin Practice Study</span><span class="pg">04 / 10</span></div>
+  </section>
+
+  <!-- 5 · ARCHITECTURE / LOOP -->
+  <section class="slide light" aria-label="Kiến trúc">
+    <div class="head">
+      <p class="eyebrow violet">03 · Kiến trúc</p>
+      <h1 class="title">Vòng lặp khép kín: đo → lập lịch → sinh → luyện → đo lại</h1>
+    </div>
+    <div class="steps-wrap">
+      <div>
+        <div class="step"><div class="num bg-teal">1</div><div><h3>Đánh giá đầu vào</h3><p>Sinh viên làm bài 50 câu/môn khi bắt đầu.</p></div></div>
+        <div class="step"><div class="num bg-violet">2</div><div><h3>BKT cập nhật P(L)</h3><p>Mỗi câu trả lời cập nhật xác suất thành thạo từng topic, phân loại 4 mức.</p></div></div>
+        <div class="step"><div class="num bg-green">3</div><div><h3>FSRS lập lịch</h3><p>Tính next review theo forgetting curve; ưu tiên topic yếu, bỏ qua topic đã chắc.</p></div></div>
+        <div class="step"><div class="num bg-amber">4</div><div><h3>RAG sinh nội dung</h3><p>Retrieve giáo trình → LLM sinh lý thuyết + 10 flashcard + mini quiz đúng topic.</p></div></div>
+        <div class="step"><div class="num bg-coral">5</div><div><h3>Luyện tập → ghi ngược vào BKT</h3><p>Kết quả mini quiz cập nhật lại P(L) và điều chỉnh lộ trình theo tiến bộ thật.</p></div></div>
+      </div>
+      <div class="why">
+        <p class="lbl">Vì sao khép kín?</p>
+        <div class="why-item"><span class="chk"><svg viewBox="0 0 24 24"><path d="M4 12l5 5 11-11"/></svg></span><p>Ôn <b style="color:#fff">đúng chỗ yếu</b> thay vì ôn dàn trải cả những phần đã chắc.</p></div>
+        <div class="why-item"><span class="chk"><svg viewBox="0 0 24 24"><path d="M4 12l5 5 11-11"/></svg></span><p>Ôn <b style="color:#fff">đúng lúc</b> theo forgetting curve - chống cả học dồn lẫn ôn thừa.</p></div>
+        <div class="why-item"><span class="chk"><svg viewBox="0 0 24 24"><path d="M4 12l5 5 11-11"/></svg></span><p>Nội dung <b style="color:#fff">bám giáo trình</b> và tự cập nhật theo tiến bộ thực tế.</p></div>
+      </div>
+    </div>
+    <div class="foot"><span>VPStudy · Vin Practice Study</span><span class="pg">05 / 10</span></div>
+  </section>
+
+  <!-- 6 · TECH STACK -->
+  <section class="slide light" aria-label="Công nghệ">
+    <div class="head">
+      <p class="eyebrow">04 · Công nghệ</p>
+      <h1 class="title">Stack công nghệ sử dụng</h1>
+    </div>
+    <div class="grid6">
+      <div class="tcard"><span class="bignum">01</span><div class="ico bg-teal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><ellipse cx="12" cy="12" rx="10" ry="4.2"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(120 12 12)"/></svg></div><h3>Frontend</h3><p>React 19 · TypeScript · Vite · TailwindCSS · Recharts</p></div>
+      <div class="tcard"><span class="bignum">02</span><div class="ico bg-green"><svg viewBox="0 0 24 24"><path d="M6 4h9l4 4v12H6z"/><path d="M15 4v5h5M9 12h6M9 15.5h6M9 8.5h2"/></svg></div><h3>Backend</h3><p>Node.js · Express 5 · MongoDB (Mongoose) · JWT</p></div>
+      <div class="tcard"><span class="bignum">03</span><div class="ico bg-violet"><svg viewBox="0 0 24 24"><path d="M12 3c2.8 1 4.5 3.8 4.5 7.5 0 2-.8 3.8-2 5H9.5c-1.2-1.2-2-3-2-5C7.5 6.8 9.2 4 12 3z"/><path d="M12 8v.01M9.5 16l-1.8 4M14.5 16l1.8 4"/></svg></div><h3>AI Service</h3><p>FastAPI · Python 3.12 · Pydantic</p></div>
+      <div class="tcard"><span class="bignum">04</span><div class="ico bg-amber"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 13.5-4.5M20 5v4h-4M20 13a8 8 0 0 1-13.5 4.5M4 19v-4h4"/></svg></div><h3>AI / ML</h3><p>BKT · FSRS · RAG (retrieval-augmented generation)</p></div>
+      <div class="tcard"><span class="bignum">05</span><div class="ico bg-blue"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></div><h3>LLM &amp; Retrieval</h3><p>OpenAI (LLM + embeddings) · Qdrant · BM25 · Cohere/Jina reranker</p></div>
+      <div class="tcard"><span class="bignum">06</span><div class="ico bg-coral"><svg viewBox="0 0 24 24"><path d="M12 3c2.8 2 4.5 5 4.5 9L14 14H10L7.5 12c0-4 1.7-7 4.5-9zM5 14c-1.4 1.4-2 4.5-2 4.5s3.1-.6 4.5-2M12 8v.01"/></svg></div><h3>DevOps</h3><p>Docker · Docker Compose · GitHub Actions · Render</p></div>
+    </div>
+    <div class="foot"><span>VPStudy · Vin Practice Study</span><span class="pg">06 / 10</span></div>
+  </section>
+
+  <!-- 7 · TRACTION -->
+  <section class="slide light" aria-label="Tiến độ">
+    <div class="head">
+      <p class="eyebrow green">05 · Tiến độ</p>
+      <h1 class="title">Kết quả &amp; tiến độ đã đạt được</h1>
+    </div>
+    <div class="grid3">
+      <div class="card">
+        <div class="ico bg-green"><svg viewBox="0 0 24 24"><path d="M12 3c2.8 2 4.5 5 4.5 9L14 14H10L7.5 12c0-4 1.7-7 4.5-9zM5 14c-1.4 1.4-2 4.5-2 4.5s3.1-.6 4.5-2M12 8v.01"/></svg></div>
+        <h3>Đã deploy</h3>
+        <p>Bản production chạy thật và ổn định tại c2-app-164.onrender.com.</p>
+      </div>
+      <div class="card">
+        <div class="ico bg-teal"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 13.5-4.5M20 5v4h-4M20 13a8 8 0 0 1-13.5 4.5M4 19v-4h4"/></svg></div>
+        <h3>Vòng lặp AI hoàn chỉnh</h3>
+        <p>BKT + FSRS + RAG chạy end-to-end: đo năng lực, lập lịch và sinh nội dung khép kín.</p>
+      </div>
+      <div class="card">
+        <div class="ico bg-violet"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></div>
+        <h3>Data pipeline</h3>
+        <p>Pipeline nhiều bước trích xuất Q&amp;A từ giáo trình bằng LLM, có checkpoint/resume &amp; báo cáo từng stage.</p>
+      </div>
+    </div>
+    <div class="statbar">
+      <div class="stat t"><span class="big">5</span><span class="lb">môn nền tảng ngành CNTT</span></div>
+      <div class="stat v"><span class="big">3</span><span class="lb">thuật toán AI: BKT · FSRS · RAG</span></div>
+      <div class="stat g"><span class="big">50</span><span class="lb">câu đánh giá đầu vào mỗi môn</span></div>
+    </div>
+    <div class="foot"><span>VPStudy · Vin Practice Study</span><span class="pg">07 / 10</span></div>
+  </section>
+
+  <!-- 8 · MARKET -->
+  <section class="slide light" aria-label="Thị trường">
+    <div class="head">
+      <p class="eyebrow amber">06 · Thị trường</p>
+      <h1 class="title">Cùng một vòng lặp, nhiều thị trường</h1>
+    </div>
+    <div class="grid2">
+      <div class="card mcard">
+        <span class="bignum">01</span>
+        <div class="ico bg-teal"><svg viewBox="0 0 24 24"><path d="M3.5 9.5L12 5l8.5 4.5M5 10v7M9 10v7M15 10v7M19 10v7M3.5 20h17"/></svg></div>
+        <h3>Sinh viên đại học CNTT</h3>
+        <p>Hàng trăm nghìn sinh viên cần ôn có trọng tâm, biết chính xác mình yếu chủ đề nào và được nhắc ôn đúng lúc.</p>
+        <span class="tag teal">Người dùng chính</span>
+      </div>
+      <div class="card mcard">
+        <span class="bignum">02</span>
+        <div class="ico bg-violet"><svg viewBox="0 0 24 24"><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M15 9h3a2 2 0 0 1 2 2v10M8 7h.01M11 7h.01M8 11h.01M11 11h.01M8 15h.01M11 15h.01M3 21h18"/></svg></div>
+        <h3>Giảng viên &amp; tự học · mở rộng ngành</h3>
+        <p>Giảng viên theo dõi mức thành thạo của lớp theo topic; sinh viên tự học cần quiz/flashcard bám giáo trình.</p>
+        <span class="tag violet">Mở rộng đa ngành</span>
+      </div>
+    </div>
+    <div class="banner">
+      <div class="ico bg-amber"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.4 1 2.5h6c0-1.1.4-1.9 1-2.5A6 6 0 0 0 12 3z"/></svg></div>
+      <p>Cùng một vòng lặp AI - chỉ cần đổi kho giáo trình là phục vụ được môn/ngành mới.</p>
+    </div>
+    <div class="foot"><span>VPStudy · Vin Practice Study</span><span class="pg">08 / 10</span></div>
+  </section>
+
+  <!-- 9 · TEAM -->
+  <section class="slide light" aria-label="Đội ngũ">
+    <div class="head">
+      <p class="eyebrow violet">07 · Đội ngũ</p>
+      <h1 class="title">Team C2-App-164 - ai làm gì</h1>
+    </div>
+    <div class="grid3">
+      <div class="card tm">
+        <div class="avatar av-teal">ĐT</div>
+        <h3>Nguyễn Thành Đạt</h3>
+        <p class="role teal">AI DevOps Engineer</p>
+        <p class="sid">2A202600831</p>
+      </div>
+      <div class="card tm">
+        <div class="avatar av-green">TG</div>
+        <h3>Nguyễn Trường Giang</h3>
+        <p class="role green">Data Engineer</p>
+        <p class="sid">2A202600792</p>
+      </div>
+      <div class="card tm">
+        <div class="avatar av-violet">HP</div>
+        <h3>Đoàn Hải Phong</h3>
+        <p class="role violet">Software Engineer</p>
+        <p class="sid">2A202600577</p>
+      </div>
+    </div>
+    <div class="foot"><span>VPStudy · Vin Practice Study</span><span class="pg">09 / 10</span></div>
+  </section>
+
+  <!-- 10 · CTA -->
+  <section class="slide dark" aria-label="Lời kêu gọi">
+    <div class="head">
+      <p class="eyebrow">08 · Lời kêu gọi</p>
+      <h1 class="title" style="color:#fff">Cần gì tiếp theo?</h1>
+      <p class="lede">Nhóm rất mong nhận được hỗ trợ để đưa VPStudy tới người dùng thật:</p>
+    </div>
+    <div class="grid3">
+      <div class="card dk">
+        <div class="ico bg-teal"><svg viewBox="0 0 24 24"><path d="M7 5h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3V7a2 2 0 0 1 2-2z"/></svg></div>
+        <h3>Feedback &amp; mentor</h3>
+        <p>Cố vấn chuyên môn và cơ hội pilot với một khoa hoặc một trường có thật.</p>
+      </div>
+      <div class="card dk">
+        <div class="ico bg-violet"><svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/></svg></div>
+        <h3>Tích hợp &amp; kết nối</h3>
+        <p>Kết nối với hệ thống LMS và ngân hàng đề của trường để dùng dữ liệu thật.</p>
+      </div>
+      <div class="card dk">
+        <div class="ico bg-green"><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.4A3.5 3.5 0 0 1 17 18z"/></svg></div>
+        <h3>Hạ tầng</h3>
+        <p>Hỗ trợ hạ tầng LLM &amp; Qdrant để mở rộng quy mô phục vụ.</p>
+      </div>
+    </div>
+    <div class="cta-bottom">
+      <div class="pill"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.6 3 14.4 0 18M12 3c-3 3.6-3 14.4 0 18"/></svg>Trải nghiệm: c2-app-164.onrender.com</div>
+      <p class="thanks">Cảm ơn!</p>
+    </div>
+    <div class="foot"><span>VPStudy · Vin Practice Study</span><span class="pg">10 / 10</span></div>
+  </section>
+
+</div>
+
+<div class="nav" role="navigation" aria-label="Điều hướng slide">
+  <button id="prev" aria-label="Slide trước">‹</button>
+  <span class="count" id="count">01 / 10</span>
+  <div class="dots" id="dots"></div>
+  <button id="next" aria-label="Slide sau">›</button>
+</div>
+<div class="hint">← → để chuyển slide</div>
+
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  const total=slides.length, prog=document.getElementById('progress');
+  const count=document.getElementById('count'), dotsBox=document.getElementById('dots');
+  const prevB=document.getElementById('prev'), nextB=document.getElementById('next');
+  let i=0;
+  slides.forEach((s,k)=>{const d=document.createElement('i'); d.tabIndex=0; d.setAttribute('role','button');
+    d.setAttribute('aria-label','Tới slide '+(k+1)); d.onclick=()=>go(k);
+    d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(k);}}; dotsBox.appendChild(d);});
+  const dots=[...dotsBox.children];
+  const pad=n=>String(n).padStart(2,'0');
+  function go(n){
+    n=Math.max(0,Math.min(total-1,n));
+    slides[i].classList.remove('is-active');
+    slides[i].classList.toggle('is-prev', n>i);
+    i=n;
+    slides[i].classList.remove('is-prev');
+    slides[i].classList.add('is-active');
+    dots.forEach((d,k)=>d.classList.toggle('on',k===i));
+    count.textContent=pad(i+1)+' / '+pad(total);
+    prog.style.width=((i)/(total-1)*100)+'%';
+    prevB.disabled=i===0; nextB.disabled=i===total-1;
+  }
+  prevB.onclick=()=>go(i-1); nextB.onclick=()=>go(i+1);
+  addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();go(i+1);}
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(i-1);}
+    else if(e.key==='Home'){go(0);} else if(e.key==='End'){go(total-1);}
+  });
+  go(0);
+</script>
