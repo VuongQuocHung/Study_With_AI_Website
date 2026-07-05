@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect } fr
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import {
   Home, Map, ClipboardList, LayoutDashboard,
-  FileText, Settings, GraduationCap, ChevronRight, X, LogOut,
+  FileText, Settings, GraduationCap, ChevronRight, ChevronDown, X, LogOut, Book
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -50,8 +50,9 @@ export const SidebarProvider: React.FC<{ children: React.ReactNode }> = ({ child
 // ============================================================
 interface NavItem {
   label: string;
-  path: string;
+  path?: string;
   icon: React.ReactNode;
+  children?: { label: string; path: string }[];
 }
 
 const navItems: NavItem[] = [
@@ -60,6 +61,14 @@ const navItems: NavItem[] = [
   { label: 'Lộ trình ôn tập', path: '/study-plan', icon: <ClipboardList className="h-5 w-5" /> },
   { label: 'Dashboard học tập', path: '/dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
   { label: 'Lịch sử bài thi', path: '/exam-history', icon: <FileText className="h-5 w-5" /> },
+  { 
+    label: 'Thư viện', 
+    icon: <Book className="h-5 w-5" />, 
+    children: [
+      { label: 'Tài liệu hệ thống', path: '/library/system' },
+      { label: 'Tài liệu nhân viên', path: '/library/employee' }
+    ]
+  },
   { label: 'Cài đặt', path: '/settings', icon: <Settings className="h-5 w-5" /> },
 ];
 
@@ -71,6 +80,12 @@ function SidebarContent({ collapsed = false, showClose = false }: { collapsed?: 
   const navigate = useNavigate();
   const { setMobileOpen } = useSidebar();
   const { user, logout } = useAuth();
+
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({});
+  
+  const toggleMenu = (label: string) => {
+    setOpenMenus(prev => ({ ...prev, [label]: !prev[label] }));
+  };
 
   const getInitials = (name: string) => {
     return name
@@ -115,11 +130,65 @@ function SidebarContent({ collapsed = false, showClose = false }: { collapsed?: 
       <nav className="flex-1 overflow-y-auto px-2 py-4 sm:px-3">
         <div className="space-y-1">
           {navItems.map((item) => {
+            if (item.children) {
+              const isOpen = openMenus[item.label];
+              const isChildActive = item.children.some(child => location.pathname === child.path);
+              
+              return (
+                <div key={item.label} className="space-y-1">
+                  <button
+                    onClick={() => toggleMenu(item.label)}
+                    title={collapsed ? item.label : undefined}
+                    className={`w-full group flex items-center justify-between rounded-lg text-sm font-medium transition-all duration-150 active:scale-[0.97] ${
+                      collapsed ? 'justify-center px-2 py-2.5' : 'px-3 py-2.5'
+                    } ${
+                      isChildActive && !isOpen
+                        ? 'bg-primary/10 text-primary'
+                        : 'text-text-secondary hover:bg-gray-50 hover:text-text-primary'
+                    }`}
+                    aria-label={item.label}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className={`flex-shrink-0 transition-colors ${isChildActive ? 'text-primary' : 'text-text-secondary group-hover:text-text-primary'}`}>
+                        {item.icon}
+                      </span>
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </div>
+                    {!collapsed && (
+                      <span className={`flex-shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}>
+                        <ChevronDown className="h-4 w-4 text-text-secondary" />
+                      </span>
+                    )}
+                  </button>
+                  
+                  {/* Children */}
+                  {!collapsed && isOpen && (
+                    <div className="mt-1 space-y-1 pl-10 pr-2">
+                      {item.children.map(child => {
+                        const isAc = location.pathname === child.path;
+                        return (
+                          <Link
+                            key={child.path}
+                            to={child.path}
+                            className={`block rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                              isAc ? 'bg-primary/10 text-primary' : 'text-text-secondary hover:bg-gray-50 hover:text-text-primary'
+                            }`}
+                          >
+                            {child.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
             const isActive = location.pathname === item.path;
             return (
               <Link
                 key={item.path}
-                to={item.path}
+                to={item.path!}
                 title={collapsed ? item.label : undefined}
                 className={`group flex items-center rounded-lg text-sm font-medium transition-all duration-150 active:scale-[0.97] ${
                   collapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'
