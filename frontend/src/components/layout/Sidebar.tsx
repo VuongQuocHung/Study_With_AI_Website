@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect } fr
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import {
   Home, Map, ClipboardList, LayoutDashboard,
-  FileText, Settings, GraduationCap, ChevronRight, X, LogOut,
+  FileText, Settings, GraduationCap, ChevronRight, X, LogOut, Library,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -60,6 +60,7 @@ const navItems: NavItem[] = [
   { label: 'Lộ trình ôn tập', path: '/study-plan', icon: <ClipboardList className="h-5 w-5" /> },
   { label: 'Dashboard học tập', path: '/dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
   { label: 'Lịch sử bài thi', path: '/exam-history', icon: <FileText className="h-5 w-5" /> },
+  { label: 'Thư viện', path: '/library', icon: <Library className="h-5 w-5" /> },
   { label: 'Cài đặt', path: '/settings', icon: <Settings className="h-5 w-5" /> },
 ];
 
@@ -115,7 +116,7 @@ function SidebarContent({ collapsed = false, showClose = false }: { collapsed?: 
       <nav className="flex-1 overflow-y-auto px-2 py-4 sm:px-3">
         <div className="space-y-1">
           {navItems.map((item) => {
-            const isActive = location.pathname === item.path;
+            const isActive = location.pathname === item.path || (item.path !== '/' && location.pathname.startsWith(`${item.path}/`));
             return (
               <Link
                 key={item.path}

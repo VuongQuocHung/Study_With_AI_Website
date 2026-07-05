@@ -11,6 +11,9 @@ import ExamHistoryPage from './pages/ExamHistoryPage';
 import SettingsPage from './pages/SettingsPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import LibraryPage from './pages/library/LibraryPage';
+import TeacherDocsPage from './pages/library/TeacherDocsPage';
+import StudentDocsPage from './pages/library/StudentDocsPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 // Áp dụng theme đã lưu trước khi render (tránh flash)
@@ -59,6 +62,9 @@ function App() {
               <Route path="/lesson/:topicId" element={<LessonPage />} />
               <Route path="/exam-history" element={<ExamHistoryPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/library" element={<LibraryPage />} />
+              <Route path="/library/teacher" element={<TeacherDocsPage />} />
+              <Route path="/library/student" element={<StudentDocsPage />} />
             </Route>
           </Route>
         </Routes>
