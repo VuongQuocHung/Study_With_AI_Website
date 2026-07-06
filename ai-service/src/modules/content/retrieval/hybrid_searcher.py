@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from pathlib import Path
 
 from src.modules.content.core.config import get_settings
 from src.modules.content.core.logger import get_logger
+from src.modules.content.core.timing import log_latency
 from src.modules.content.embedding.openai_embedder import OpenAIEmbedder
 from src.modules.content.indexing.bm25_index import BM25Index
 from src.modules.content.models.schemas import SearchResult
@@ -49,6 +51,9 @@ class HybridSearcher:
         # Singleton instances
         self._embedder = OpenAIEmbedder()
         self._qdrant = QdrantDB()
+
+        self._default_top_k = settings.retrieval_top_k
+        self._semantic_multiplier = settings.hybrid_semantic_multiplier
 
         # BM25 — thử load từ đĩa, nếu không có thì giữ trạng thái chưa build
         self._bm25 = BM25Index()
@@ -86,11 +91,18 @@ class HybridSearcher:
     async def search_async(
         self,
         query: str,
-        top_k: int = 10,
+        top_k: int | None = None,
         filters: dict | None = None,
     ) -> list[SearchResult]:
-        """Chạy hybrid search async cho chatbot path."""
-        semantic_top_k = top_k * 2
+        """Chạy hybrid search async cho chatbot path.
+
+        top_k=None → dùng RETRIEVAL_TOP_K trong .env.
+        """
+        if top_k is None:
+            top_k = self._default_top_k
+
+        search_start = time.perf_counter()
+        semantic_top_k = top_k * self._semantic_multiplier
 
         bm25_task = None
         if self._bm25.is_built:
@@ -102,12 +114,15 @@ class HybridSearcher:
                 )
             )
 
-        query_vector = await self._embedder.embed_query_async(query)
-        semantic_results = await self._qdrant.query_async(
-            query_vector=query_vector,
-            top_k=semantic_top_k,
-            filters=filters,
-        )
+        with log_latency(logger, "hybrid_search.embed_query", level=logging.DEBUG):
+            query_vector = await self._embedder.embed_query_async(query)
+
+        with log_latency(logger, "hybrid_search.semantic_query", level=logging.DEBUG):
+            semantic_results = await self._qdrant.query_async(
+                query_vector=query_vector,
+                top_k=semantic_top_k,
+                filters=filters,
+            )
 
         logger.debug(
             "Async semantic search done | results=%d | top_score=%.4f",
@@ -138,14 +153,17 @@ class HybridSearcher:
 
         final_results = merged_results[:top_k]
 
+        search_latency_ms = (time.perf_counter() - search_start) * 1000.0
+
         logger.info(
             "Async HybridSearch complete | query='%s' | semantic=%d | bm25=%d "
-            "| merged=%d | final=%d",
+            "| merged=%d | final=%d | latency=%.1fms",
             query[:60],
             len(semantic_results),
             len(bm25_results),
             len(merged_results),
             len(final_results),
+            search_latency_ms,
         )
 
         return final_results

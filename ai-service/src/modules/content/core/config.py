@@ -52,9 +52,25 @@ class Settings(BaseSettings):
     jina_api_key: str = ""
     jina_rerank_model: str = "jina-reranker-v2-base-multilingual"
     rerank_top_n: int = 5
+    # Chỉ giữ lại chunk có relevance_score >= ngưỡng này sau khi rerank.
+    # Điểm rerank nằm trong [0, 1]; đặt 0.0 để tắt lọc.
+    rerank_score_threshold: float = Field(default=0.0, ge=0.0, le=1.0)
 
     # Retrieval
     retrieval_top_k: int = 5
+    # Hệ số "lấy dư" ở các bước trung gian: lấy rộng candidate rồi lọc dần
+    # qua fusion/rerank. Đặt =1 để tắt việc mở rộng.
+    # pipeline: search_top_k = top_k * retrieval_search_multiplier
+    retrieval_search_multiplier: int = Field(default=3, ge=1)
+    # hybrid: semantic_top_k = top_k * hybrid_semantic_multiplier
+    hybrid_semantic_multiplier: int = Field(default=2, ge=1)
+    # pipeline: số candidate đưa vào rerank = rerank_top_n * rerank_candidate_multiplier
+    rerank_candidate_multiplier: int = Field(default=2, ge=1)
+
+    # Web Search (Tavily)
+    tavily_api_key: str = ""
+    tavily_search_depth: Literal["basic", "advanced"] = "basic"
+    tavily_max_results: int = 5
 
     # Chunking
     default_chunk_size: int = Field(default=512, ge=64)

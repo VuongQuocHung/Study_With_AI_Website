@@ -131,14 +131,15 @@ class OpenAIClient:
             "generate | temp=%.1f | prompt_len=%d", temperature, len(prompt)
         )
 
+        start = time.perf_counter()
         result = self._call_with_retry(
             prompt=prompt,
             temperature=temperature,
         )
 
         logger.info(
-            "generate complete | response_len=%d | prompt_len=%d",
-            len(result), len(prompt),
+            "generate complete | response_len=%d | prompt_len=%d | latency=%.1fms",
+            len(result), len(prompt), (time.perf_counter() - start) * 1000.0,
         )
         return result
 
@@ -156,6 +157,9 @@ class OpenAIClient:
         """
         logger.debug("generate_stream | prompt_len=%d", len(prompt))
 
+        start = time.perf_counter()
+        ttft_ms: float | None = None
+
         try:
             response_stream = await self._get_async_client().chat.completions.create(
                 model=self._model,
@@ -170,6 +174,13 @@ class OpenAIClient:
                     continue
                 delta = chunk.choices[0].delta.content
                 if delta:
+                    if ttft_ms is None:
+                        # Time-to-first-token: độ trễ tới token đầu tiên,
+                        # thước đo latency quan trọng nhất cho trải nghiệm stream.
+                        ttft_ms = (time.perf_counter() - start) * 1000.0
+                        logger.info(
+                            "generate_stream first token | ttft=%.1fms", ttft_ms
+                        )
                     yield delta
 
         except Exception as exc:
@@ -178,4 +189,9 @@ class OpenAIClient:
                 f"OpenAI streaming API call failed: {exc}"
             ) from exc
 
-        logger.info("generate_stream complete | prompt_len=%d", len(prompt))
+        logger.info(
+            "generate_stream complete | prompt_len=%d | ttft=%.1fms | latency=%.1fms",
+            len(prompt),
+            ttft_ms if ttft_ms is not None else -1.0,
+            (time.perf_counter() - start) * 1000.0,
+        )

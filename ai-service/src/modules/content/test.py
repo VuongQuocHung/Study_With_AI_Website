@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from uuid import uuid4
 
 from src.modules.content.rag_engine import RAGEngine
 
@@ -23,6 +24,7 @@ async def _chat_loop(engine: RAGEngine, student_id: str) -> None:
         student_id: Định danh sinh viên dùng để cá nhân hóa câu trả lời.
     """
     print(f"RAG Chatbot — student_id='{student_id}'. Gõ 'exit' để thoát.\n")
+    session_id = str(uuid4())
 
     while True:
         try:
@@ -40,7 +42,9 @@ async def _chat_loop(engine: RAGEngine, student_id: str) -> None:
 
         try:
             chunks: list[str] = []
-            async for token in engine.answer_stream(student_id, question):
+            async for token in engine.answer_stream(
+                student_id, question, session_id=session_id
+            ):
                 chunks.append(token)
             answer = "".join(chunks)
         except Exception as exc:

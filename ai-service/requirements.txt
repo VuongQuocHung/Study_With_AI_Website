@@ -61,3 +61,5 @@ psutil>=6.1.1,<7                     # ép tối thiểu cho tương thích craw
 
 # ── Database ─────────────────────────────────────────────────────────
 pymongo
+
+nltk
