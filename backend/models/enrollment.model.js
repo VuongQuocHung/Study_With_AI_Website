@@ -8,7 +8,9 @@ const schema = new mongoose.Schema(
     status: String, // active | dropped
     enrolled_at: Date,
     last_accessed_at: Date,
-    progress: Object // { topics_total, topics_started, topics_mastered, avg_p_know, completion_percent, computed_at }
+    progress: Object, // Aggregate snapshot used by Home/Dashboard
+    review_plan: Object, // { scheduled: [...], generated_at }
+    topic_progress: Array // Per-topic snapshot for expandable course cards
   },
   {
     timestamps: true
