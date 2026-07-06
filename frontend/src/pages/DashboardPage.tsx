@@ -11,7 +11,7 @@ import {
   calendarEvents,
 } from '../data/dashboardData';
 import type { DailyTask, TaskType } from '../data/dashboardData';
-import { fetchStudyPlan, fetchCourseProgress, fetchExamHistory } from '../api/assessment';
+import { fetchCourseProgress, fetchExamHistory } from '../api/assessment';
 import type { CourseProgressItem, ExamHistoryItem } from '../api/assessment';
 import {
   Flame, BookOpen, Timer, TrendingUp, ChevronRight,
@@ -285,6 +285,7 @@ export default function DashboardPage() {
   // State cho tiến độ môn học (lấy từ API thay vì mock)
   const [courseProgress, setCourseProgress] = useState<CourseProgressItem[]>([]);
   const [progressLoading, setProgressLoading] = useState(true);
+  const [expandedProgressCourseId, setExpandedProgressCourseId] = useState<string | null>(null);
 
   // State cho lịch sử bài thi gần nhất (thay thế mock "Hoạt động gần đây")
   const [recentExams, setRecentExams] = useState<ExamHistoryItem[]>([]);
@@ -299,37 +300,55 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchStudyPlan()
-      .then((res) => {
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    // A single backend call now supplies both course progress and review tasks from enrollments.
+    const loadEnrollments = async (retry = 0) => {
+      try {
+        const res = await fetchCourseProgress();
         if (cancelled) return;
-        
-        // Lấy toàn bộ scheduled topics, xếp mức weak (p_mastery thấp) lên đầu
-        const dueTopics = [...res.scheduled]
-          .sort((a, b) => a.p_mastery - b.p_mastery);
+        setCourseProgress(res.courses);
 
-        const mappedTasks: DailyTask[] = dueTopics.map((item) => {
-          return {
-            id: item.skill_id,
-            type: 'quiz', // Mặc định hiển thị là quiz
-            title: `Ôn tập: ${item.skill_name || item.skill_id} (${item.level})`,
-            subject: item.subject_name || item.subject || 'Khác',
-            subjectColor: item.level === 'Yếu' ? 'danger' : item.level === 'Trung bình' ? 'warning' : 'success',
-            estimatedMinutes: 15,
-            status: 'pending'
-          };
-        });
+        const levelLabel: Record<string, string> = {
+          weak: 'Yếu',
+          average: 'Trung bình',
+          good: 'Tốt',
+          very_good: 'Rất tốt',
+          excellent: 'Thành thạo'
+        };
+        const mappedTasks: DailyTask[] = res.courses.flatMap((course) =>
+          course.review_tasks.map((item) => {
+            const level = levelLabel[item.mastery_level] || 'Yếu';
+            return {
+              id: item.topic_id,
+              type: 'quiz',
+              title: `Ôn tập: ${item.topic_name || item.topic_id} (${level})`,
+              subject: course.name,
+              subjectColor: level === 'Yếu' ? 'danger' : level === 'Trung bình' ? 'warning' : 'success',
+              estimatedMinutes: 15,
+              status: 'pending'
+            };
+          })
+        );
         setTasks(mappedTasks);
-      })
-      .catch((err) => console.error(err))
-      .finally(() => { if (!cancelled) setStudyPlanLoading(false); });
 
-    // Gọi API lấy tiến độ hoàn thành từng môn học
-    fetchCourseProgress()
-      .then((res) => {
-        if (!cancelled) setCourseProgress(res.courses);
-      })
-      .catch((err) => console.error('Lỗi khi lấy tiến độ môn học:', err))
-      .finally(() => { if (!cancelled) setProgressLoading(false); });
+        const isPending = res.courses.some(course => course.progress_status === 'pending');
+        if (isPending && retry < 5) {
+          retryTimer = setTimeout(() => loadEnrollments(retry + 1), 1500);
+        } else {
+          setProgressLoading(false);
+          setStudyPlanLoading(false);
+        }
+      } catch (err) {
+        console.error('Lỗi khi lấy tiến độ môn học:', err);
+        if (!cancelled) {
+          setProgressLoading(false);
+          setStudyPlanLoading(false);
+        }
+      }
+    };
+
+    loadEnrollments();
 
     // Gọi API lấy 6 bài thi gần nhất
     fetchExamHistory()
@@ -339,11 +358,19 @@ export default function DashboardPage() {
       .catch((err) => console.error('Lỗi khi lấy lịch sử bài thi:', err))
       .finally(() => { if (!cancelled) setExamsLoading(false); });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
   }, []);
 
   const pendingTasks = useMemo(() => tasks.filter((t) => t.status === 'pending'), [tasks]);
   const completedTasks = useMemo(() => tasks.filter((t) => t.status === 'completed'), [tasks]);
+  const overallProgress = useMemo(() => {
+    const totalTopics = courseProgress.reduce((sum, course) => sum + course.total_count, 0);
+    const masteredTopics = courseProgress.reduce((sum, course) => sum + course.mastered_count, 0);
+    return totalTopics ? Math.round((masteredTopics / totalTopics) * 100) : 0;
+  }, [courseProgress]);
 
   const groupedPendingTasks = useMemo(() => {
     const groups: Record<string, DailyTask[]> = {};
@@ -445,7 +472,7 @@ export default function DashboardPage() {
               <TrendingUp className="h-6 w-6 text-success" />
             </div>
             <div>
-              <p className="text-2xl font-extrabold text-text-primary">{dashboardStats.overallProgress}%</p>
+              <p className="text-2xl font-extrabold text-text-primary">{overallProgress}%</p>
               <p className="text-xs text-text-secondary font-medium">📈 Tiến độ tổng</p>
             </div>
           </div>
@@ -591,36 +618,96 @@ export default function DashboardPage() {
               </div>
             ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
-              {courseProgress.map((course) => (
-                <button
-                  key={course.course_id}
-                  onClick={() => navigate('/study-plan')}
-                  className="group flex items-center gap-3 rounded-2xl border border-border p-3.5 text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-soft hover:border-primary/20 bg-white"
-                >
-                  <DonutProgress value={course.progress} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-base">{course.icon}</span>
-                      <p className="text-sm font-semibold text-text-primary truncate group-hover:text-primary transition-colors">
-                        {course.name}
-                      </p>
-                    </div>
-                    <p className="text-[11px] text-text-secondary">
-                      {course.mastered_count}/{course.total_count} chủ đề thành thạo
-                    </p>
-                    {/* Mini progress bar */}
-                    <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-gray-100">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${course.progress}%`,
-                          backgroundColor: getProgressColor(course.progress),
-                        }}
-                      />
-                    </div>
+              {courseProgress.map((course) => {
+                const isExpanded = expandedProgressCourseId === course.course_id;
+                return (
+                  <div
+                    key={course.course_id}
+                    className="overflow-hidden rounded-2xl border border-border bg-white transition-all duration-300 hover:shadow-soft hover:border-primary/20"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setExpandedProgressCourseId(isExpanded ? null : course.course_id)}
+                      className="group flex w-full items-center gap-3 p-3.5 text-left"
+                      aria-expanded={isExpanded}
+                    >
+                      <DonutProgress value={course.progress} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          <span className="text-base">{course.icon}</span>
+                          <p className="text-sm font-semibold text-text-primary truncate group-hover:text-primary transition-colors">
+                            {course.name}
+                          </p>
+                        </div>
+                        <p className="text-[11px] text-text-secondary">
+                          {course.mastered_count}/{course.total_count} chủ đề thành thạo
+                        </p>
+                        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-gray-100">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{
+                              width: `${course.progress}%`,
+                              backgroundColor: getProgressColor(course.progress),
+                            }}
+                          />
+                        </div>
+                      </div>
+                      {isExpanded
+                        ? <ChevronUp className="h-4 w-4 shrink-0 text-text-secondary" />
+                        : <ChevronDown className="h-4 w-4 shrink-0 text-text-secondary" />}
+                    </button>
+
+                    {isExpanded && (
+                      <div className="space-y-2 border-t border-border bg-gray-50/60 p-3">
+                        {course.topics.length === 0 ? (
+                          <p className="py-2 text-center text-xs text-text-secondary">
+                            Chưa có dữ liệu chủ đề.
+                          </p>
+                        ) : course.topics.map((topic) => {
+                          const levelLabel: Record<string, string> = {
+                            not_started: 'Chưa học',
+                            weak: 'Yếu',
+                            average: 'Trung bình',
+                            good: 'Tốt',
+                            very_good: 'Rất tốt',
+                            excellent: 'Thành thạo'
+                          };
+                          const level = levelLabel[topic.mastery_level] || 'Chưa học';
+                          const levelClass = topic.is_mastered
+                            ? 'bg-success/10 text-success'
+                            : topic.status === 'not_started'
+                              ? 'bg-gray-100 text-text-secondary'
+                              : topic.p_know >= 0.5
+                                ? 'bg-warning/10 text-warning'
+                                : 'bg-danger/10 text-danger';
+
+                          return (
+                            <div key={topic.topic_id} className="rounded-xl border border-border bg-white p-2.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="text-xs font-medium text-text-primary">{topic.topic_name}</p>
+                                <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${levelClass}`}>
+                                  {level}
+                                </span>
+                              </div>
+                              <div className="mt-2 flex items-center gap-2">
+                                <div className="h-1 flex-1 overflow-hidden rounded-full bg-gray-100">
+                                  <div
+                                    className="h-full rounded-full bg-primary transition-all duration-500"
+                                    style={{ width: `${Math.round(topic.p_know * 100)}%` }}
+                                  />
+                                </div>
+                                <span className="text-[10px] font-semibold text-text-secondary">
+                                  {Math.round(topic.p_know * 100)}%
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
             )}
           </Card>

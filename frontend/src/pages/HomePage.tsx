@@ -1,12 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Card, Badge, ProgressBar, Button, Tag } from '../components/ui';
-import { BookOpen, TrendingUp, Award, Clock, Loader2 } from 'lucide-react';
+import { BookOpen, TrendingUp, Award, Clock, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { fetchCourseProgress } from '../api/assessment';
 import type { CourseProgressItem } from '../api/assessment';
 
 export default function HomePage() {
   const [courseProgress, setCourseProgress] = useState<CourseProgressItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [expandedCourseId, setExpandedCourseId] = useState<string | null>(null);
 
   // Parse user info from localStorage to get the name
   const userStr = localStorage.getItem('user');
@@ -15,15 +16,31 @@ export default function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchCourseProgress()
-      .then((res) => {
-        if (!cancelled) setCourseProgress(res.courses);
-      })
-      .catch((err) => console.error('Lỗi khi lấy tiến độ môn học:', err))
-      .finally(() => {
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const loadEnrollments = async (retry = 0) => {
+      try {
+        const res = await fetchCourseProgress();
+        if (cancelled) return;
+        setCourseProgress(res.courses);
+
+        const isPending = res.courses.some(course => course.progress_status === 'pending');
+        if (isPending && retry < 5) {
+          retryTimer = setTimeout(() => loadEnrollments(retry + 1), 1500);
+        } else {
+          setLoading(false);
+        }
+      } catch (err) {
+        console.error('Lỗi khi lấy tiến độ môn học:', err);
         if (!cancelled) setLoading(false);
-      });
-    return () => { cancelled = true; };
+      }
+    };
+
+    loadEnrollments();
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
   }, []);
 
   // Calculate dynamic stats
@@ -97,25 +114,92 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {courseProgress.map((c) => (
-              <div key={c.course_id} className="flex items-center gap-4 rounded-2xl border border-border bg-white p-4 transition-all duration-300 hover:shadow-soft hover:border-primary/20 hover:-translate-y-0.5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">{c.icon}</span>
-                    <p className="text-sm font-semibold text-text-primary">{c.name}</p>
-                    <Badge variant={c.progress >= 80 ? 'success' : c.progress >= 50 ? 'warning' : c.progress >= 30 ? 'info' : 'danger'}>
-                      {c.progress >= 80 ? 'Tốt' : c.progress >= 50 ? 'Đang học' : c.progress >= 30 ? 'Chậm' : 'Cần cải thiện'}
-                    </Badge>
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <Tag label={`${c.mastered_count}/${c.total_count} chủ đề thành thạo`} color="secondary" />
-                  </div>
-                  <div className="mt-3">
-                    <ProgressBar value={c.progress} showLabel size="sm" />
-                  </div>
+            {courseProgress.map((c) => {
+              const isExpanded = expandedCourseId === c.course_id;
+              return (
+                <div key={c.course_id} className="overflow-hidden rounded-2xl border border-border bg-white transition-all duration-300 hover:shadow-soft hover:border-primary/20">
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-4 p-4 text-left"
+                    onClick={() => setExpandedCourseId(isExpanded ? null : c.course_id)}
+                    aria-expanded={isExpanded}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl">{c.icon}</span>
+                        <p className="text-sm font-semibold text-text-primary">{c.name}</p>
+                        <Badge variant={c.progress >= 80 ? 'success' : c.progress >= 50 ? 'warning' : c.progress >= 30 ? 'info' : 'danger'}>
+                          {c.progress >= 80 ? 'Tốt' : c.progress >= 50 ? 'Đang học' : c.progress >= 30 ? 'Chậm' : 'Cần cải thiện'}
+                        </Badge>
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <Tag label={`${c.mastered_count}/${c.total_count} chủ đề thành thạo`} color="secondary" />
+                      </div>
+                      <div className="mt-3">
+                        <ProgressBar value={c.progress} showLabel size="sm" />
+                      </div>
+                    </div>
+                    {isExpanded
+                      ? <ChevronUp className="h-5 w-5 shrink-0 text-text-secondary" />
+                      : <ChevronDown className="h-5 w-5 shrink-0 text-text-secondary" />}
+                  </button>
+
+                  {isExpanded && (
+                    <div className="border-t border-border bg-gray-50/60 px-4 py-3">
+                      {c.topics.length === 0 ? (
+                        <p className="py-3 text-center text-sm text-text-secondary">
+                          Chưa có dữ liệu chủ đề cho môn học này.
+                        </p>
+                      ) : (
+                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                          {c.topics.map((topic) => {
+                            const levelLabel: Record<string, string> = {
+                              not_started: 'Chưa học',
+                              weak: 'Yếu',
+                              average: 'Trung bình',
+                              good: 'Tốt',
+                              very_good: 'Rất tốt',
+                              excellent: 'Thành thạo'
+                            };
+                            const level = levelLabel[topic.mastery_level] || 'Chưa học';
+                            const levelClass = topic.is_mastered
+                              ? 'bg-success/10 text-success'
+                              : topic.status === 'not_started'
+                                ? 'bg-gray-100 text-text-secondary'
+                                : topic.p_know >= 0.5
+                                  ? 'bg-warning/10 text-warning'
+                                  : 'bg-danger/10 text-danger';
+
+                            return (
+                              <div key={topic.topic_id} className="rounded-xl border border-border bg-white p-3">
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="text-sm font-medium text-text-primary">{topic.topic_name}</p>
+                                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${levelClass}`}>
+                                    {level}
+                                  </span>
+                                </div>
+                                <div className="mt-2 flex items-center justify-between text-xs text-text-secondary">
+                                  <span>Mức thành thạo</span>
+                                  <span className="font-semibold text-text-primary">
+                                    {Math.round(topic.p_know * 100)}%
+                                  </span>
+                                </div>
+                                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100">
+                                  <div
+                                    className="h-full rounded-full bg-primary transition-all duration-500"
+                                    style={{ width: `${Math.round(topic.p_know * 100)}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Card>
