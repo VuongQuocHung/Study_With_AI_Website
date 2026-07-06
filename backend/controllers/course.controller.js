@@ -1,8 +1,106 @@
+const mongoose = require('mongoose');
 const Course = require('../models/course.model');
 const Topic = require('../models/topic.model');
 const Exam = require('../models/exam.model');
 const Question = require('../models/question.model');
 const ExamAttempt = require('../models/examAttempt.model');
+const Enrollment = require('../models/enrollment.model');
+const UserTopicState = require('../models/userTopicState.model');
+
+const MASTERED_LEVELS = new Set(['very_good', 'excellent']);
+
+async function syncEnrollmentSnapshot(userId, courseId) {
+  const [states, topics] = await Promise.all([
+    UserTopicState.find({ user_id: userId, course_id: courseId }).lean(),
+    Topic.find({ course_id: courseId }).lean()
+  ]);
+
+  const topicNameById = new Map(topics.map(topic => [String(topic._id), topic.name]));
+  const startedStates = states.filter(state => {
+    const bkt = state.bkt || {};
+    return Number(bkt.num_observations || 0) > 0 || bkt.p_know != null;
+  });
+  const masteredStates = startedStates.filter(state =>
+    MASTERED_LEVELS.has((state.bkt || {}).mastery_level)
+  );
+  const topicsTotal = topics.length || startedStates.length;
+  const avgPKnow = startedStates.length
+    ? startedStates.reduce((sum, state) => sum + Number((state.bkt || {}).p_know || 0), 0) / startedStates.length
+    : 0;
+  const completionPercent = topicsTotal
+    ? Math.round((masteredStates.length / topicsTotal) * 100)
+    : 0;
+  const now = new Date();
+  const stateByTopicId = new Map(states.map(state => [String(state.topic_id), state]));
+  const topicProgress = (topics.length
+    ? topics.map(topic => ({ topic_id: String(topic._id), topic_name: topic.name }))
+    : states.map(state => ({
+        topic_id: String(state.topic_id),
+        topic_name: String(state.topic_id)
+      })))
+    .map(topic => {
+      const state = stateByTopicId.get(topic.topic_id);
+      const bkt = state?.bkt || {};
+      const isStarted = Number(bkt.num_observations || 0) > 0 || bkt.p_know != null;
+      const masteryLevel = isStarted ? (bkt.mastery_level || 'weak') : 'not_started';
+
+      return {
+        topic_id: topic.topic_id,
+        topic_name: topic.topic_name,
+        status: isStarted ? 'started' : 'not_started',
+        mastery_level: masteryLevel,
+        p_know: isStarted
+          ? Math.round(Number(bkt.p_know || 0) * 10000) / 10000
+          : 0,
+        is_mastered: MASTERED_LEVELS.has(masteryLevel)
+      };
+    });
+
+  const scheduled = startedStates
+    .filter(state => !MASTERED_LEVELS.has((state.bkt || {}).mastery_level))
+    .map(state => ({
+      topic_id: String(state.topic_id),
+      topic_name: topicNameById.get(String(state.topic_id)) || String(state.topic_id),
+      mastery_level: (state.bkt || {}).mastery_level || 'weak',
+      p_know: Math.round(Number((state.bkt || {}).p_know || 0) * 10000) / 10000,
+      due_at: (state.fsrs || {}).due_at || null
+    }))
+    .sort((a, b) => {
+      const aDue = a.due_at ? new Date(a.due_at).getTime() : Number.MAX_SAFE_INTEGER;
+      const bDue = b.due_at ? new Date(b.due_at).getTime() : Number.MAX_SAFE_INTEGER;
+      return aDue - bDue || a.p_know - b.p_know;
+    })
+    .slice(0, 20);
+
+  await Enrollment.updateOne(
+    { user_id: userId, course_id: courseId },
+    {
+      $set: {
+        progress: {
+          topics_total: topicsTotal,
+          topics_started: startedStates.length,
+          topics_mastered: masteredStates.length,
+          avg_p_know: Math.round(avgPKnow * 10000) / 10000,
+          completion_percent: completionPercent,
+          status: 'ready',
+          computed_at: now
+        },
+        review_plan: {
+          scheduled,
+          generated_at: now
+        },
+        topic_progress: topicProgress
+      }
+    }
+  );
+}
+
+async function markEnrollmentSyncFailed(userId, courseId) {
+  await Enrollment.updateOne(
+    { user_id: userId, course_id: courseId },
+    { $set: { 'progress.status': 'failed' } }
+  );
+}
 
 // Helper: tự động thử lại khi gặp lỗi mạng MongoDB
 async function withRetry(fn, maxRetries = 3) {
@@ -63,6 +161,74 @@ module.exports.getCourses = async (req, res) => {
   }
 };
 
+module.exports.getMyEnrollments = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    let enrollments = await Enrollment.find({ user_id: userId, status: 'active' })
+      .sort({ last_accessed_at: -1 })
+      .lean();
+
+    // Lazy backfill for enrollment documents created before snapshot statuses existed.
+    const legacyEnrollments = enrollments.filter(enrollment => {
+      const snapshotStatus = enrollment.progress?.status;
+      return !snapshotStatus
+        || (snapshotStatus === 'ready' && !Array.isArray(enrollment.topic_progress));
+    });
+    if (legacyEnrollments.length) {
+      await Promise.all(
+        legacyEnrollments.map(enrollment =>
+          syncEnrollmentSnapshot(userId, enrollment.course_id)
+        )
+      );
+      enrollments = await Enrollment.find({ user_id: userId, status: 'active' })
+        .sort({ last_accessed_at: -1 })
+        .lean();
+    }
+    const courseIds = enrollments.map(enrollment => enrollment.course_id);
+    const courses = await Course.find({ _id: { $in: courseIds } }).lean();
+    const courseById = new Map(courses.map(course => [String(course._id), course]));
+
+    const items = enrollments.map(enrollment => {
+      const course = courseById.get(String(enrollment.course_id)) || {};
+      const progress = enrollment.progress || {};
+      const reviewPlan = enrollment.review_plan || {};
+
+      return {
+        course_id: enrollment.course_id,
+        name: course.name || enrollment.course_id,
+        icon: course.icon || '📚',
+        color: course.color || 'primary',
+        mastered_count: Number(progress.topics_mastered || 0),
+        total_count: Number(progress.topics_total || 0),
+        topics_started: Number(progress.topics_started || 0),
+        avg_p_know: Number(progress.avg_p_know || 0),
+        progress: Number(progress.completion_percent || 0),
+        progress_status: progress.status || 'pending',
+        computed_at: progress.computed_at || null,
+        review_tasks: Array.isArray(reviewPlan.scheduled) ? reviewPlan.scheduled : [],
+        topics: Array.isArray(enrollment.topic_progress) ? enrollment.topic_progress : []
+      };
+    });
+
+    const totalTopics = items.reduce((sum, item) => sum + item.total_count, 0);
+    const totalMastered = items.reduce((sum, item) => sum + item.mastered_count, 0);
+
+    return res.json({
+      student_id: userId,
+      summary: {
+        total_courses: items.length,
+        topics_mastered: totalMastered,
+        topics_total: totalTopics,
+        overall_progress: totalTopics ? Math.round((totalMastered / totalTopics) * 100) : 0
+      },
+      courses: items
+    });
+  } catch (error) {
+    console.error('=== GET MY ENROLLMENTS ERROR ===', error);
+    return res.status(500).json({ message: 'Không thể tải dữ liệu khóa học' });
+  }
+};
+
 // API lấy danh sách câu hỏi thuộc về một kỳ thi cụ thể từ database
 module.exports.getExamQuestions = async (req, res) => {
   try {
@@ -116,7 +282,12 @@ module.exports.getExamQuestions = async (req, res) => {
 module.exports.submitExam = async (req, res) => {
   try {
     const { examId } = req.params;
-    const { student_id, answers, duration_ms } = req.body;
+    const { answers, duration_ms } = req.body;
+    const student_id = req.user.id;
+
+    if (!Array.isArray(answers)) {
+      return res.status(400).json({ message: "Danh sách câu trả lời không hợp lệ" });
+    }
 
     // Wrap toàn bộ logic DB trong withRetry để tự động thử lại khi mạng lỗi
     const result = await withRetry(async () => {
@@ -177,37 +348,68 @@ module.exports.submitExam = async (req, res) => {
       });
       
       // 6. Lấy attempt number
-      const latestAttempt = await ExamAttempt.findOne({ exam_id: examId, user_id: student_id })
-        .sort({ attempt_number: -1 }).lean();
-      const nextAttemptNumber = latestAttempt ? (latestAttempt.attempt_number + 1) : 1;
-      
-      // 7. Lưu ExamAttempt
-      const attempt = new ExamAttempt({
-        user_id: student_id, exam_id: examId, course_id: exam.course_id,
-        attempt_number: nextAttemptNumber, status: "submitted",
-        score: Math.round(score * 100) / 100,
-        total_questions: exam.question_ids.length, correct_count: correctCount,
-        accuracy: Math.round(score * 100) / 100,
-        answers: questions.map(q => {
-          const selected = answersMap.get(q._id);
-          return {
-            question_id: q._id, topic_ids: q.topic_ids || [],
-            correct_option_ids: q.correct_option_ids || [],
-            selected_option_ids: selected ? [selected] : [],
-            is_correct: selected ? q.correct_option_ids.includes(selected) : false,
-            response_time_ms: 0
-          };
-        }),
-        started_at: new Date(Date.now() - (duration_ms || 30 * 60 * 1000)),
-        submitted_at: new Date(),
-        duration_ms: duration_ms || (30 * 60 * 1000)
+      let attempt;
+      const topicsTotal = await Topic.countDocuments({ course_id: exam.course_id });
+
+      // Lưu bài làm và ghi danh trong cùng transaction để tránh dữ liệu dở dang.
+      await mongoose.connection.transaction(async (session) => {
+        const latestAttempt = await ExamAttempt.findOne({ exam_id: examId, user_id: student_id })
+          .sort({ attempt_number: -1 })
+          .session(session)
+          .lean();
+        const nextAttemptNumber = latestAttempt ? (latestAttempt.attempt_number + 1) : 1;
+
+        attempt = new ExamAttempt({
+          user_id: student_id, exam_id: examId, course_id: exam.course_id,
+          attempt_number: nextAttemptNumber, status: "submitted",
+          score: Math.round(score * 100) / 100,
+          total_questions: exam.question_ids.length, correct_count: correctCount,
+          accuracy: Math.round(score * 100) / 100,
+          answers: questions.map(q => {
+            const selected = answersMap.get(q._id);
+            return {
+              question_id: q._id, topic_ids: q.topic_ids || [],
+              correct_option_ids: q.correct_option_ids || [],
+              selected_option_ids: selected ? [selected] : [],
+              is_correct: selected ? q.correct_option_ids.includes(selected) : false,
+              response_time_ms: 0
+            };
+          }),
+          started_at: new Date(Date.now() - (duration_ms || 30 * 60 * 1000)),
+          submitted_at: new Date(),
+          duration_ms: duration_ms || (30 * 60 * 1000)
+        });
+
+        await attempt.save({ session });
+
+        const now = new Date();
+        await Enrollment.findOneAndUpdate(
+          { user_id: student_id, course_id: exam.course_id },
+          {
+            $set: {
+              status: 'active',
+              last_accessed_at: now,
+              'progress.status': 'pending'
+            },
+            $setOnInsert: {
+              role_in_course: 'student',
+              enrolled_at: now,
+              'progress.topics_total': topicsTotal,
+              'progress.topics_started': 0,
+              'progress.topics_mastered': 0,
+              'progress.avg_p_know': 0,
+              'progress.completion_percent': 0,
+              'progress.computed_at': null,
+              review_plan: { scheduled: [], generated_at: null }
+            }
+          },
+          { upsert: true, new: true, setDefaultsOnInsert: true, session }
+        );
       });
-      
-      await attempt.save();
       
       return {
         _attemptId: attempt._id, // Dùng cho fire-and-forget BKT/FSRS
-        student_id, subject: exam.name, score, results, updated_skills: updatedSkills,
+        student_id, course_id: exam.course_id, subject: exam.name, score, results, updated_skills: updatedSkills,
         weak_skills: updatedSkills.filter(sk => sk.p_mastery < 0.4).map(sk => sk.skill_id)
       };
     });
@@ -218,32 +420,46 @@ module.exports.submitExam = async (req, res) => {
     // ── Fire-and-forget: gọi AI Service chạy BKT + FSRS (không chặn response) ──
     const AI_SERVICE = process.env.AI_SERVICE_URL || 'http://localhost:8001';
 
-    // Bước 1: Gọi BKT xử lý kết quả bài thi
-    fetch(`${AI_SERVICE}/api/v1/bkt/exam-attempts/${result._attemptId}/process`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    })
-      .then(r => r.json())
-      .then(bktResult => {
+    void (async () => {
+      try {
+        // Bước 1: BKT ghi state chi tiết theo topic.
+        const bktResponse = await fetch(
+          `${AI_SERVICE}/api/v1/bkt/exam-attempts/${result._attemptId}/process`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json' } }
+        );
+        if (!bktResponse.ok) throw new Error(`BKT HTTP ${bktResponse.status}`);
+        const bktResult = await bktResponse.json();
         console.log(`[AI] BKT processed: ${bktResult.updated_topics?.length || 0} topics updated`);
 
-        // Bước 2: Khởi tạo lịch FSRS từ kết quả BKT
-        return fetch(`${AI_SERVICE}/api/v1/fsrs/initialize-from-bkt`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            user_id: result.student_id,
-            course_id: bktResult.course_id,
-          }),
-        });
-      })
-      .then(r => r.json())
-      .then(fsrsResult => {
-        console.log(`[AI] FSRS initialized: ${fsrsResult.initialized_topics?.length || 0} topics scheduled`);
-      })
-      .catch(err => {
-        console.error('[AI] Lỗi khi gọi AI Service (BKT/FSRS):', err.message);
-      });
+        // Bước 2: FSRS khởi tạo lịch ôn. Lỗi FSRS không chặn việc chốt progress BKT.
+        try {
+          const fsrsResponse = await fetch(`${AI_SERVICE}/api/v1/fsrs/initialize-from-bkt`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              user_id: result.student_id,
+              course_id: result.course_id
+            })
+          });
+          if (!fsrsResponse.ok) throw new Error(`FSRS HTTP ${fsrsResponse.status}`);
+          const fsrsResult = await fsrsResponse.json();
+          console.log(`[AI] FSRS initialized: ${fsrsResult.initialized_topics?.length || 0} topics scheduled`);
+        } catch (fsrsError) {
+          console.error('[AI] FSRS initialization failed:', fsrsError.message);
+        }
+
+        // Bước 3: materialize snapshot cho Home/Dashboard đọc từ enrollments.
+        await syncEnrollmentSnapshot(result.student_id, result.course_id);
+        console.log(`[Enrollment] Snapshot updated for ${result.student_id}/${result.course_id}`);
+      } catch (error) {
+        console.error('[AI] BKT/enrollment sync failed:', error.message);
+        try {
+          await markEnrollmentSyncFailed(result.student_id, result.course_id);
+        } catch (markError) {
+          console.error('[Enrollment] Could not mark sync failure:', markError.message);
+        }
+      }
+    })();
   } catch (error) {
     if (error.statusCode === 404) {
       return res.status(404).json({ message: error.message });
