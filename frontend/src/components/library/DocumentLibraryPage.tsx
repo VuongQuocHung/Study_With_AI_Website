@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { ArrowLeft, Download, ExternalLink, FileText, Loader2, Plus, Search, Trash2, UploadCloud, X } from 'lucide-react';
+import { ArrowLeft, Download, ExternalLink, Eye, FileText, Loader2, Plus, Search, Trash2, UploadCloud, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CollapsibleFolder } from '../ui';
 import { useAuth } from '../../context/AuthContext';
@@ -38,6 +38,7 @@ export default function DocumentLibraryPage({ scope, title, description, accent 
   const [showModal, setShowModal] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [previewDocument, setPreviewDocument] = useState<LibraryDocument | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [file, setFile] = useState<File | null>(null);
   const [titleInput, setTitleInput] = useState('');
@@ -76,6 +77,15 @@ export default function DocumentLibraryPage({ scope, title, description, accent 
       || (documentsByCourse[course.id] || []).some((document) => [document.title, document.author]
         .some((value) => value.toLocaleLowerCase('vi').includes(query))));
   }, [courses, documentsByCourse, search]);
+
+  useEffect(() => {
+    if (!previewDocument) return undefined;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreviewDocument(null);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [previewDocument]);
 
   const openUpload = () => {
     setError('');
@@ -139,6 +149,7 @@ export default function DocumentLibraryPage({ scope, title, description, accent 
     try {
       await deleteDocument(document.id);
       setDocuments((current) => current.filter((item) => item.id !== document.id));
+      if (previewDocument?.id === document.id) setPreviewDocument(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Không thể xóa tài liệu.');
     } finally {
@@ -208,16 +219,18 @@ export default function DocumentLibraryPage({ scope, title, description, accent 
                 <div className="mb-6 grid gap-4 px-1 sm:grid-cols-2 lg:grid-cols-3">
                   {courseDocuments.map((document) => (
                     <article key={document.id} className="flex min-h-44 flex-col rounded-xl border border-border bg-surface p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                      <div className="flex items-start gap-3">
+                      <button type="button" onClick={() => setPreviewDocument(document)} className="flex items-start gap-3 rounded-lg text-left outline-none transition hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/30">
                         <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${accentSoft}`}><FileText className="h-5 w-5" /></div>
                         <div className="min-w-0"><h3 className="line-clamp-2 font-semibold text-text-primary" title={document.title}>{document.title}</h3><p className="mt-1 truncate text-xs text-text-secondary">Bởi {document.author}</p></div>
-                      </div>
+                      </button>
                       <div className="mt-auto pt-5">
-                        <p className="mb-3 truncate text-xs text-text-muted" title={document.originalName}>{document.originalName}</p>
+                        <button type="button" onClick={() => setPreviewDocument(document)} title={document.originalName} className="mb-3 block w-full truncate rounded-md text-left text-xs text-text-muted outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary/30">
+                          {document.originalName}
+                        </button>
                         <div className="flex items-center justify-between border-t border-border pt-3">
                           <span className="text-xs text-text-secondary">{formatDate(document.createdAt)} · {formatBytes(document.bytes)}</span>
                           <div className="flex items-center gap-1">
-                            <a href={document.fileUrl} target="_blank" rel="noreferrer" title="Xem PDF" className="rounded-lg p-2 text-text-secondary hover:bg-surface-hover hover:text-text-primary"><ExternalLink className="h-4 w-4" /></a>
+                            <button type="button" onClick={() => setPreviewDocument(document)} title="Xem trước PDF" className="rounded-lg p-2 text-text-secondary hover:bg-surface-hover hover:text-text-primary"><Eye className="h-4 w-4" /></button>
                             <a href={getDocumentDownloadUrl(document.id)} title="Tải xuống" className={`rounded-lg p-2 hover:bg-surface-hover ${accentText}`}><Download className="h-4 w-4" /></a>
                             {document.canDelete && <button disabled={deletingId === document.id} onClick={() => handleDelete(document)} title="Xóa" className="rounded-lg p-2 text-text-secondary hover:bg-danger/10 hover:text-danger disabled:opacity-50">{deletingId === document.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}</button>}
                           </div>
@@ -258,6 +271,23 @@ export default function DocumentLibraryPage({ scope, title, description, accent 
               <button type="submit" disabled={uploading || !file || !courseId} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${accentBg}`}>{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}{uploading ? 'Đang upload...' : 'Upload PDF'}</button>
             </div>
           </form>
+        </div>
+      </div>}
+
+      {previewDocument && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewDocument(null); }}>
+        <div role="dialog" aria-modal="true" className="flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-semibold text-text-primary" title={previewDocument.title}>{previewDocument.title}</h2>
+              <p className="truncate text-xs text-text-secondary" title={previewDocument.originalName}>{previewDocument.originalName}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <a href={previewDocument.fileUrl} target="_blank" rel="noreferrer" title="Mở trong tab mới" className="rounded-lg p-2 text-text-secondary hover:bg-surface-hover hover:text-text-primary"><ExternalLink className="h-5 w-5" /></a>
+              <a href={getDocumentDownloadUrl(previewDocument.id)} title="Tải xuống" className={`rounded-lg p-2 hover:bg-surface-hover ${accentText}`}><Download className="h-5 w-5" /></a>
+              <button type="button" onClick={() => setPreviewDocument(null)} title="Đóng" className="rounded-lg p-2 text-text-secondary hover:bg-surface-hover hover:text-text-primary"><X className="h-5 w-5" /></button>
+            </div>
+          </div>
+          <iframe src={previewDocument.fileUrl} title={`Preview ${previewDocument.title}`} className="min-h-0 flex-1 bg-background" />
         </div>
       </div>}
     </div>
