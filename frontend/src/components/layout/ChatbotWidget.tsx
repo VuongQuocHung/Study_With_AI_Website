@@ -326,24 +326,23 @@ const ChatbotWidget: React.FC = () => {
     <>
       {/* ═══════ Chat Panel ═══════ */}
       <div
-        className={`fixed z-[9999] flex overflow-hidden border border-border bg-surface shadow-2xl transition-all duration-200 ease-out
+        className={`fixed z-[9999] flex min-h-0 overflow-hidden border border-border bg-surface shadow-2xl transition-all duration-200 ease-out
           ${isOpen
             ? 'pointer-events-auto opacity-100 sm:scale-100'
             : 'pointer-events-none opacity-0 sm:scale-95'
           }
           ${isExpanded
             ? 'inset-0 h-dvh w-screen flex-row rounded-none sm:inset-6 sm:h-[calc(100vh-3rem)] sm:w-[calc(100vw-3rem)] sm:rounded-2xl'
-            : `right-6 bottom-24 w-[380px] flex-col rounded-2xl
-              h-[520px]
+            : `right-6 bottom-24 h-[520px] max-h-[calc(100dvh-7rem)] w-[380px] flex-col rounded-2xl
               max-sm:right-0 max-sm:left-0 max-sm:bottom-0 max-sm:w-full max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-b-0
-              max-sm:h-[70vh]
+              max-sm:h-[70dvh] max-sm:max-h-[calc(100dvh-1rem)]
               ${isOpen ? 'max-sm:translate-y-0' : 'max-sm:translate-y-full'}`
           }
         `}
       >
         {/* ── History sidebar (fullscreen only) ── */}
         {isExpanded && (
-          <aside className="hidden w-72 flex-shrink-0 flex-col bg-[#171717] text-white md:flex">
+          <aside className="hidden min-h-0 w-72 flex-shrink-0 flex-col bg-[#171717] text-white md:flex">
             <div className="border-b border-white/10 p-3">
               <button
                 onClick={handleClear}
@@ -394,7 +393,7 @@ const ChatbotWidget: React.FC = () => {
           </aside>
         )}
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* ── Header ── */}
         <div className="flex items-center justify-between px-4 py-2.5 flex-shrink-0"
           style={{ background: 'linear-gradient(135deg, #7C3AED, #C8102E)' }}
@@ -442,7 +441,7 @@ const ChatbotWidget: React.FC = () => {
 
         {/* ── Messages ── */}
           <>
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50/50">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-3 bg-gray-50/50 [touch-action:pan-y]">
               {isSessionLoading && (
                 <div className="flex h-full items-center justify-center text-sm text-text-secondary">
                   Đang tải cuộc trò chuyện...
@@ -460,9 +459,9 @@ const ChatbotWidget: React.FC = () => {
                       <Sparkles className="h-3 w-3 text-white" />
                     </div>
                   )}
-                  <div className="max-w-[78%]">
+                  <div className="min-w-0 max-w-[78%]">
                     <div
-                      className={`rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                      className={`break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                         msg.role === 'user'
                           ? 'rounded-tr-sm bg-primary text-white'
                           : 'rounded-tl-sm bg-white text-text-primary shadow-sm border border-border'

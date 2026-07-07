@@ -9,6 +9,7 @@ from uuid import uuid4
 from src.modules.content.core.config import PROJECT_ROOT
 from src.modules.content.core.logger import get_logger
 from src.modules.content.generation.generation_pipeline import GenerationPipeline
+from src.modules.content.guardrails import InputGuard, OutputGuard
 from src.modules.content.history.models import ChatMessage, ChatRole
 from src.modules.content.history.repository import ChatHistoryRepository
 from src.modules.content.ingestion.pipeline import IngestionPipeline
@@ -49,6 +50,8 @@ class RAGEngine:
         self._retrieval = RetrievalPipeline()
         self._generation = GenerationPipeline()
         self._history = ChatHistoryRepository()
+        self._input_guard = InputGuard()
+        self._output_guard = OutputGuard()
 
         logger.info("RAGEngine initialized")
 
@@ -91,6 +94,26 @@ class RAGEngine:
             content=question,
         )
 
+        # ── Input guardrail (chỉ cho QA) ────────────────────────────────────
+        # Chặn câu hỏi rỗng/quá dài, prompt-injection, nội dung nguy hiểm và
+        # câu ngoài phạm vi học tập TRƯỚC khi tốn chi phí retrieval/generation.
+        verdict = await self._input_guard.check(question)
+        if not verdict.allowed:
+            logger.info(
+                "answer_stream blocked by guardrail | student=%s | session=%s "
+                "| category=%s | reason=%s",
+                student_id, session_id, verdict.category.value, verdict.reason,
+            )
+            yield verdict.refusal_message
+            await self._save_message_safely(
+                student_id=student_id,
+                session_id=session_id,
+                role="assistant",
+                content=verdict.refusal_message,
+                is_complete=True,
+            )
+            return
+
         retrieval_start = time.perf_counter()
         chunks = await self._retrieval.retrieve_async(question, profile)
         retrieval_ms = (time.perf_counter() - retrieval_start) * 1000.0
@@ -110,6 +133,24 @@ class RAGEngine:
                 answer_parts.append(token)
                 yield token
             completed = True
+
+            # ── Output guardrail (HẬU KIỂM, post-hoc) ───────────────────────
+            # TẮT MẶC ĐỊNH: do stream token-by-token, halu/moderation chỉ chạy
+            # được sau khi câu trả lời đã hiển thị -> không chặn được, chỉ cảnh
+            # báo. Khi tắt (enabled=False) thì bỏ qua HOÀN TOÀN ở đây, không gọi
+            # check, không tốn quota, không giữ stream mở thêm.
+            # Bật lại: đặt output_guardrail_enabled=True trong config.
+            if self._output_guard.enabled:
+                # Gọi cả khi answer rỗng để empty-detection nối được fallback.
+                answer_so_far = "".join(answer_parts)
+                out_verdict = await self._output_guard.check(
+                    answer=answer_so_far, chunks=chunks
+                )
+                # Nối cảnh báo/fallback vào cuối câu trả lời (và lưu kèm vào
+                # history để phần xem lại session khớp với những gì user đã thấy).
+                if out_verdict.warning_message:
+                    answer_parts.append(out_verdict.warning_message)
+                    yield out_verdict.warning_message
         finally:
             answer = "".join(answer_parts)
             if answer:

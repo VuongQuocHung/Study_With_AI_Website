@@ -117,3 +117,55 @@ def check_hallucination(answer: str, source_chunks: list[SearchResult]) -> bool:
     )
 
     return is_supported
+
+
+async def check_hallucination_async(
+    answer: str, source_chunks: list[SearchResult]
+) -> bool:
+    """Bản async của check_hallucination — dùng cho OutputGuard hậu kiểm.
+
+    Giống hệt bản sync về logic nhưng gọi generate_async để có thể chạy đồng
+    thời (asyncio.gather) với moderation, tránh block event loop khi stream.
+
+    Args:
+        answer: Câu trả lời đã sinh (đầy đủ, sau khi stream xong).
+        source_chunks: Các chunk đã dùng làm context.
+
+    Returns:
+        True nếu câu trả lời có vẻ được hỗ trợ bởi nguồn (hoặc không kiểm được),
+        False nếu có khả năng hallucination.
+    """
+    # Không có nguồn -> không thể kiểm chứng -> mặc định tin tưởng (fail-open).
+    if not source_chunks:
+        logger.warning("check_hallucination_async skipped | no source chunks")
+        return True
+
+    sources_text = _format_sources(source_chunks)
+    prompt = _VERIFICATION_PROMPT_TEMPLATE.format(sources=sources_text, answer=answer)
+
+    client = OpenAIClient()
+
+    try:
+        # Verdict chỉ cần 1 từ YES/NO -> giới hạn token nhỏ cho nhanh + rẻ.
+        verdict = await client.generate_async(
+            prompt, temperature=0.1, max_output_tokens=8
+        )
+    except RuntimeError as exc:
+        # API lỗi -> fail-open để không làm gián đoạn luồng trả lời.
+        logger.warning(
+            "check_hallucination_async API failed, defaulting to True | error=%s",
+            exc,
+        )
+        return True
+
+    verdict_upper = verdict.strip().upper()
+    first_word = verdict_upper.split()[0].rstrip(".,!") if verdict_upper else ""
+    is_supported = first_word == "YES"
+
+    logger.info(
+        "check_hallucination_async | verdict=%s | is_supported=%s | "
+        "answer_len=%d | n_chunks=%d",
+        first_word, is_supported, len(answer), len(source_chunks),
+    )
+
+    return is_supported

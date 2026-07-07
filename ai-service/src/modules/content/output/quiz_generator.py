@@ -6,7 +6,8 @@ import uuid
 from src.modules.content.core.logger import get_logger
 from src.modules.content.generation.openai_client import OpenAIClient
 from src.modules.content.generation.prompt_builder import build_quiz_prompt
-from src.modules.content.models.schemas import Question, Quiz, SearchResult
+from src.modules.content.guardrails import validate_quiz_questions
+from src.modules.content.models.schemas import Quiz, SearchResult
 from src.modules.content.student.profile import StudentProfile
 
 logger = get_logger(__name__)
@@ -55,17 +56,9 @@ def generate_quiz(
             f"OpenAI trả về JSON không hợp lệ cho quiz: {exc}"
         ) from exc
 
-    questions = [
-        Question(
-            text=item["text"],
-            options=item["options"],
-            correct_index=item["correct_index"],
-            topic=item.get("topic", topic),
-            bloom_level=item.get("bloom_level", "hiểu"),
-            explanation=item.get("explanation", ""),
-        )
-        for item in data
-    ]
+    # Schema validation (deterministic): lọc bỏ câu hỏi thiếu field, không đủ 4
+    # option, hoặc correct_index ngoài range. Raise nếu không còn câu hợp lệ.
+    questions = validate_quiz_questions(data, topic=topic)
 
     return Quiz(id=str(uuid.uuid4()), topic=topic, questions=questions)
 
