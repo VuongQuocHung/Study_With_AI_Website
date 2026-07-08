@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 
 const routeLabels: Record<string, string> = {
   '/': 'Trang chủ',
-  '/competency-map': 'Bản đồ năng lực',
+  '/competency-map': 'Bài kiểm tra đầu vào',
   '/study-plan': 'Lộ trình ôn tập',
   '/dashboard': 'Dashboard học tập',
   '/exam-history': 'Lịch sử bài thi',

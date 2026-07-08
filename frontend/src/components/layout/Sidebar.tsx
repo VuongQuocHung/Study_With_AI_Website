@@ -56,7 +56,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { label: 'Trang chủ', path: '/', icon: <Home className="h-5 w-5" /> },
-  { label: 'Bản đồ năng lực', path: '/competency-map', icon: <Map className="h-5 w-5" /> },
+  { label: 'Bài kiểm tra đầu vào', path: '/competency-map', icon: <Map className="h-5 w-5" /> },
   { label: 'Lộ trình ôn tập', path: '/study-plan', icon: <ClipboardList className="h-5 w-5" /> },
   { label: 'Dashboard học tập', path: '/dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
   { label: 'Lịch sử bài thi', path: '/exam-history', icon: <FileText className="h-5 w-5" /> },
