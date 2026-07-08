@@ -15,7 +15,7 @@ from src.core.schemas import (
 )
 from src.modules.bkt.repository import BKTRepository
 from src.modules.content.history.repository import ChatHistoryRepository
-from src.modules.content.models.schemas import StudyPackage
+from src.modules.content.models.schemas import StudyMaterials, StudyPackage
 from src.modules.content.rag_engine import RAGEngine
 
 router = APIRouter()
@@ -53,6 +53,21 @@ async def generate_content(request: StudyPackageRequest):
         )
 
     return await run_in_threadpool(engine.create_study_package, request.student_id, topic_name)
+
+
+@router.post("/generate-materials", response_model=StudyMaterials)
+async def generate_study_materials(request: StudyPackageRequest):
+    """Sinh nội dung ôn tập + flashcard cho một topic, chưa sinh quiz."""
+    engine = _get_engine()
+    repository = _get_repository()
+    topic_name = await run_in_threadpool(repository.get_topic_name, request.topic_id)
+    if topic_name is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Không tìm thấy topic trong MongoDB: {request.topic_id}",
+        )
+
+    return await run_in_threadpool(engine.create_study_materials, request.student_id, topic_name)
 
 
 @router.post("/ask")

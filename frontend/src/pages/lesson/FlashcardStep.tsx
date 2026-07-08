@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Button, ProgressBar } from '../../components/ui';
 import type { Flashcard } from '../../data/lessonData';
-import { ArrowRight, SkipForward } from 'lucide-react';
+import { CheckCircle2, SkipForward } from 'lucide-react';
 
 type Rating = 'forgot' | 'fuzzy' | 'known';
 
@@ -63,10 +63,10 @@ export default function FlashcardStep({ flashcards, onNext }: Props) {
         <span className="text-6xl block mb-4">🎯</span>
         <h2 className="text-2xl font-bold text-text-primary mb-2">Hoàn thành Flashcard!</h2>
         <p className="text-sm text-text-secondary mb-6">
-          Bạn đã nhớ {known}/{total} thẻ. Hãy chuyển sang Mini Quiz để kiểm tra kiến thức.
+          Bạn đã nhớ {known}/{total} thẻ. Quiz cho chủ đề này sẽ được bổ sung sau.
         </p>
-        <Button size="lg" onClick={onNext} icon={<ArrowRight className="h-5 w-5" />}>
-          Chuyển sang Mini Quiz →
+        <Button size="lg" onClick={onNext} icon={<CheckCircle2 className="h-5 w-5" />}>
+          Hoàn tất ôn tập
         </Button>
       </div>
     );
@@ -152,7 +152,7 @@ export default function FlashcardStep({ flashcards, onNext }: Props) {
       {/* Skip */}
       <div className="mt-6 text-center">
         <Button variant="ghost" size="sm" onClick={onNext} icon={<SkipForward className="h-3.5 w-3.5" />}>
-          Bỏ qua tất cả → Làm Quiz ngay
+          Bỏ qua flashcard và quay lại lộ trình
         </Button>
       </div>
     </div>

@@ -43,6 +43,11 @@ export interface StudyPackage {
   spaced_repetition_plan: ReviewSessionPlan[];
 }
 
+export interface StudyMaterials {
+  study_notes: string; // Markdown
+  flashcards: GeneratedFlashcard[];
+}
+
 /**
  * Sinh content + quiz + flashcard cho một topic (topic_id theo bkt_topics.json,
  * ví dụ "binary_tree"). Gọi 3 lượt LLM ở backend nên có thể mất 30-90s.
@@ -61,8 +66,26 @@ export async function generateStudyPackage(topicId: string, studentId?: string):
   return res.json();
 }
 
+/**
+ * Sinh nội dung ôn tập + flashcard cho một topic. Endpoint này chưa sinh quiz.
+ */
+export async function generateStudyMaterials(topicId: string, studentId?: string): Promise<StudyMaterials> {
+  const res = await fetch(`${API_BASE}/api/v1/content/generate-materials`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({
+      student_id: studentId || getOrCreateStudentId(),
+      topic_id: topicId,
+    }),
+  });
+  if (!res.ok) throw new Error(`Không sinh được nội dung ôn tập (${res.status})`);
+  return res.json();
+}
+
 // ── Cache theo session để quay lại 1 topic không phải sinh AI lại từ đầu ──
 const PACKAGE_KEY_PREFIX = 'study_package:';
+const MATERIALS_KEY_PREFIX = 'study_materials:';
 
 export function saveStudyPackage(topicId: string, pkg: StudyPackage) {
   sessionStorage.setItem(PACKAGE_KEY_PREFIX + topicId, JSON.stringify(pkg));
@@ -73,6 +96,20 @@ export function loadStudyPackage(topicId: string): StudyPackage | null {
   if (!raw) return null;
   try {
     return JSON.parse(raw) as StudyPackage;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStudyMaterials(topicId: string, materials: StudyMaterials) {
+  sessionStorage.setItem(MATERIALS_KEY_PREFIX + topicId, JSON.stringify(materials));
+}
+
+export function loadStudyMaterials(topicId: string): StudyMaterials | null {
+  const raw = sessionStorage.getItem(MATERIALS_KEY_PREFIX + topicId);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as StudyMaterials;
   } catch {
     return null;
   }

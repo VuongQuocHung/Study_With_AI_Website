@@ -5,6 +5,54 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001';
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 const STUDENT_ID_KEY = 'student_id';
+const STUDY_PLAN_CACHE_PREFIX = 'study_plan:';
+const STUDY_PLAN_CACHE_TTL_MS = 15 * 60 * 1000;
+const COURSE_PROGRESS_CACHE_KEY = 'course_progress:me';
+const COURSE_PROGRESS_CACHE_TTL_MS = 15 * 60 * 1000;
+const EXAM_HISTORY_CACHE_PREFIX = 'exam_history:';
+const EXAM_HISTORY_CACHE_TTL_MS = 15 * 60 * 1000;
+
+interface TimedCacheEntry<T> {
+  cached_at: number;
+  data: T;
+}
+
+function loadTimedCache<T>(key: string, ttlMs: number): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+
+    const entry = JSON.parse(raw) as TimedCacheEntry<T>;
+    if (!entry?.data || typeof entry.cached_at !== 'number') return null;
+    if (Date.now() - entry.cached_at >= ttlMs) return null;
+
+    return entry.data;
+  } catch {
+    return null;
+  }
+}
+
+function saveTimedCache<T>(key: string, data: T) {
+  try {
+    const entry: TimedCacheEntry<T> = {
+      cached_at: Date.now(),
+      data,
+    };
+    localStorage.setItem(key, JSON.stringify(entry));
+  } catch {
+    // Cache chỉ tối ưu UX, lỗi storage không nên chặn người dùng.
+  }
+}
+
+function clearCacheByPrefix(prefix: string) {
+  try {
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(prefix))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Không chặn luồng chính nếu localStorage lỗi.
+  }
+}
 
 export function getOrCreateStudentId(): string {
   try {
@@ -97,7 +145,11 @@ export async function submitAssessment(
     body: JSON.stringify({ student_id: getOrCreateStudentId(), subject, answers }),
   });
   if (!res.ok) throw new Error(`Không nộp được bài (${res.status})`);
-  return res.json();
+  const data = await res.json();
+  clearStudyPlanCache(data.student_id);
+  clearCourseProgressCache();
+  clearExamHistoryCache(data.student_id);
+  return data;
 }
 
 export async function submitExam(
@@ -112,7 +164,11 @@ export async function submitExam(
     body: JSON.stringify({ answers, duration_ms: durationMs }),
   });
   if (!res.ok) throw new Error(`Không nộp được bài thi (${res.status})`);
-  return res.json();
+  const data = await res.json();
+  clearStudyPlanCache(data.student_id);
+  clearCourseProgressCache();
+  clearExamHistoryCache(data.student_id);
+  return data;
 }
 
 // ── Cập nhật BKT từ một lượt luyện tập (mini quiz do AI sinh trong LessonPage,
@@ -141,7 +197,10 @@ export async function submitBktResponses(
     body: JSON.stringify({ student_id: id, responses }),
   });
   if (!res.ok) throw new Error(`Không cập nhật được mức thành thạo (${res.status})`);
-  return res.json();
+  const data = await res.json();
+  clearStudyPlanCache(id);
+  clearCourseProgressCache();
+  return data;
 }
 
 // ── BKT dashboard (khớp BKTDashboardResponse trong ai-service) ──
@@ -206,6 +265,57 @@ export interface StudyPlanResponse {
   generated_at: string;
 }
 
+interface StudyPlanCacheEntry {
+  cached_at: number;
+  data: StudyPlanResponse;
+}
+
+function getStudyPlanCacheKey(studentId?: string, subject?: string): string {
+  const id = studentId || getOrCreateStudentId();
+  return `${STUDY_PLAN_CACHE_PREFIX}${id}:${subject || 'all'}`;
+}
+
+export function loadCachedStudyPlan(
+  studentId?: string,
+  subject?: string,
+): { data: StudyPlanResponse; isFresh: boolean } | null {
+  try {
+    const raw = localStorage.getItem(getStudyPlanCacheKey(studentId, subject));
+    if (!raw) return null;
+
+    const entry = JSON.parse(raw) as StudyPlanCacheEntry;
+    if (!entry?.data || typeof entry.cached_at !== 'number') return null;
+
+    return {
+      data: entry.data,
+      isFresh: Date.now() - entry.cached_at < STUDY_PLAN_CACHE_TTL_MS,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedStudyPlan(
+  response: StudyPlanResponse,
+  studentId?: string,
+  subject?: string,
+) {
+  try {
+    const entry: StudyPlanCacheEntry = {
+      cached_at: Date.now(),
+      data: response,
+    };
+    localStorage.setItem(getStudyPlanCacheKey(studentId || response.student_id, subject), JSON.stringify(entry));
+  } catch {
+    // Cache chỉ tối ưu UX, lỗi storage không nên chặn người dùng.
+  }
+}
+
+export function clearStudyPlanCache(studentId?: string) {
+  const prefix = studentId ? `${STUDY_PLAN_CACHE_PREFIX}${studentId}:` : STUDY_PLAN_CACHE_PREFIX;
+  clearCacheByPrefix(prefix);
+}
+
 export async function fetchStudyPlan(studentId?: string, subject?: string): Promise<StudyPlanResponse> {
   const id = studentId || getOrCreateStudentId();
   const qs = subject ? `?subject=${encodeURIComponent(subject)}` : '';
@@ -265,11 +375,27 @@ export interface CourseProgressResponse {
 
 /** Home/Dashboard read their materialized snapshot from Express enrollments. */
 export async function fetchCourseProgress(): Promise<CourseProgressResponse> {
+  const cached = loadTimedCache<CourseProgressResponse>(COURSE_PROGRESS_CACHE_KEY, COURSE_PROGRESS_CACHE_TTL_MS);
+  if (cached) return cached;
+
   const res = await fetch(`${BACKEND_URL}/courses/enrollments/me`, {
     credentials: 'include'
   });
   if (!res.ok) throw new Error(`Không tải được tiến độ môn học (${res.status})`);
-  return res.json();
+  const data = await res.json();
+
+  const hasPendingProgress = data.courses?.some((course: CourseProgressItem) => course.progress_status === 'pending');
+  if (!hasPendingProgress) saveTimedCache(COURSE_PROGRESS_CACHE_KEY, data);
+
+  return data;
+}
+
+export function clearCourseProgressCache() {
+  try {
+    localStorage.removeItem(COURSE_PROGRESS_CACHE_KEY);
+  } catch {
+    // Không chặn luồng chính nếu localStorage lỗi.
+  }
 }
 
 // ── Lưu tạm kết quả 1 lần nộp bài để ResultPage đọc lại (sống qua reload trong session) ──
@@ -314,12 +440,23 @@ export interface ExamHistoryItem {
 
 export async function fetchExamHistory(studentId?: string): Promise<ExamHistoryItem[]> {
   const id = studentId || getOrCreateStudentId();
+  const cacheKey = `${EXAM_HISTORY_CACHE_PREFIX}${id}`;
+  const cached = loadTimedCache<ExamHistoryItem[]>(cacheKey, EXAM_HISTORY_CACHE_TTL_MS);
+  if (cached) return cached;
+
   // Gọi tới endpoint Express backend
   const res = await fetch(`${BACKEND_URL}/courses/exams/attempts/history?student_id=${id}`, {
     credentials: 'include'
   });
   if (!res.ok) throw new Error(`Không tải được lịch sử làm bài (${res.status})`);
-  return res.json();
+  const data = await res.json();
+  saveTimedCache(cacheKey, data);
+  return data;
+}
+
+export function clearExamHistoryCache(studentId?: string) {
+  const prefix = studentId ? `${EXAM_HISTORY_CACHE_PREFIX}${studentId}` : EXAM_HISTORY_CACHE_PREFIX;
+  clearCacheByPrefix(prefix);
 }
 
 // ── Định nghĩa kiểu dữ liệu và hàm lấy chi tiết một lượt làm bài ──

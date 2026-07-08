@@ -176,3 +176,13 @@ class StudyPackage(BaseModel):
     flashcards: list[Flashcard]
     quiz: Quiz
     spaced_repetition_plan: list[ReviewSession]
+
+
+class StudyMaterials(BaseModel):
+    """Nội dung học cho hai mode ôn lý thuyết và flashcard.
+
+    Endpoint này cố ý chưa sinh quiz để phần quiz có thể được phát triển riêng.
+    """
+
+    study_notes: str
+    flashcards: list[Flashcard]
