@@ -54,3 +54,6 @@ export const deleteDocument = async (id: string) => {
 };
 
 export const getDocumentDownloadUrl = (id: string) => `${BACKEND_URL}/api/v1/documents/${id}/download`;
+
+// Endpoint preview của backend giữ tên file UTF-8 đã chuẩn hóa cho trình xem PDF.
+export const getDocumentPreviewUrl = (id: string) => `${BACKEND_URL}/api/v1/documents/${id}/preview`;

@@ -2,20 +2,33 @@ const { Readable } = require('stream');
 const Document = require('../models/document.model');
 const Course = require('../models/course.model');
 const { cloudinary, hasCloudinaryConfig } = require('../configs/cloudinary.config');
+const { normalizeUploadFilename } = require('../middleware/upload.middleware');
 
 const VALID_SCOPES = new Set(['teacher', 'student']);
 
 const uploadBuffer = (file, scope) => new Promise((resolve, reject) => {
-  const stream = cloudinary.uploader.upload_stream({
+  const stream = cloudinary.uploader
+    .upload_stream({
     resource_type: 'raw',
     folder: `vpstudy/library/${scope}`,
     use_filename: true,
     unique_filename: true,
     filename_override: file.originalname,
-  }, (error, result) => (error ? reject(error) : resolve(result)));
+    }, 
+    (error, result) => (error ? reject(error) : resolve(result))
+  );
 
-  Readable.from(file.buffer).pipe(stream);
+  Readable.from(file.buffer).pipe(stream); 
 });
+
+// Gửi tên file UTF-8 cho trình duyệt hiện đại, kèm tên ASCII dự phòng.
+const getSafeFilename = (filename) => normalizeUploadFilename(filename || 'document.pdf').replace(/[\r\n"]/g, '_');
+
+const makeContentDisposition = (type, filename) => {
+  const safeName = getSafeFilename(filename);
+  const asciiName = safeName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '_');
+  return `${type}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`;
+};
 
 const serialize = (document, user) => ({
   id: document._id.toString(),
@@ -24,7 +37,8 @@ const serialize = (document, user) => ({
   scope: document.scope,
   courseId: document.courseId,
   courseName: document.courseName,
-  originalName: document.originalName,
+  // Chuẩn hóa cả lúc trả dữ liệu để file đã upload trước khi sửa vẫn hiển thị đúng.
+  originalName: normalizeUploadFilename(document.originalName),
   mimeType: document.mimeType,
   bytes: document.bytes,
   fileUrl: document.fileUrl,
@@ -37,7 +51,7 @@ module.exports.listDocuments = async (req, res) => {
   try {
     const { scope } = req.params;
     if (!VALID_SCOPES.has(scope)) {
-      return res.status(400).json({ message: 'Loại thư viện không hợp lệ.' });
+      return res.status(400).json({message: 'Loại thư viện không hợp lệ.' });
     }
 
     const documents = await Document.find({ scope }).sort({ createdAt: -1 }).lean();
@@ -75,6 +89,10 @@ module.exports.createDocument = async (req, res) => {
       return res.status(400).json({ message: 'Môn học được chọn không tồn tại.' });
     }
 
+    // Dùng cùng tên file đã sửa cho cả Cloudinary và MongoDB.
+    const originalName = normalizeUploadFilename(req.file.originalname);
+    req.file.originalname = originalName;
+
     uploadedAsset = await uploadBuffer(req.file, scope);
     const document = await Document.create({
       title,
@@ -82,7 +100,7 @@ module.exports.createDocument = async (req, res) => {
       scope,
       courseId: course._id,
       courseName: course.name,
-      originalName: req.file.originalname,
+      originalName,
       mimeType: req.file.mimetype,
       bytes: req.file.size,
       fileUrl: uploadedAsset.secure_url,
@@ -126,7 +144,8 @@ module.exports.deleteDocument = async (req, res) => {
   }
 };
 
-module.exports.downloadDocument = async (req, res) => {
+// Luồng stream dùng chung; disposition quyết định xem inline hay tải xuống.
+const streamDocument = async (req, res, disposition) => {
   try {
     const document = await Document.findById(req.params.id).lean();
     if (!document) {
@@ -138,11 +157,9 @@ module.exports.downloadDocument = async (req, res) => {
       return res.status(502).json({ message: 'Không thể tải file từ Cloudinary.' });
     }
 
-    const safeName = document.originalName.replace(/[\r\n"]/g, '_');
-    const asciiName = safeName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '_');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Length', document.bytes);
-    res.setHeader('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`);
+    res.setHeader('Content-Disposition', makeContentDisposition(disposition, document.originalName));
     return Readable.fromWeb(cloudinaryResponse.body).pipe(res);
   } catch (error) {
     console.error('Không thể tải tài liệu:', error);
@@ -150,3 +167,7 @@ module.exports.downloadDocument = async (req, res) => {
     return res.end();
   }
 };
+
+module.exports.downloadDocument = (req, res) => streamDocument(req, res, 'attachment');
+
+module.exports.previewDocument = (req, res) => streamDocument(req, res, 'inline');
