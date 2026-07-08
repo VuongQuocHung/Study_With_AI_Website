@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncGenerator
 
 from src.modules.content.core.logger import get_logger
@@ -9,6 +10,7 @@ from src.modules.content.generation.prompt_builder import (
     build_qa_prompt,
     build_study_content_prompt,
 )
+from src.modules.content.history.models import ChatMessage
 from src.modules.content.models.schemas import SearchResult
 from src.modules.content.student.profile import StudentProfile
 
@@ -84,18 +86,31 @@ class GenerationPipeline:
         query: str,
         chunks: list[SearchResult],
         profile: StudentProfile,
+        conversation_history: list[ChatMessage] | None = None,
     ) -> AsyncGenerator[str, None]:
         """Sinh câu trả lời dạng stream cho chatbot UI."""
-        prompt = build_qa_prompt(query, chunks, profile)
+        start = time.perf_counter()
+        prompt = build_qa_prompt(
+            query,
+            chunks,
+            profile,
+            conversation_history=conversation_history,
+        )
         streamed_chars = 0
+        ttft_ms: float | None = None
 
         async for token in self._client.generate_stream(prompt):
+            if ttft_ms is None:
+                ttft_ms = (time.perf_counter() - start) * 1000.0
             streamed_chars += len(token)
             yield token
 
         logger.info(
-            "generate_answer_stream complete | query=%s | streamed_len=%d",
+            "generate_answer_stream complete | query=%s | streamed_len=%d "
+            "| ttft=%.1fms | latency=%.1fms",
             query[:80], streamed_chars,
+            ttft_ms if ttft_ms is not None else -1.0,
+            (time.perf_counter() - start) * 1000.0,
         )
 
     def generate_study_content(
@@ -114,12 +129,13 @@ class GenerationPipeline:
         Returns:
             Chuỗi Markdown chứa nội dung ôn tập hoàn chỉnh.
         """
+        start = time.perf_counter()
         prompt = build_study_content_prompt(topic, chunks, profile)
         content = self._client.generate(prompt, temperature=0.7)
 
         logger.info(
-            "generate_study_content | topic=%s | content_len=%d",
-            topic[:60], len(content),
+            "generate_study_content | topic=%s | content_len=%d | latency=%.1fms",
+            topic[:60], len(content), (time.perf_counter() - start) * 1000.0,
         )
 
         return content

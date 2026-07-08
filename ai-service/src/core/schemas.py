@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel, Field
 from typing import List, Optional
+from uuid import uuid4
 from datetime import datetime
 from enum import Enum
 
@@ -117,6 +118,11 @@ class StudyPackageRequest(BaseModel):
 class QARequest(BaseModel):
     question: str
     student_id: str = "guest"
+    session_id: str = Field(
+        default_factory=lambda: str(uuid4()),
+        min_length=1,
+        max_length=128,
+    )
     subject: Optional[str] = None
     topic: Optional[str] = None
     conversation_history: List[dict] = Field(default_factory=list)
@@ -126,6 +132,20 @@ class QAResponse(BaseModel):
     answer: str
     sources: List[str] = Field(default_factory=list)
     follow_up_suggestions: List[str] = Field(default_factory=list)
+
+
+class ChatSessionSummary(BaseModel):
+    session_id: str
+    title: str
+    created_at: datetime
+    updated_at: datetime
+    message_count: int
+
+
+class ChatHistoryMessageResponse(BaseModel):
+    role: str
+    content: str
+    created_at: datetime
 
 
 # ── Exam Schemas ──
