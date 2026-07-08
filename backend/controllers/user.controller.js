@@ -13,7 +13,10 @@ module.exports.register = async (req, res) => {
 
     const existUser = await User.findOne({ email });
     if (existUser) {
-      return res.status(400).json({ code: 400, message: "Email đã tồn tại trong hệ thống" });
+      return res.status(400).json({ 
+        code: 400, 
+        message: "Email đã tồn tại trong hệ thống" 
+      });
     }
 
     const salt = await bcrypt.genSalt(10);

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { CollapsibleFolder } from '../ui';
 import { useAuth } from '../../context/AuthContext';
 import {
-  deleteDocument, getDocumentDownloadUrl, getDocuments, getLibraryCourses, uploadDocument,
+  deleteDocument, getDocumentDownloadUrl, getDocumentPreviewUrl, getDocuments, getLibraryCourses, uploadDocument,
   type LibraryCourse, type LibraryDocument, type LibraryScope,
 } from '../../api/library';
 
@@ -282,12 +282,13 @@ export default function DocumentLibraryPage({ scope, title, description, accent 
               <p className="truncate text-xs text-text-secondary" title={previewDocument.originalName}>{previewDocument.originalName}</p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <a href={previewDocument.fileUrl} target="_blank" rel="noreferrer" title="Mở trong tab mới" className="rounded-lg p-2 text-text-secondary hover:bg-surface-hover hover:text-text-primary"><ExternalLink className="h-5 w-5" /></a>
+              {/* Dùng URL preview của backend để trình xem PDF nhận header tên file đã chuẩn hóa. */}
+              <a href={getDocumentPreviewUrl(previewDocument.id)} target="_blank" rel="noreferrer" title="Mở trong tab mới" className="rounded-lg p-2 text-text-secondary hover:bg-surface-hover hover:text-text-primary"><ExternalLink className="h-5 w-5" /></a>
               <a href={getDocumentDownloadUrl(previewDocument.id)} title="Tải xuống" className={`rounded-lg p-2 hover:bg-surface-hover ${accentText}`}><Download className="h-5 w-5" /></a>
               <button type="button" onClick={() => setPreviewDocument(null)} title="Đóng" className="rounded-lg p-2 text-text-secondary hover:bg-surface-hover hover:text-text-primary"><X className="h-5 w-5" /></button>
             </div>
           </div>
-          <iframe src={previewDocument.fileUrl} title={`Preview ${previewDocument.title}`} className="min-h-0 flex-1 bg-background" />
+          <iframe src={getDocumentPreviewUrl(previewDocument.id)} title={`Preview ${previewDocument.title}`} className="min-h-0 flex-1 bg-background" />
         </div>
       </div>}
     </div>

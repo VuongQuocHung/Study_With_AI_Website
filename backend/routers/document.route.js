@@ -8,10 +8,29 @@ const { upload, MAX_PDF_SIZE } = require('../middleware/upload.middleware');
 const router = express.Router();
 
 router.use(requireAuth);
+
 router.get('/:id/download', controller.downloadDocument);
+// Preview stream PDF dạng inline với header tên file UTF-8 đã chuẩn hóa.
+router.get('/:id/preview', controller.previewDocument);
+
 router.get('/:scope', controller.listDocuments);
-router.post('/teacher', requireRole('teacher'), upload.single('file'), controller.createDocument);
-router.post('/student', upload.single('file'), controller.createDocument);
+
+router.post('/teacher', 
+  requireRole('teacher'), 
+  (req, res, next) => { 
+    req.params.scope = 'teacher'; 
+    next(); 
+  }, 
+  upload.single('file'), 
+  controller.createDocument);
+
+router.post('/student', 
+  (req, res, next) => { 
+    req.params.scope = 'student'; 
+    next(); 
+  }, 
+  upload.single('file'), 
+  controller.createDocument);
 router.delete('/:id', controller.deleteDocument);
 
 router.use((error, _req, res, next) => {
