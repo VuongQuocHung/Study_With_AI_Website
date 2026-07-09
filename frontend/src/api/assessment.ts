@@ -10,7 +10,6 @@ const STUDY_PLAN_CACHE_TTL_MS = 15 * 60 * 1000;
 const COURSE_PROGRESS_CACHE_KEY = 'course_progress:me';
 const COURSE_PROGRESS_CACHE_TTL_MS = 15 * 60 * 1000;
 const EXAM_HISTORY_CACHE_PREFIX = 'exam_history:';
-const EXAM_HISTORY_CACHE_TTL_MS = 15 * 60 * 1000;
 
 interface TimedCacheEntry<T> {
   cached_at: number;
@@ -521,20 +520,13 @@ export interface ExamHistoryItem {
   durationMs: number;
 }
 
-export async function fetchExamHistory(studentId?: string): Promise<ExamHistoryItem[]> {
-  const id = studentId || getOrCreateStudentId();
-  const cacheKey = `${EXAM_HISTORY_CACHE_PREFIX}${id}`;
-  const cached = loadTimedCache<ExamHistoryItem[]>(cacheKey, EXAM_HISTORY_CACHE_TTL_MS);
-  if (cached) return cached;
-
+export async function fetchExamHistory(): Promise<ExamHistoryItem[]> {
   // Gọi tới endpoint Express backend
-  const res = await fetch(`${BACKEND_URL}/courses/exams/attempts/history?student_id=${id}`, {
+  const res = await fetch(`${BACKEND_URL}/courses/exams/attempts/history`, {
     credentials: 'include'
   });
   if (!res.ok) throw new Error(`Không tải được lịch sử làm bài (${res.status})`);
-  const data = await res.json();
-  saveTimedCache(cacheKey, data);
-  return data;
+  return res.json();
 }
 
 export function clearExamHistoryCache(studentId?: string) {
@@ -620,12 +612,16 @@ export const submitTopicQuiz = async (topicId: string, payload: any) => {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(await getAuthHeaders()),
     },
+    credentials: 'include',
     body: JSON.stringify(payload)
   });
   if (!res.ok) {
     throw new Error(`Lỗi khi nộp bài quiz (${res.status})`);
   }
-  return res.json();
+  const data = await res.json();
+  clearStudyPlanCache(data.student_id);
+  clearCourseProgressCache();
+  clearExamHistoryCache(data.student_id);
+  return data;
 };

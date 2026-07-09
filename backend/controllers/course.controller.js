@@ -475,7 +475,7 @@ module.exports.submitExam = async (req, res) => {
 // API lấy lịch sử làm bài thi của học sinh
 module.exports.getExamHistory = async (req, res) => {
   try {
-    const { student_id } = req.query;
+    const student_id = req.user?.id;
 
     // Kiểm tra xem đầu vào có student_id không
     if (!student_id) {
@@ -493,30 +493,40 @@ module.exports.getExamHistory = async (req, res) => {
     }
 
     // 2. Lấy danh sách ID kỳ thi và môn học từ các lượt làm bài để truy vấn tên hiển thị
-    const examIds = [...new Set(attempts.map(a => a.exam_id))];
+    const examIds = [...new Set(attempts.map(a => a.exam_id).filter(id => !String(id).startsWith('topic_quiz_')))];
+    const topicQuizIds = [...new Set(attempts
+      .map(a => String(a.exam_id || ''))
+      .filter(id => id.startsWith('topic_quiz_'))
+      .map(id => id.replace('topic_quiz_', ''))
+    )];
     const courseIds = [...new Set(attempts.map(a => a.course_id))];
 
     // Lấy song song dữ liệu Exams và Courses để tối ưu hiệu năng
-    const [exams, courses] = await Promise.all([
+    const [exams, courses, topics] = await Promise.all([
       Exam.find({ _id: { $in: examIds } }).lean(),
-      Course.find({ _id: { $in: courseIds } }).lean()
+      Course.find({ _id: { $in: courseIds } }).lean(),
+      Topic.find({ _id: { $in: topicQuizIds } }).lean()
     ]);
 
     // Tạo Map để tra cứu nhanh hơn, tránh việc duyệt O(N^2)
     const examsMap = new Map(exams.map(e => [e._id, e]));
     const coursesMap = new Map(courses.map(c => [c._id, c]));
+    const topicsMap = new Map(topics.map(t => [t._id, t]));
 
     // 3. Map thông tin tên kỳ thi và môn học vào từng lượt làm bài
     const formattedHistory = attempts.map(attempt => {
+      const examId = String(attempt.exam_id || '');
+      const topicQuizId = examId.startsWith('topic_quiz_') ? examId.replace('topic_quiz_', '') : null;
       const exam = examsMap.get(attempt.exam_id);
+      const topic = topicQuizId ? topicsMap.get(topicQuizId) : null;
       const course = coursesMap.get(attempt.course_id);
 
       return {
         id: attempt._id,
         examId: attempt.exam_id,
         courseId: attempt.course_id, // Trả về courseId để Frontend chuyển hướng chính xác
-        examName: exam ? exam.name : "Kỳ thi không xác định",
         courseName: course ? course.name : "Môn học không xác định",
+        examName: exam ? exam.name : (topic ? `Quiz: ${topic.name}` : "Kỳ thi không xác định"),
         attemptNumber: attempt.attempt_number,
         status: attempt.status,
         score: attempt.score,
@@ -539,24 +549,31 @@ module.exports.getExamHistory = async (req, res) => {
 module.exports.getExamAttemptDetails = async (req, res) => {
   try {
     const { attemptId } = req.params;
+    const userId = req.user?.id;
 
     // Tìm lượt làm bài trong database
     const attempt = await ExamAttempt.findById(attemptId).lean();
     if (!attempt) {
       return res.status(404).json({ message: "Không tìm thấy chi tiết lượt làm bài" });
     }
+    if (userId && attempt.user_id !== userId) {
+      return res.status(403).json({ message: "Bạn không có quyền xem lượt làm bài này" });
+    }
 
     // Lấy thông tin môn học và kỳ thi để hiển thị tiêu đề/icon/color
-    const [exam, course] = await Promise.all([
+    const examId = String(attempt.exam_id || '');
+    const topicQuizId = examId.startsWith('topic_quiz_') ? examId.replace('topic_quiz_', '') : null;
+    const [exam, course, topic] = await Promise.all([
       Exam.findOne({ _id: attempt.exam_id }).lean(),
-      Course.findOne({ _id: attempt.course_id }).lean()
+      Course.findOne({ _id: attempt.course_id }).lean(),
+      topicQuizId ? Topic.findOne({ _id: topicQuizId }).lean() : null
     ]);
 
     res.json({
       id: attempt._id,
       examId: attempt.exam_id,
       courseId: attempt.course_id,
-      examName: exam ? exam.name : "Kỳ thi không xác định",
+      examName: exam ? exam.name : (topic ? `Quiz: ${topic.name}` : "Kỳ thi không xác định"),
       courseName: course ? course.name : "Môn học không xác định",
       courseIcon: course ? (course.icon || "📝") : "📝",
       courseColor: course ? (course.color || "primary") : "primary",
@@ -702,41 +719,235 @@ module.exports.submitTopicQuiz = async (req, res) => {
 
     const {
       courseId,
-      score,
-      totalQuestions,
-      correctCount,
       answers, // { question_id, topic_ids, correct_option_ids, selected_option_ids, is_correct, response_time_ms }
       startedAt,
       durationMs
     } = req.body;
 
-    const previousAttempts = await ExamAttempt.countDocuments({
-      user_id: userId,
-      exam_id: `topic_quiz_${topicId}`
+    if (!Array.isArray(answers) || answers.length === 0) {
+      return res.status(400).json({ message: 'Danh sach cau tra loi khong hop le' });
+    }
+
+    const result = await withRetry(async () => {
+      const questionIds = [...new Set(answers
+        .map(answer => answer?.question_id)
+        .filter(Boolean)
+        .map(String))];
+
+      if (questionIds.length === 0) {
+        const err = new Error('Danh sach cau tra loi khong hop le');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const [topic, questions] = await Promise.all([
+        Topic.findOne({ _id: topicId }).lean(),
+        QuizQuestion.find({ _id: { $in: questionIds } }).lean()
+      ]);
+
+      if (!questions.length) {
+        const err = new Error('Khong tim thay cau hoi quiz de cham diem');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const questionById = new Map(questions.map(question => [String(question._id), question]));
+      const submittedAnswers = answers.filter(answer => questionById.has(String(answer?.question_id)));
+      const selectedByQuestionId = new Map(submittedAnswers.map(answer => {
+        const selectedOptionIds = Array.isArray(answer.selected_option_ids)
+          ? answer.selected_option_ids
+          : (answer.selected ? [answer.selected] : []);
+        return [String(answer.question_id), selectedOptionIds.map(String)];
+      }));
+      const answerByQuestionId = new Map(submittedAnswers.map(answer => [String(answer.question_id), answer]));
+
+      let correctCount = 0;
+      const topicStats = {};
+      const gradedAnswers = [];
+      const results = [];
+
+      for (const questionId of questionIds) {
+        const question = questionById.get(String(questionId));
+        if (!question) continue;
+
+        const selectedOptionIds = selectedByQuestionId.get(String(questionId)) || [];
+        const correctOptionIds = (question.correct_option_ids || []).map(String);
+        const selectedSet = new Set(selectedOptionIds);
+        const isCorrect = selectedSet.size === correctOptionIds.length
+          && correctOptionIds.every(optionId => selectedSet.has(optionId));
+
+        if (isCorrect) correctCount++;
+
+        const topicIds = question.topic_ids?.length
+          ? question.topic_ids
+          : [question.primary_topic_id || topicId].filter(Boolean);
+        const submittedAnswer = answerByQuestionId.get(String(questionId));
+
+        gradedAnswers.push({
+          question_id: question._id,
+          topic_ids: topicIds,
+          correct_option_ids: correctOptionIds,
+          selected_option_ids: selectedOptionIds,
+          is_correct: isCorrect,
+          response_time_ms: Number(submittedAnswer?.response_time_ms || 0)
+        });
+
+        results.push({
+          question_id: question._id,
+          topics: topicIds,
+          is_correct: isCorrect,
+          correct_answer: correctOptionIds[0] || '',
+          explanation: question.explanation || ''
+        });
+
+        for (const statTopicId of topicIds) {
+          if (!topicStats[statTopicId]) topicStats[statTopicId] = { correct: 0, total: 0 };
+          topicStats[statTopicId].total++;
+          if (isCorrect) topicStats[statTopicId].correct++;
+        }
+      }
+
+      const totalQuestions = gradedAnswers.length;
+      const score = correctCount / (totalQuestions || 1);
+      const resolvedCourseId = topic?.course_id || questions.find(q => q.course_id)?.course_id || courseId || 'unknown';
+      const quizExamId = `topic_quiz_${topicId}`;
+
+      const updatedSkills = Object.entries(topicStats).map(([statTopicId, stat]) => {
+        const accuracy = stat.correct / (stat.total || 1);
+        let level = "Yếu";
+        if (accuracy >= 0.8) level = "Thành thạo";
+        else if (accuracy >= 0.6) level = "Tốt";
+        else if (accuracy >= 0.4) level = "Trung bình";
+        return {
+          skill_id: statTopicId,
+          p_mastery: accuracy,
+          level,
+          is_mastered: accuracy >= 0.8,
+          attempts: stat.total,
+          accuracy,
+          predict_correct: accuracy
+        };
+      });
+
+      let attempt;
+      const topicsTotal = resolvedCourseId !== 'unknown'
+        ? await Topic.countDocuments({ course_id: resolvedCourseId })
+        : 0;
+
+      await mongoose.connection.transaction(async (session) => {
+        const latestAttempt = await ExamAttempt.findOne({ exam_id: quizExamId, user_id: userId })
+          .sort({ attempt_number: -1 })
+          .session(session)
+          .lean();
+        const nextAttemptNumber = latestAttempt ? latestAttempt.attempt_number + 1 : 1;
+
+        attempt = new ExamAttempt({
+          user_id: userId,
+          exam_id: quizExamId,
+          course_id: resolvedCourseId,
+          attempt_number: nextAttemptNumber,
+          status: 'submitted',
+          score: Math.round(score * 100) / 100,
+          total_questions: totalQuestions,
+          correct_count: correctCount,
+          accuracy: Math.round(score * 100) / 100,
+          answers: gradedAnswers,
+          started_at: startedAt
+            ? new Date(startedAt)
+            : new Date(Date.now() - (durationMs || 60 * 60 * 1000)),
+          submitted_at: new Date(),
+          duration_ms: durationMs || 60 * 60 * 1000
+        });
+
+        await attempt.save({ session });
+
+        if (resolvedCourseId !== 'unknown') {
+          const now = new Date();
+          await Enrollment.findOneAndUpdate(
+            { user_id: userId, course_id: resolvedCourseId },
+            {
+              $set: {
+                status: 'active',
+                last_accessed_at: now,
+                'progress.status': 'pending'
+              },
+              $setOnInsert: {
+                role_in_course: 'student',
+                enrolled_at: now,
+                'progress.topics_total': topicsTotal,
+                'progress.topics_started': 0,
+                'progress.topics_mastered': 0,
+                'progress.avg_p_know': 0,
+                'progress.completion_percent': 0,
+                'progress.computed_at': null,
+                review_plan: { scheduled: [], generated_at: null }
+              }
+            },
+            { upsert: true, new: true, setDefaultsOnInsert: true, session }
+          );
+        }
+      });
+
+      return {
+        _attemptId: attempt._id,
+        attemptId: attempt._id,
+        student_id: userId,
+        course_id: resolvedCourseId,
+        subject: topic?.name || topicId,
+        score,
+        total_questions: totalQuestions,
+        correct_count: correctCount,
+        results,
+        updated_skills: updatedSkills,
+        weak_skills: updatedSkills.filter(skill => skill.p_mastery < 0.4).map(skill => skill.skill_id)
+      };
     });
 
-    const attempt = new ExamAttempt({
-      user_id: userId,
-      exam_id: `topic_quiz_${topicId}`,
-      course_id: courseId || 'unknown',
-      attempt_number: previousAttempts + 1,
-      status: 'submitted',
-      score,
-      total_questions: totalQuestions,
-      correct_count: correctCount,
-      accuracy: totalQuestions > 0 ? (correctCount / totalQuestions) * 100 : 0,
-      answers,
-      started_at: new Date(startedAt),
-      submitted_at: new Date(),
-      duration_ms: durationMs
+    res.json({
+      message: 'Da luu ket qua',
+      ...result
     });
 
-    await attempt.save();
+    if (result.course_id !== 'unknown') {
+      const AI_SERVICE = process.env.AI_SERVICE_URL || 'http://localhost:8001';
 
-    res.json({ 
-      message: 'Đã lưu kết quả', 
-      attemptId: attempt._id 
-    });
+      void (async () => {
+        try {
+          const bktResponse = await fetch(
+            `${AI_SERVICE}/api/v1/bkt/exam-attempts/${result._attemptId}/process`,
+            { method: 'POST', headers: { 'Content-Type': 'application/json' } }
+          );
+          if (!bktResponse.ok) throw new Error(`BKT HTTP ${bktResponse.status}`);
+
+          try {
+            const fsrsResponse = await fetch(`${AI_SERVICE}/api/v1/fsrs/initialize-from-bkt`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                user_id: result.student_id,
+                course_id: result.course_id
+              })
+            });
+            if (!fsrsResponse.ok) throw new Error(`FSRS HTTP ${fsrsResponse.status}`);
+          } catch (fsrsError) {
+            console.error('[AI] FSRS initialization failed for topic quiz:', fsrsError.message);
+          }
+
+          await syncEnrollmentSnapshot(result.student_id, result.course_id);
+          console.log(`[Enrollment] Topic quiz snapshot updated for ${result.student_id}/${result.course_id}`);
+        } catch (error) {
+          console.error('[AI] Topic quiz BKT/enrollment sync failed:', error.message);
+          try {
+            await markEnrollmentSyncFailed(result.student_id, result.course_id);
+          } catch (markError) {
+            console.error('[Enrollment] Could not mark topic quiz sync failure:', markError.message);
+          }
+        }
+      })();
+    }
+
+    return;
+
   } catch (error) {
     console.error('Lỗi khi submit topic quiz:', error);
     res.status(500).json({ 

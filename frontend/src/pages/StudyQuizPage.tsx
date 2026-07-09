@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, ProgressBar } from '../components/ui';
 import { fetchTopicQuizQuestions, submitTopicQuiz } from '../api/assessment';
-import type { TopicQuizQuestion, TopicQuizResponse } from '../api/assessment';
+import type { TopicQuizResponse } from '../api/assessment';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
@@ -422,7 +422,6 @@ export default function StudyQuizPage() {
   const progress = ((currentQuestion + 1) / totalQuestions) * 100;
   const isLowTime = timeLeft < 5 * 60;
   const answeredCount = Object.keys(answers).length;
-  const isAnswered = answers[currentQuestion] !== undefined;
 
   const goTo = (index: number) => {
     if (index >= 0 && index < totalQuestions) setCurrentQuestion(index);
