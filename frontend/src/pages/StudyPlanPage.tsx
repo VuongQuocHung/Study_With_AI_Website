@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, ProgressBar, CollapsibleFolder } from '../components/ui';
-import { buildStudyPlanFromApi, buildStudyPlanFromSession } from '../data/studyPlanData';
+import { buildStudyPlanFromApi } from '../data/studyPlanData';
 import type { StudyTopic, TopicLevel, TopicStatus, StudyPlan } from '../data/studyPlanData';
-import { fetchStudyPlan, fetchStudySession } from '../api/assessment';
+import { fetchStudyPlan } from '../api/assessment';
 import {
   Sparkles, ArrowRight,
   CheckCircle2, BookOpen, Filter, ArrowUpDown,
@@ -361,19 +361,12 @@ export default function StudyPlanPage() {
   useEffect(() => {
     let cancelled = false;
 
-    fetchStudySession()
+    fetchStudyPlan()
       .then((res) => {
         if (cancelled) return;
-        setPlan(buildStudyPlanFromSession(res));
+        setPlan(buildStudyPlanFromApi(res));
         setError(null);
       })
-      .catch(() => fetchStudyPlan()
-        .then((res) => {
-          if (cancelled) return;
-          setPlan(buildStudyPlanFromApi(res));
-          setError(null);
-        })
-      )
       .catch((err: Error) => {
         if (!cancelled) setError(err.message);
       })

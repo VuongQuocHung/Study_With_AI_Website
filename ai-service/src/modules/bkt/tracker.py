@@ -70,6 +70,14 @@ class BKTAttemptProcessor:
 
         user_id = attempt["user_id"]
         course_id = attempt["course_id"]
+        if attempt.get("bkt_processed_at"):
+            return BKTAttemptResult(
+                exam_attempt_id=to_public_id(attempt["_id"]),
+                user_id=to_public_id(user_id),
+                course_id=to_public_id(course_id),
+                updated_topics=[],
+            )
+
         observations_by_topic = self._collect_observations(attempt.get("answers", []))
 
         updated_topics = [
@@ -81,6 +89,11 @@ class BKTAttemptProcessor:
             )
             for topic_id, observations in observations_by_topic.items()
         ]
+        self.repository.mark_exam_attempt_bkt_processed(
+            exam_attempt_id=attempt["_id"],
+            processed_at=datetime.now(timezone.utc),
+            updated_topic_ids=list(observations_by_topic.keys()),
+        )
 
         return BKTAttemptResult(
             exam_attempt_id=to_public_id(attempt["_id"]),

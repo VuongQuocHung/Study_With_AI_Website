@@ -830,9 +830,6 @@ module.exports.submitTopicQuiz = async (req, res) => {
       });
 
       let attempt;
-      const topicsTotal = resolvedCourseId !== 'unknown'
-        ? await Topic.countDocuments({ course_id: resolvedCourseId })
-        : 0;
 
       await mongoose.connection.transaction(async (session) => {
         const latestAttempt = await ExamAttempt.findOne({ exam_id: quizExamId, user_id: userId })
@@ -860,32 +857,6 @@ module.exports.submitTopicQuiz = async (req, res) => {
         });
 
         await attempt.save({ session });
-
-        if (resolvedCourseId !== 'unknown') {
-          const now = new Date();
-          await Enrollment.findOneAndUpdate(
-            { user_id: userId, course_id: resolvedCourseId },
-            {
-              $set: {
-                status: 'active',
-                last_accessed_at: now,
-                'progress.status': 'pending'
-              },
-              $setOnInsert: {
-                role_in_course: 'student',
-                enrolled_at: now,
-                'progress.topics_total': topicsTotal,
-                'progress.topics_started': 0,
-                'progress.topics_mastered': 0,
-                'progress.avg_p_know': 0,
-                'progress.completion_percent': 0,
-                'progress.computed_at': null,
-                review_plan: { scheduled: [], generated_at: null }
-              }
-            },
-            { upsert: true, new: true, setDefaultsOnInsert: true, session }
-          );
-        }
       });
 
       return {
@@ -903,48 +874,33 @@ module.exports.submitTopicQuiz = async (req, res) => {
       };
     });
 
-    res.json({
-      message: 'Da luu ket qua',
-      ...result
-    });
+    const aiSync = {
+      bkt: false
+    };
 
     if (result.course_id !== 'unknown') {
       const AI_SERVICE = process.env.AI_SERVICE_URL || 'http://localhost:8001';
 
-      void (async () => {
-        try {
-          const bktResponse = await fetch(
-            `${AI_SERVICE}/api/v1/bkt/exam-attempts/${result._attemptId}/process`,
-            { method: 'POST', headers: { 'Content-Type': 'application/json' } }
-          );
-          if (!bktResponse.ok) throw new Error(`BKT HTTP ${bktResponse.status}`);
-
-          try {
-            const fsrsResponse = await fetch(`${AI_SERVICE}/api/v1/fsrs/initialize-from-bkt`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                user_id: result.student_id,
-                course_id: result.course_id
-              })
-            });
-            if (!fsrsResponse.ok) throw new Error(`FSRS HTTP ${fsrsResponse.status}`);
-          } catch (fsrsError) {
-            console.error('[AI] FSRS initialization failed for topic quiz:', fsrsError.message);
-          }
-
-          await syncEnrollmentSnapshot(result.student_id, result.course_id);
-          console.log(`[Enrollment] Topic quiz snapshot updated for ${result.student_id}/${result.course_id}`);
-        } catch (error) {
-          console.error('[AI] Topic quiz BKT/enrollment sync failed:', error.message);
-          try {
-            await markEnrollmentSyncFailed(result.student_id, result.course_id);
-          } catch (markError) {
-            console.error('[Enrollment] Could not mark topic quiz sync failure:', markError.message);
-          }
-        }
-      })();
+      try {
+        const syncSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+          ? AbortSignal.timeout(15000)
+          : undefined;
+        const bktResponse = await fetch(
+          `${AI_SERVICE}/api/v1/bkt/exam-attempts/${result._attemptId}/process`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: syncSignal }
+        );
+        if (!bktResponse.ok) throw new Error(`BKT HTTP ${bktResponse.status}`);
+        aiSync.bkt = true;
+      } catch (error) {
+        console.error('[AI] Topic quiz BKT sync failed:', error.message);
+      }
     }
+
+    res.json({
+      message: 'Da luu ket qua',
+      aiSync,
+      ...result
+    });
 
     return;
 
