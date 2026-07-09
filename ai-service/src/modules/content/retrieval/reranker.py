@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from abc import ABC
 from dataclasses import replace
 
@@ -100,6 +101,7 @@ class CohereReranker(BaseReranker):
 
         documents = [c.content for c in candidates]
         top_n = min(top_n, len(candidates))
+        start = time.perf_counter()
 
         try:
             response = await asyncio.to_thread(
@@ -124,9 +126,10 @@ class CohereReranker(BaseReranker):
 
         logger.debug(
             "Cohere async rerank done | candidates=%d | top_n=%d | "
-            "top_score=%.4f",
+            "top_score=%.4f | latency=%.1fms",
             len(candidates), top_n,
             reranked[0].score if reranked else 0.0,
+            (time.perf_counter() - start) * 1000.0,
         )
 
         return reranked
@@ -189,6 +192,7 @@ class JinaReranker(BaseReranker):
             "documents": documents,
             "top_n": top_n,
         }
+        start = time.perf_counter()
 
         try:
             async with httpx.AsyncClient(timeout=30) as client:
@@ -214,9 +218,10 @@ class JinaReranker(BaseReranker):
 
         logger.debug(
             "Jina async rerank done | candidates=%d | top_n=%d | "
-            "top_score=%.4f",
+            "top_score=%.4f | latency=%.1fms",
             len(candidates), top_n,
             reranked[0].score if reranked else 0.0,
+            (time.perf_counter() - start) * 1000.0,
         )
 
         return reranked

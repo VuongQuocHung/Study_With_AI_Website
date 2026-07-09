@@ -6,10 +6,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 # Copy file cấu hình package để cài đặt dependencies
-COPY package*.json ./
+COPY package.json yarn.lock ./
 
 # Cài đặt thư viện (chỉ cài các thư viện cho production để tối ưu dung lượng)
-RUN npm ci --omit=dev
+RUN corepack enable && yarn install --frozen-lockfile --production=true
 
 # Copy toàn bộ mã nguồn
 COPY . .

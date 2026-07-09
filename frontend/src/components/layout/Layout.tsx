@@ -13,9 +13,9 @@ const Layout: React.FC = () => {
 
         {/* Main area — offset by sidebar width per breakpoint */}
         {/* mobile: no offset | tablet(sm): 64px (w-16) | desktop(lg): 240px (w-60) */}
-        <div className="flex flex-1 flex-col ml-0 sm:ml-16 lg:ml-60">
+        <div className="flex flex-1 flex-col ml-0 sm:ml-16 lg:ml-60 min-w-0">
           <Header />
-          <main className="flex-1 p-4 sm:p-6">
+          <main className="flex-1 p-4 sm:p-6 overflow-x-hidden">
             <Outlet />
           </main>
         </div>

@@ -5,6 +5,7 @@ import json
 from src.modules.content.core.logger import get_logger
 from src.modules.content.generation.openai_client import OpenAIClient
 from src.modules.content.generation.prompt_builder import build_flashcard_prompt
+from src.modules.content.guardrails import validate_flashcards
 from src.modules.content.models.schemas import Flashcard
 
 logger = get_logger(__name__)
@@ -52,9 +53,6 @@ def generate_flashcards(
             f"OpenAI trả về JSON không hợp lệ cho flashcard: {exc}"
         ) from exc
 
-    return [
-        Flashcard(
-            front=item["front"], back=item["back"], tag=item.get("tag", topic)
-        )
-        for item in data
-    ]
+    # Schema validation (deterministic): lọc bỏ card thiếu/rỗng field thay vì
+    # để KeyError làm vỡ. Raise nếu không còn card hợp lệ nào.
+    return validate_flashcards(data, default_tag=topic)

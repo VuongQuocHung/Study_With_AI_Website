@@ -109,7 +109,7 @@ export async function submitExam(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
-    body: JSON.stringify({ student_id: getOrCreateStudentId(), answers, duration_ms: durationMs }),
+    body: JSON.stringify({ answers, duration_ms: durationMs }),
   });
   if (!res.ok) throw new Error(`Không nộp được bài thi (${res.status})`);
   return res.json();
@@ -225,17 +225,47 @@ export interface CourseProgressItem {
   mastered_count: number;  // Số topic đã thành thạo
   total_count: number;     // Tổng số topic
   progress: number;        // Phần trăm hoàn thành (0–100)
+  topics_started: number;
+  avg_p_know: number;
+  progress_status: 'pending' | 'ready' | 'failed';
+  computed_at: string | null;
+  review_tasks: EnrollmentReviewTask[];
+  topics: EnrollmentTopicProgress[];
+}
+
+export interface EnrollmentTopicProgress {
+  topic_id: string;
+  topic_name: string;
+  status: 'started' | 'not_started';
+  mastery_level: string;
+  p_know: number;
+  is_mastered: boolean;
+}
+
+export interface EnrollmentReviewTask {
+  topic_id: string;
+  topic_name: string;
+  mastery_level: string;
+  p_know: number;
+  due_at: string | null;
+}
+
+export interface EnrollmentSummary {
+  total_courses: number;
+  topics_mastered: number;
+  topics_total: number;
+  overall_progress: number;
 }
 
 export interface CourseProgressResponse {
   student_id: string;
+  summary: EnrollmentSummary;
   courses: CourseProgressItem[];
 }
 
-/** Gọi API lấy tiến độ hoàn thành từng môn học. */
-export async function fetchCourseProgress(studentId?: string): Promise<CourseProgressResponse> {
-  const id = studentId || getOrCreateStudentId();
-  const res = await fetch(`${API_BASE}/api/v1/fsrs/course-progress/${id}`, {
+/** Home/Dashboard read their materialized snapshot from Express enrollments. */
+export async function fetchCourseProgress(): Promise<CourseProgressResponse> {
+  const res = await fetch(`${BACKEND_URL}/courses/enrollments/me`, {
     credentials: 'include'
   });
   if (!res.ok) throw new Error(`Không tải được tiến độ môn học (${res.status})`);

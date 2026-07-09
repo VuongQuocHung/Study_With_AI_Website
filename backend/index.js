@@ -8,6 +8,7 @@ const cookieParser = require('cookie-parser');
 const { connectDB } = require("./configs/database.config");
 const userRoutes = require('./routers/user.route');
 const courseRoutes = require('./routers/course.route');
+const documentRoutes = require('./routers/document.route');
 
 const app = express()
 const port = 8000
@@ -32,6 +33,7 @@ app.get('/', (req, res) => {
 app.use('/users', userRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/courses', courseRoutes);
+app.use('/api/v1/documents', documentRoutes);
 
 app.listen(port, () => {
   console.log(`Webiste đang chạy trên cổng ${port}`)

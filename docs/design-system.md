@@ -101,7 +101,7 @@ Nền `surface`, `border-r border-border`. Menu điều hướng (khớp
 [`Sidebar.tsx`](../frontend/src/components/layout/Sidebar.tsx)):
 
 1. 🏠 Trang chủ — `/`
-2. 🗺️ Bản đồ năng lực — `/competency-map`
+2. 🗺️ Bài kiểm tra đầu vào — `/competency-map`
 3. 📋 Lộ trình ôn tập — `/study-plan`
 4. 📊 Dashboard học tập — `/dashboard`
 5. 📝 Lịch sử bài thi — `/exam-history`

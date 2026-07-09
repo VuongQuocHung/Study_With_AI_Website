@@ -13,10 +13,16 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 
 from openai import AsyncOpenAI, OpenAI
 
 from src.modules.content.core.config import get_settings
+
+import nltk
+nltk.download('punkt', quiet=True)
+nltk.download('punkt_tab', quiet=True)
+from nltk.tokenize import sent_tokenize
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +130,7 @@ async def _call_llm_async(
     max_tokens: int = 512,
 ) -> str:
     """Gọi OpenAI API async với system prompt và user prompt cho trước."""
+    start = time.perf_counter()
     try:
         response = await _get_async_client().chat.completions.create(
             model=_model,
@@ -133,6 +140,10 @@ async def _call_llm_async(
             ],
             temperature=temperature,
             max_tokens=max_tokens,
+        )
+        logger.debug(
+            "OpenAI async transform call done | latency=%.1fms",
+            (time.perf_counter() - start) * 1000.0,
         )
         return response.choices[0].message.content.strip()           #type: ignore
     except Exception as exc:
@@ -183,14 +194,15 @@ def _parse_decompose_result(raw: str, original_query: str) -> list[str]:
 
 async def decompose_query_async(query: str) -> list[str]:
     """Tách câu hỏi thành sub-query bằng OpenAI async client."""
-    raw = await _call_llm_async(
-        user_prompt=query,
-        system_prompt=_DECOMPOSE_SYSTEM_PROMPT,
-        temperature=0.2,
-    )
+    # raw = await _call_llm_async(
+    #     user_prompt=query,
+    #     system_prompt=_DECOMPOSE_SYSTEM_PROMPT,
+    #     temperature=0.2,
+    # )
 
-    result = _parse_decompose_result(raw, query)
+    # result = _parse_decompose_result(raw, query)
 
+    result = sent_tokenize(query)
     logger.info(
         "decompose_query_async | original=%s | sub_queries=%d",
         query[:80], len(result),
@@ -300,4 +312,4 @@ async def transform_query_async(query: str, strategy: str = "decompose") -> list
 if __name__ == "__main__":
     import asyncio
 
-    print(asyncio.run(transform_query_async(query = """Cây nhị phân là gì? Cây nhị phân BST là gì? Cây đỏ đen là gì? Cây phân loại decesion tree là gì? Cây cối là gì""")))
+    print(asyncio.run(transform_query_async(query = """Cây nhị phân là gì     Mảng 1 chiều là gì   so sánh cây nhị phân và mảng 1 chiều cho tôi""")))

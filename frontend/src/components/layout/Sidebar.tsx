@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect } fr
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import {
   Home, Map, ClipboardList, LayoutDashboard,
-  FileText, Settings, GraduationCap, ChevronRight, X, LogOut,
+  FileText, Settings, GraduationCap, ChevronRight, X, LogOut, Library,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -56,10 +56,11 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { label: 'Trang chủ', path: '/', icon: <Home className="h-5 w-5" /> },
-  { label: 'Bản đồ năng lực', path: '/competency-map', icon: <Map className="h-5 w-5" /> },
+  { label: 'Bài kiểm tra đầu vào', path: '/competency-map', icon: <Map className="h-5 w-5" /> },
   { label: 'Lộ trình ôn tập', path: '/study-plan', icon: <ClipboardList className="h-5 w-5" /> },
   { label: 'Dashboard học tập', path: '/dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
   { label: 'Lịch sử bài thi', path: '/exam-history', icon: <FileText className="h-5 w-5" /> },
+  { label: 'Thư viện', path: '/library', icon: <Library className="h-5 w-5" /> },
   { label: 'Cài đặt', path: '/settings', icon: <Settings className="h-5 w-5" /> },
 ];
 
@@ -91,7 +92,7 @@ function SidebarContent({ collapsed = false, showClose = false }: { collapsed?: 
     <>
       {/* Logo */}
       <div className={`flex items-center border-b border-border ${collapsed ? 'justify-center px-2 py-4' : 'gap-3 px-5 py-5'}`}>
-        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary shadow-sm">
+        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-dark shadow-glow-primary hover:scale-105 transition-transform duration-300">
           <GraduationCap className="h-5 w-5 text-white" />
         </div>
         {!collapsed && (
@@ -115,18 +116,18 @@ function SidebarContent({ collapsed = false, showClose = false }: { collapsed?: 
       <nav className="flex-1 overflow-y-auto px-2 py-4 sm:px-3">
         <div className="space-y-1">
           {navItems.map((item) => {
-            const isActive = location.pathname === item.path;
+            const isActive = location.pathname === item.path || (item.path !== '/' && location.pathname.startsWith(`${item.path}/`));
             return (
               <Link
                 key={item.path}
                 to={item.path}
                 title={collapsed ? item.label : undefined}
-                className={`group flex items-center rounded-lg text-sm font-medium transition-all duration-150 active:scale-[0.97] ${
+                className={`group flex items-center rounded-xl text-sm font-medium transition-all duration-200 active-press ${
                   collapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'
                 } ${
                   isActive
-                    ? 'bg-primary/10 text-primary'
-                    : 'text-text-secondary hover:bg-gray-50 hover:text-text-primary'
+                    ? 'bg-gradient-to-r from-primary/10 to-transparent text-primary shadow-[inset_3px_0_0_0_var(--color-primary)]'
+                    : 'text-text-secondary hover:bg-black/5 hover:text-text-primary'
                 }`}
                 aria-label={item.label}
               >
@@ -145,7 +146,7 @@ function SidebarContent({ collapsed = false, showClose = false }: { collapsed?: 
       <div className={`border-t border-border ${collapsed ? 'px-2 py-3' : 'px-4 py-4 bg-gray-50/20'}`}>
         <div className={`flex items-center justify-between ${collapsed ? 'flex-col gap-2' : 'gap-3'}`}>
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-dark text-sm font-bold text-white shadow-sm">
+            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-dark text-sm font-bold text-white shadow-soft transition-transform hover:scale-105">
               {user ? getInitials(user.full_name) : 'US'}
             </div>
             {!collapsed && (

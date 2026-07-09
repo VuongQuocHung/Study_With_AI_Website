@@ -1,6 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
+  "packageManager": "yarn@1.22.22",
   "description": "Thư mục này tài liệu hóa phần **Backend** chính nằm tại thư mục gốc của dự án. Đây là một dịch vụ API độc lập được xây dựng dựa trên **FastAPI** và kiến trúc tác tử thông minh **LangGraph**, cung cấp khả năng xử lý hội thoại nâng cao theo dạng đồ thị trạng thái (State Graph).",
   "main": "index.js",
   "scripts": {
@@ -12,6 +13,7 @@
   "license": "ISC",
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.10.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
@@ -19,6 +21,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongodb": "^7.4.0",
     "mongoose": "^9.7.3",
+    "multer": "^2.2.0",
     "nodemon": "^3.1.14"
   }
 }
