@@ -11,6 +11,13 @@ import {
 } from 'lucide-react';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
+const COURSE_LIST_CACHE_KEY = 'subject_courses:list';
+const COURSE_LIST_CACHE_TTL_MS = 15 * 60 * 1000;
+
+interface TimedCacheEntry<T> {
+  cached_at: number;
+  data: T;
+}
 
 const difficultyVariant = {
   'Cơ bản': 'success' as const,
@@ -27,6 +34,29 @@ const idMap: Record<string, string> = {
   'database': 'co-so-du-lieu'
 };
 
+function loadCachedCourses(): any[] | null {
+  try {
+    const raw = localStorage.getItem(COURSE_LIST_CACHE_KEY);
+    if (!raw) return null;
+
+    const entry = JSON.parse(raw) as TimedCacheEntry<any[]>;
+    if (!entry?.data || typeof entry.cached_at !== 'number') return null;
+    if (Date.now() - entry.cached_at >= COURSE_LIST_CACHE_TTL_MS) return null;
+
+    return entry.data;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedCourses(data: any[]) {
+  try {
+    localStorage.setItem(COURSE_LIST_CACHE_KEY, JSON.stringify({ cached_at: Date.now(), data }));
+  } catch {
+    // Cache chỉ tối ưu UX, lỗi storage không nên chặn người dùng.
+  }
+}
+
 export default function SubjectListPage() {
   const navigate = useNavigate();
   const [courses, setCourses] = useState<any[]>([]);
@@ -39,10 +69,15 @@ export default function SubjectListPage() {
     // Hàm gọi API lấy danh sách môn học từ backend
     const fetchCourses = async () => {
       try {
-        const res = await fetch(`${BACKEND_URL}/courses`, {
+        const cached = loadCachedCourses();
+        const data = cached || (await fetch(`${BACKEND_URL}/courses`, {
           credentials: 'include'
-        });
-        const data = await res.json();
+        }).then((res) => {
+          if (!res.ok) throw new Error(`Không tải được danh sách môn học (${res.status})`);
+          return res.json();
+        }));
+
+        if (!cached) saveCachedCourses(data);
 
         // Map thông tin từ cơ sở dữ liệu với metadata tĩnh ở Frontend để hiển thị đúng giao diện (icon, màu sắc, độ khó)
         const mappedData = data.map((backendCourse: any) => {

@@ -13,7 +13,7 @@ from src.modules.content.guardrails import InputGuard, OutputGuard
 from src.modules.content.history.models import ChatMessage, ChatRole
 from src.modules.content.history.repository import ChatHistoryRepository
 from src.modules.content.ingestion.pipeline import IngestionPipeline
-from src.modules.content.models.schemas import AssessmentResult, Quiz, StudyPackage
+from src.modules.content.models.schemas import AssessmentResult, Quiz, StudyMaterials, StudyPackage
 from src.modules.content.output.content_generator import generate_spaced_repetition_plan
 from src.modules.content.output.flashcard_generator import generate_flashcards
 from src.modules.content.output.quiz_generator import generate_quiz
@@ -214,6 +214,26 @@ class RAGEngine:
             flashcards=flashcards,
             quiz=quiz,
             spaced_repetition_plan=spaced_repetition_plan,
+        )
+
+    def create_study_materials(self, student_id: str, topic: str) -> StudyMaterials:
+        """Sinh nội dung lý thuyết và flashcard cho một chủ đề, chưa sinh quiz."""
+        start = time.perf_counter()
+        profile = self._load_or_create_profile(student_id)
+        chunks = asyncio.run(self._retrieval.retrieve_async(topic, profile, top_k=30))
+
+        study_notes = self._generation.generate_study_content(topic, chunks, profile)
+        flashcards = generate_flashcards(study_notes, topic)
+
+        logger.info(
+            "Study materials created | student=%s | topic=%s | "
+            "flashcards=%d | latency=%.1fms",
+            student_id, topic, len(flashcards), (time.perf_counter() - start) * 1000.0,
+        )
+
+        return StudyMaterials(
+            study_notes=study_notes,
+            flashcards=flashcards,
         )
 
     def run_assessment(

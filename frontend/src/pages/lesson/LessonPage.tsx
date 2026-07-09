@@ -1,21 +1,25 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Tag, Button } from '../../components/ui';
 import { CheckCircle2, Loader2, AlertCircle, ArrowLeft } from 'lucide-react';
-import { generateStudyPackage, saveStudyPackage, loadStudyPackage } from '../../api/content';
-import type { StudyPackage } from '../../api/content';
-import { adaptStudyPackage } from '../../data/lessonData';
+import { generateStudyMaterials, saveStudyMaterials, loadStudyMaterials } from '../../api/content';
+import type { StudyMaterials } from '../../api/content';
+import { completeStudySessionItem } from '../../api/assessment';
+import type { FsrsRating } from '../../api/assessment';
+import { adaptStudyMaterials } from '../../data/lessonData';
 import { TOPIC_META } from '../../data/bktTopics';
 import TheoryStep from './TheoryStep';
 import FlashcardStep from './FlashcardStep';
-import QuizStep from './QuizStep';
 
 // ── Step definitions ──
 const STEPS = [
   { key: 'theory', label: 'Ôn lý thuyết', icon: '📖' },
   { key: 'flashcard', label: 'Flashcard', icon: '🃏' },
-  { key: 'quiz', label: 'Mini Quiz', icon: '📝' },
 ] as const;
+
+function stepFromMode(mode: string | null): number {
+  return mode === 'flashcard' ? 1 : 0;
+}
 
 // ── Stepper component ──
 function Stepper({ current, completed }: { current: number; completed: Set<number> }) {
@@ -67,13 +71,21 @@ function Stepper({ current, completed }: { current: number; completed: Set<numbe
 export default function LessonPage() {
   const { topicId } = useParams<{ topicId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialStep = stepFromMode(searchParams.get('mode'));
+  const sessionId = searchParams.get('session_id');
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialStep);
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
 
-  const [pkg, setPkg] = useState<StudyPackage | null>(null);
+  const [materials, setMaterials] = useState<StudyMaterials | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStep(initialStep);
+    setCompletedSteps(new Set());
+  }, [initialStep, topicId]);
 
   useEffect(() => {
     if (!topicId) return;
@@ -81,18 +93,18 @@ export default function LessonPage() {
     setLoading(true);
     setError(null);
 
-    const cached = loadStudyPackage(topicId);
+    const cached = loadStudyMaterials(topicId);
     if (cached) {
-      setPkg(cached);
+      setMaterials(cached);
       setLoading(false);
       return;
     }
 
-    generateStudyPackage(topicId)
+    generateStudyMaterials(topicId)
       .then((res) => {
         if (cancelled) return;
-        saveStudyPackage(topicId, res);
-        setPkg(res);
+        saveStudyMaterials(topicId, res);
+        setMaterials(res);
       })
       .catch((err: Error) => { if (!cancelled) setError(err.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -106,6 +118,11 @@ export default function LessonPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  async function completeSessionItem(rating: FsrsRating) {
+    if (!sessionId || !topicId) return;
+    await completeStudySessionItem(sessionId, topicId, rating);
+  }
+
   if (!topicId) return null;
 
   const topicName = TOPIC_META[topicId]?.name ?? topicId;
@@ -114,13 +131,13 @@ export default function LessonPage() {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
-        <p className="text-sm font-semibold text-text-primary mb-1">Đang sinh bài học cho "{topicName}"...</p>
-        <p className="text-xs text-text-secondary">AI đang soạn nội dung + flashcard + quiz, có thể mất 30-90s.</p>
+        <p className="text-sm font-semibold text-text-primary mb-1">Đang sinh tài liệu ôn tập cho "{topicName}"...</p>
+        <p className="text-xs text-text-secondary">AI đang soạn nội dung lý thuyết và flashcard, có thể mất 30-90s.</p>
       </div>
     );
   }
 
-  if (error || !pkg) {
+  if (error || !materials) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
         <AlertCircle className="h-10 w-10 text-danger mb-3" />
@@ -133,7 +150,7 @@ export default function LessonPage() {
     );
   }
 
-  const lesson = adaptStudyPackage(pkg);
+  const lesson = adaptStudyMaterials(materials);
 
   return (
     <div className="pb-8">
@@ -147,8 +164,13 @@ export default function LessonPage() {
       <Stepper current={step} completed={completedSteps} />
 
       {step === 0 && <TheoryStep content={lesson.theoryContent} onNext={() => goToStep(1)} />}
-      {step === 1 && <FlashcardStep flashcards={lesson.flashcards} onNext={() => goToStep(2)} />}
-      {step === 2 && <QuizStep questions={lesson.quizQuestions} topicId={topicId} />}
+      {step === 1 && (
+        <FlashcardStep
+          flashcards={lesson.flashcards}
+          onComplete={completeSessionItem}
+          onNext={() => navigate('/study-plan')}
+        />
+      )}
     </div>
   );
 }

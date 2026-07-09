@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, ProgressBar, CollapsibleFolder } from '../components/ui';
-import { buildStudyPlanFromApi } from '../data/studyPlanData';
+import { buildStudyPlanFromApi, buildStudyPlanFromSession } from '../data/studyPlanData';
 import type { StudyTopic, TopicLevel, TopicStatus, StudyPlan } from '../data/studyPlanData';
-import { fetchStudyPlan } from '../api/assessment';
+import { fetchStudyPlan, fetchStudySession } from '../api/assessment';
 import {
   Sparkles, ArrowRight,
   CheckCircle2, BookOpen, Filter, ArrowUpDown,
-  Play, RotateCcw, Loader2, AlertCircle
+  Play, RotateCcw, Loader2, AlertCircle, Layers, Lock
 } from 'lucide-react';
 
 // ============================================================
@@ -15,6 +15,7 @@ import {
 // ============================================================
 type FilterTab = 'all' | 'available' | 'completed';
 type SortOption = 'priority' | 'alphabetical' | 'mastery';
+type ActivityMode = 'theory' | 'flashcard';
 
 const filterTabs: { key: FilterTab; label: string }[] = [
   { key: 'all', label: 'Tất cả' },
@@ -41,6 +42,11 @@ const statusConfig: Record<TopicStatus, { label: string; icon: React.ReactNode; 
     icon: <Play className="h-3.5 w-3.5" />,
     color: 'text-secondary',
   },
+  'locked': {
+    label: 'Chưa tới hạn',
+    icon: <Lock className="h-3.5 w-3.5" />,
+    color: 'text-text-secondary',
+  },
   'completed': {
     label: 'Đã chắc',
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
@@ -49,10 +55,11 @@ const statusConfig: Record<TopicStatus, { label: string; icon: React.ReactNode; 
 };
 
 function getProgressBarColor(status: TopicStatus): string {
+  if (status === 'locked') return 'bg-gray-300';
   return status === 'completed' ? 'bg-success' : 'bg-primary';
 }
 
-function getActionButton(topic: StudyTopic, onStart: () => void) {
+function getActionButton(topic: StudyTopic, onStart: () => void, isOpen: boolean) {
   if (topic.status === 'completed') {
     return (
       <Button
@@ -66,9 +73,22 @@ function getActionButton(topic: StudyTopic, onStart: () => void) {
       </Button>
     );
   }
+  if (topic.status === 'locked') {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled
+        className="!text-text-secondary !bg-gray-100 !cursor-not-allowed !opacity-100"
+      >
+        <Lock className="h-4 w-4" />
+        Chưa tới hạn
+      </Button>
+    );
+  }
   return (
     <Button variant="primary" size="sm" icon={<BookOpen className="h-4 w-4" />} onClick={onStart}>
-      {topic.isStale ? 'Ôn lại →' : 'Bắt đầu ôn tập →'}
+      {isOpen ? 'Ẩn lựa chọn' : topic.isStale ? 'Ôn lại →' : 'Bắt đầu ôn tập →'}
     </Button>
   );
 }
@@ -94,13 +114,14 @@ function sortTopics(topics: StudyTopic[], sort: SortOption): StudyTopic[] {
 // Sidebar TOC Component (Sticky, desktop only)
 // ============================================================
 interface SidebarTOCProps {
-  courses: { name: string; available: number; completed: number }[];
+  courses: { name: string; available: number; locked: number; completed: number }[];
   onCourseClick: (name: string) => void;
 }
 
 function SidebarTOC({ courses, onCourseClick }: SidebarTOCProps) {
   const statusDotColor: Record<TopicStatus, string> = {
     'available': 'bg-secondary',
+    'locked': 'bg-gray-300',
     'completed': 'bg-success',
   };
 
@@ -134,7 +155,7 @@ function SidebarTOC({ courses, onCourseClick }: SidebarTOCProps) {
               Trạng thái
             </p>
             <div className="space-y-1.5">
-              {(['completed', 'available'] as TopicStatus[]).map((s) => (
+              {(['available', 'locked', 'completed'] as TopicStatus[]).map((s) => (
                 <div key={s} className="flex items-center gap-2 text-xs text-text-secondary">
                   <span className={`h-2 w-2 rounded-full ${statusDotColor[s]}`} />
                   {statusConfig[s].label}
@@ -157,9 +178,71 @@ interface TimelineNodeProps {
   visible: boolean;
   index: number;
   onStart: () => void;
+  isActivityOpen: boolean;
+  onOpenActivity: (mode: ActivityMode) => void;
 }
 
-function TimelineNode({ topic, isLast, visible, index, onStart }: TimelineNodeProps) {
+function ActivityChoices({ onOpenActivity }: { onOpenActivity: (mode: ActivityMode) => void }) {
+  return (
+    <div className="mt-4 grid gap-3 md:grid-cols-3">
+      <button
+        type="button"
+        onClick={() => onOpenActivity('theory')}
+        className="group flex min-h-[104px] flex-col justify-between rounded-xl border border-primary/15 bg-primary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+      >
+        <span className="flex items-center justify-between gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-primary shadow-sm">
+            <BookOpen className="h-4.5 w-4.5" />
+          </span>
+          <ArrowRight className="h-4 w-4 text-primary opacity-60 transition-transform group-hover:translate-x-0.5" />
+        </span>
+        <span>
+          <span className="block text-sm font-bold text-text-primary">Ôn tập lý thuyết</span>
+          <span className="mt-1 block text-xs leading-relaxed text-text-secondary">Bài học trọng tâm</span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onOpenActivity('flashcard')}
+        className="group flex min-h-[104px] flex-col justify-between rounded-xl border border-secondary/15 bg-secondary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-secondary/40 hover:bg-secondary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
+      >
+        <span className="flex items-center justify-between gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-secondary shadow-sm">
+            <Layers className="h-4.5 w-4.5" />
+          </span>
+          <ArrowRight className="h-4 w-4 text-secondary opacity-60 transition-transform group-hover:translate-x-0.5" />
+        </span>
+        <span>
+          <span className="block text-sm font-bold text-text-primary">Flashcard</span>
+          <span className="mt-1 block text-xs leading-relaxed text-text-secondary">Ghi nhớ nhanh</span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        disabled
+        className="flex min-h-[104px] cursor-not-allowed flex-col justify-between rounded-xl border border-border bg-gray-50 p-4 text-left opacity-70"
+        title="Quiz sẽ được bổ sung sau"
+      >
+        <span className="flex items-center justify-between gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-text-secondary shadow-sm">
+            <AlertCircle className="h-4.5 w-4.5" />
+          </span>
+          <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-bold uppercase text-text-secondary">
+            Sắp có
+          </span>
+        </span>
+        <span>
+          <span className="block text-sm font-bold text-text-primary">Quiz</span>
+          <span className="mt-1 block text-xs leading-relaxed text-text-secondary">Kiểm tra nhanh</span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, onOpenActivity }: TimelineNodeProps) {
   const statusInfo = statusConfig[topic.status];
 
   return (
@@ -194,6 +277,8 @@ function TimelineNode({ topic, isLast, visible, index, onStart }: TimelineNodePr
           className={`transition-all duration-200 hover:shadow-md ${
             topic.status === 'completed' && !topic.isStale
               ? 'border-success/20 bg-success/[0.02]'
+              : topic.status === 'locked'
+                ? 'border-gray-200 bg-gray-50/70'
               : ''
           }`}
         >
@@ -227,7 +312,7 @@ function TimelineNode({ topic, isLast, visible, index, onStart }: TimelineNodePr
           {/* Info row */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary mb-3">
             <span>{topic.dateLabel}</span>
-            <span>📖 1 bài + 10 flashcard + 10 mini quiz (AI sinh khi bắt đầu)</span>
+            <span>📖 1 bài + 10 flashcard (AI sinh khi chọn)</span>
           </div>
 
           {/* Progress bar */}
@@ -244,8 +329,10 @@ function TimelineNode({ topic, isLast, visible, index, onStart }: TimelineNodePr
           </div>
 
           <div className="flex justify-end">
-            {getActionButton(topic, onStart)}
+            {getActionButton(topic, onStart, isActivityOpen)}
           </div>
+
+          {isActivityOpen && <ActivityChoices onOpenActivity={onOpenActivity} />}
         </Card>
       </div>
     </div>
@@ -264,6 +351,7 @@ export default function StudyPlanPage() {
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [sortBy, setSortBy] = useState<SortOption>('priority');
   const [showSortDropdown, setShowSortDropdown] = useState(false);
+  const [activityTopicId, setActivityTopicId] = useState<string | null>(null);
   
   // State for accordion
   const [expandedCourses, setExpandedCourses] = useState<Set<string>>(new Set());
@@ -273,9 +361,23 @@ export default function StudyPlanPage() {
   // ── Tải lộ trình thật từ BKT + FSRS ──
   useEffect(() => {
     let cancelled = false;
-    fetchStudyPlan()
-      .then((res) => { if (!cancelled) setPlan(buildStudyPlanFromApi(res)); })
-      .catch((err: Error) => { if (!cancelled) setError(err.message); })
+
+    fetchStudySession()
+      .then((res) => {
+        if (cancelled) return;
+        setPlan(buildStudyPlanFromSession(res));
+        setError(null);
+      })
+      .catch(() => fetchStudyPlan()
+        .then((res) => {
+          if (cancelled) return;
+          setPlan(buildStudyPlanFromApi(res));
+          setError(null);
+        })
+      )
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message);
+      })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
@@ -302,6 +404,7 @@ export default function StudyPlanPage() {
         name,
         total: topics.length,
         available: topics.filter(t => t.status === 'available').length,
+        locked: topics.filter(t => t.status === 'locked').length,
         completed: topics.filter(t => t.status === 'completed').length,
       };
     });
@@ -333,6 +436,17 @@ export default function StudyPlanPage() {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       setExpandedCourses(prev => new Set(prev).add(courseName));
     }
+  }
+
+  function toggleActivityChoices(topicId: string) {
+    setActivityTopicId((current) => (current === topicId ? null : topicId));
+  }
+
+  function openActivity(topic: StudyTopic, mode: ActivityMode) {
+    if (topic.status === 'locked') return;
+    const params = new URLSearchParams({ mode });
+    if (topic.sessionId) params.set('session_id', topic.sessionId);
+    navigate(`/lesson/${topic.id}?${params.toString()}`);
   }
 
   // ── Loading / Error / Empty guards ──
@@ -372,6 +486,7 @@ export default function StudyPlanPage() {
 
   const completedCount = plan.topics.filter((t) => t.status === 'completed').length;
   const availableCount = plan.topics.filter((t) => t.status === 'available').length;
+  const lockedCount = plan.topics.filter((t) => t.status === 'locked').length;
   const overallProgress = Math.round(
     plan.topics.reduce((acc, t) => acc + t.progress, 0) / plan.topics.length
   );
@@ -397,7 +512,7 @@ export default function StudyPlanPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <Card padding="sm" hover>
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary/10 text-secondary">
@@ -417,6 +532,17 @@ export default function StudyPlanPage() {
             <div>
               <p className="text-xl font-bold text-text-primary">{availableCount}</p>
               <p className="text-xs text-text-secondary">Cần ôn</p>
+            </div>
+          </div>
+        </Card>
+        <Card padding="sm" hover>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 text-text-secondary">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xl font-bold text-text-primary">{lockedCount}</p>
+              <p className="text-xs text-text-secondary">Sắp tới</p>
             </div>
           </div>
         </Card>
@@ -507,6 +633,9 @@ export default function StudyPlanPage() {
                           {course.available > 0 && (
                             <span className="text-secondary font-medium">{course.available} cần ôn</span>
                           )}
+                          {course.locked > 0 && (
+                            <span className="text-text-secondary font-medium">{course.locked} sắp tới</span>
+                          )}
                         </div>
                       }
                     >
@@ -518,7 +647,9 @@ export default function StudyPlanPage() {
                               isLast={idx === topics.length - 1}
                               visible={isExpanded}
                               index={idx}
-                              onStart={() => navigate(`/lesson/${topic.id}`)}
+                              onStart={() => toggleActivityChoices(topic.id)}
+                              isActivityOpen={activityTopicId === topic.id}
+                              onOpenActivity={(mode) => openActivity(topic, mode)}
                             />
                           </div>
                         ))}
