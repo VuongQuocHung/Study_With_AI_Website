@@ -1,12 +1,38 @@
-{
-  "_id": "TestUser1",
-  "email": "testuser@vinuni.edu.vn",
-  "password": "123456",
-  "full_name": "Nguyen Van A",
-  "role": "student",
-  "is_active": true,
-  "timezone": "Asia/Ho_Chi_Minh",
-  "created_at": "2026-06-27T11:10:10Z",
-  "updated_at": "2026-06-27T11:10:10Z",
-  "last_login_at": "2026-06-27T11:10:10Z"
-}
+[
+  {
+    "_id": "TestUser1",
+    "email": "testuser@vinuni.edu.vn",
+    "password": "123456",
+    "full_name": "Nguyen Van A",
+    "role": "student",
+    "is_active": true,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "created_at": "2026-06-27T11:10:10Z",
+    "updated_at": "2026-06-27T11:10:10Z",
+    "last_login_at": "2026-06-27T11:10:10Z"
+  },
+  {
+    "_id": "admin_os",
+    "email": "admin.os@mit.edu",
+    "password": "123456",
+    "full_name": "Operating System Admin",
+    "role": "admin",
+    "is_active": true,
+    "timezone": "UTC",
+    "created_at": "2026-07-04T00:00:00Z",
+    "updated_at": "2026-07-04T00:00:00Z",
+    "last_login_at": "2026-07-04T00:00:00Z"
+  },
+  {
+    "_id": "teacher_mit_os",
+    "email": "teacher.os@mit.edu",
+    "password": "123456",
+    "full_name": "MIT OS Instructor",
+    "role": "teacher",
+    "is_active": true,
+    "timezone": "UTC",
+    "created_at": "2026-07-04T00:00:00Z",
+    "updated_at": "2026-07-04T00:00:00Z",
+    "last_login_at": "2026-07-04T00:00:00Z"
+  }
+]

@@ -1030,5 +1030,1021 @@
       }
     ],
     "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q05_1_sol",
+    "course_id": "os",
+    "name": "q05_1_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_001",
+      "q_os_002",
+      "q_os_006",
+      "q_os_007",
+      "q_os_008",
+      "q_os_009",
+      "q_os_011",
+      "q_os_012",
+      "q_os_013",
+      "q_os_014",
+      "q_os_015",
+      "q_os_016",
+      "q_os_017"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.3846
+      },
+      {
+        "topic_id": "interrupts_system_calls",
+        "weight": 0.0769
+      },
+      {
+        "topic_id": "file_systems",
+        "weight": 0.5385
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_fall_2006_quiz_ii",
+    "course_id": "os",
+    "name": "Fall 2006 Quiz II",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_033",
+      "q_os_034",
+      "q_os_035",
+      "q_os_036",
+      "q_os_037",
+      "q_os_038",
+      "q_os_039",
+      "q_os_040",
+      "q_os_041",
+      "q_os_042",
+      "q_os_044",
+      "q_os_045",
+      "q_os_046",
+      "q_os_047",
+      "q_os_048",
+      "q_os_049"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.1875
+      },
+      {
+        "topic_id": "file_systems",
+        "weight": 0.375
+      },
+      {
+        "topic_id": "inter_process_communication",
+        "weight": 0.1875
+      },
+      {
+        "topic_id": "protection_security",
+        "weight": 0.25
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_fall_2004_quiz_2_solutions",
+    "course_id": "os",
+    "name": "Fall 2004 Quiz 2 Solutions",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_054",
+      "q_os_056",
+      "q_os_057",
+      "q_os_059",
+      "q_os_060"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "inter_process_communication",
+        "weight": 0.2
+      },
+      {
+        "topic_id": "kernel_architecture_boot",
+        "weight": 0.4
+      },
+      {
+        "topic_id": "file_systems",
+        "weight": 0.4
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q10_2_sol",
+    "course_id": "os",
+    "name": "q10_2_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_064",
+      "q_os_065",
+      "q_os_066"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.6667
+      },
+      {
+        "topic_id": "processes_threads",
+        "weight": 0.3333
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q08_2_sol",
+    "course_id": "os",
+    "name": "q08_2_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_070",
+      "q_os_071",
+      "q_os_072",
+      "q_os_073",
+      "q_os_074",
+      "q_os_075",
+      "q_os_076",
+      "q_os_077"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "file_systems",
+        "weight": 0.625
+      },
+      {
+        "topic_id": "virtualization",
+        "weight": 0.125
+      },
+      {
+        "topic_id": "processes_threads",
+        "weight": 0.125
+      },
+      {
+        "topic_id": "protection_security",
+        "weight": 0.125
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q11_2_sol",
+    "course_id": "os",
+    "name": "q11_2_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_081",
+      "q_os_082",
+      "q_os_086",
+      "q_os_087"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "kernel_architecture_boot",
+        "weight": 0.25
+      },
+      {
+        "topic_id": "file_systems",
+        "weight": 0.75
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_fall_2002_quiz_i",
+    "course_id": "os",
+    "name": "Fall 2002 Quiz I",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_092",
+      "q_os_093",
+      "q_os_094",
+      "q_os_095",
+      "q_os_096",
+      "q_os_101",
+      "q_os_102",
+      "q_os_103"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "interrupts_system_calls",
+        "weight": 0.625
+      },
+      {
+        "topic_id": "file_systems",
+        "weight": 0.375
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q07_1_sol",
+    "course_id": "os",
+    "name": "q07_1_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_104",
+      "q_os_105",
+      "q_os_106",
+      "q_os_107",
+      "q_os_108",
+      "q_os_109",
+      "q_os_110",
+      "q_os_111",
+      "q_os_112",
+      "q_os_114",
+      "q_os_115",
+      "q_os_116",
+      "q_os_117"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "kernel_architecture_boot",
+        "weight": 0.0769
+      },
+      {
+        "topic_id": "processes_threads",
+        "weight": 0.3846
+      },
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.3077
+      },
+      {
+        "topic_id": "interrupts_system_calls",
+        "weight": 0.1538
+      },
+      {
+        "topic_id": "file_systems",
+        "weight": 0.0769
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q09_1_sol",
+    "course_id": "os",
+    "name": "q09_1_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_121",
+      "q_os_125",
+      "q_os_126",
+      "q_os_127",
+      "q_os_128",
+      "q_os_130",
+      "q_os_131",
+      "q_os_132",
+      "q_os_133",
+      "q_os_135"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "interrupts_system_calls",
+        "weight": 0.1
+      },
+      {
+        "topic_id": "file_systems",
+        "weight": 0.4
+      },
+      {
+        "topic_id": "processes_threads",
+        "weight": 0.2
+      },
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.3
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q11_1_sol",
+    "course_id": "os",
+    "name": "q11_1_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_138",
+      "q_os_143",
+      "q_os_144",
+      "q_os_145"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "synchronization",
+        "weight": 0.25
+      },
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.75
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q09_2_sol",
+    "course_id": "os",
+    "name": "q09_2_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_148",
+      "q_os_149",
+      "q_os_150",
+      "q_os_151",
+      "q_os_155",
+      "q_os_157",
+      "q_os_158"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "file_systems",
+        "weight": 0.2857
+      },
+      {
+        "topic_id": "protection_security",
+        "weight": 0.2857
+      },
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.1429
+      },
+      {
+        "topic_id": "interrupts_system_calls",
+        "weight": 0.2857
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_fall_2003_quiz_ii_solutions",
+    "course_id": "os",
+    "name": "Fall 2003 Quiz II Solutions",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_159",
+      "q_os_160",
+      "q_os_161",
+      "q_os_163",
+      "q_os_164"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "interrupts_system_calls",
+        "weight": 0.2
+      },
+      {
+        "topic_id": "cpu_scheduling",
+        "weight": 0.4
+      },
+      {
+        "topic_id": "file_systems",
+        "weight": 0.4
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q07_2_sol",
+    "course_id": "os",
+    "name": "q07_2_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_168",
+      "q_os_169",
+      "q_os_170",
+      "q_os_171",
+      "q_os_177",
+      "q_os_178",
+      "q_os_179",
+      "q_os_180",
+      "q_os_181"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "virtualization",
+        "weight": 0.3333
+      },
+      {
+        "topic_id": "file_systems",
+        "weight": 0.1111
+      },
+      {
+        "topic_id": "protection_security",
+        "weight": 0.1111
+      },
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.1111
+      },
+      {
+        "topic_id": "inter_process_communication",
+        "weight": 0.2222
+      },
+      {
+        "topic_id": "synchronization",
+        "weight": 0.1111
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q12_sol",
+    "course_id": "os",
+    "name": "q12_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_182",
+      "q_os_184",
+      "q_os_185",
+      "q_os_186"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "file_systems",
+        "weight": 0.25
+      },
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.5
+      },
+      {
+        "topic_id": "processes_threads",
+        "weight": 0.25
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_fall_2006_quiz_i",
+    "course_id": "os",
+    "name": "Fall 2006 Quiz I",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_192",
+      "q_os_193",
+      "q_os_194",
+      "q_os_198",
+      "q_os_199"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.6
+      },
+      {
+        "topic_id": "inter_process_communication",
+        "weight": 0.4
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q10_1_sol",
+    "course_id": "os",
+    "name": "q10_1_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_205",
+      "q_os_206",
+      "q_os_207",
+      "q_os_208",
+      "q_os_209",
+      "q_os_210",
+      "q_os_211",
+      "q_os_212"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "interrupts_system_calls",
+        "weight": 0.125
+      },
+      {
+        "topic_id": "file_systems",
+        "weight": 0.25
+      },
+      {
+        "topic_id": "inter_process_communication",
+        "weight": 0.25
+      },
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.375
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_fall_2005_quiz_ii_solutions",
+    "course_id": "os",
+    "name": "Fall 2005 Quiz II Solutions",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_219",
+      "q_os_220",
+      "q_os_221",
+      "q_os_222",
+      "q_os_224"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "inter_process_communication",
+        "weight": 0.2
+      },
+      {
+        "topic_id": "file_systems",
+        "weight": 0.6
+      },
+      {
+        "topic_id": "cpu_scheduling",
+        "weight": 0.2
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_q08_1_sol",
+    "course_id": "os",
+    "name": "q08_1_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_232",
+      "q_os_233",
+      "q_os_234",
+      "q_os_235",
+      "q_os_236"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "file_systems",
+        "weight": 0.4
+      },
+      {
+        "topic_id": "processes_threads",
+        "weight": 0.4
+      },
+      {
+        "topic_id": "interrupts_system_calls",
+        "weight": 0.2
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_fall_2003_quiz_i_solutions",
+    "course_id": "os",
+    "name": "Fall 2003 Quiz I Solutions",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_237",
+      "q_os_238",
+      "q_os_239",
+      "q_os_240",
+      "q_os_241",
+      "q_os_247"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "deadlocks",
+        "weight": 0.1667
+      },
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.6667
+      },
+      {
+        "topic_id": "kernel_architecture_boot",
+        "weight": 0.1667
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_fall_2004_quiz_i_solutions",
+    "course_id": "os",
+    "name": "Fall 2004 Quiz I Solutions",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_248",
+      "q_os_249",
+      "q_os_250",
+      "q_os_251",
+      "q_os_252",
+      "q_os_253",
+      "q_os_254",
+      "q_os_255",
+      "q_os_256",
+      "q_os_257",
+      "q_os_258",
+      "q_os_260",
+      "q_os_261"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "memory_management_virtual_memory",
+        "weight": 0.6154
+      },
+      {
+        "topic_id": "interrupts_system_calls",
+        "weight": 0.1538
+      },
+      {
+        "topic_id": "processes_threads",
+        "weight": 0.2308
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_review3_sol",
+    "course_id": "os",
+    "name": "review3_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_263",
+      "q_os_264",
+      "q_os_265",
+      "q_os_266"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "dynamic_programming",
+        "weight": 1.0
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_quiz_2",
+    "course_id": "os",
+    "name": "Quiz 2",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_267",
+      "q_os_269",
+      "q_os_270"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "graph_algorithms",
+        "weight": 1.0
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_quiz_1",
+    "course_id": "os",
+    "name": "Quiz 1",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_278",
+      "q_os_279",
+      "q_os_280",
+      "q_os_281",
+      "q_os_282",
+      "q_os_283",
+      "q_os_284",
+      "q_os_285",
+      "q_os_286",
+      "q_os_287",
+      "q_os_288",
+      "q_os_290",
+      "q_os_291",
+      "q_os_297"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "heaps_priority_queues",
+        "weight": 0.3571
+      },
+      {
+        "topic_id": "trees_balanced_trees",
+        "weight": 0.1429
+      },
+      {
+        "topic_id": "sorting_searching",
+        "weight": 0.3571
+      },
+      {
+        "topic_id": "complexity_analysis",
+        "weight": 0.1429
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_final",
+    "course_id": "os",
+    "name": "Final",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_303",
+      "q_os_304",
+      "q_os_305",
+      "q_os_306",
+      "q_os_307",
+      "q_os_308",
+      "q_os_309",
+      "q_os_310",
+      "q_os_312",
+      "q_os_314",
+      "q_os_318",
+      "q_os_320",
+      "q_os_322",
+      "q_os_323",
+      "q_os_324",
+      "q_os_325",
+      "q_os_327",
+      "q_os_329",
+      "q_os_330",
+      "q_os_331"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "complexity_analysis",
+        "weight": 0.15
+      },
+      {
+        "topic_id": "divide_conquer",
+        "weight": 0.05
+      },
+      {
+        "topic_id": "sorting_searching",
+        "weight": 0.1
+      },
+      {
+        "topic_id": "heaps_priority_queues",
+        "weight": 0.05
+      },
+      {
+        "topic_id": "graph_algorithms",
+        "weight": 0.25
+      },
+      {
+        "topic_id": "dynamic_programming",
+        "weight": 0.25
+      },
+      {
+        "topic_id": "schema_design_normalization",
+        "weight": 0.15
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_review2_sol",
+    "course_id": "os",
+    "name": "review2_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_335",
+      "q_os_336",
+      "q_os_337"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "graph_algorithms",
+        "weight": 1.0
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_review1_sol",
+    "course_id": "os",
+    "name": "review1_sol",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_345",
+      "q_os_346",
+      "q_os_347"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "trees_balanced_trees",
+        "weight": 1.0
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_quiz_3",
+    "course_id": "os",
+    "name": "Quiz 3",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_351",
+      "q_os_352",
+      "q_os_353",
+      "q_os_354",
+      "q_os_355"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "dynamic_programming",
+        "weight": 1.0
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_fall_2008_quiz_i_solutions",
+    "course_id": "os",
+    "name": "Fall 2008 Quiz I Solutions",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_356",
+      "q_os_357",
+      "q_os_358",
+      "q_os_359",
+      "q_os_360",
+      "q_os_361",
+      "q_os_362",
+      "q_os_363",
+      "q_os_371",
+      "q_os_372",
+      "q_os_373",
+      "q_os_374",
+      "q_os_375",
+      "q_os_376",
+      "q_os_377"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "query_optimization",
+        "weight": 0.0667
+      },
+      {
+        "topic_id": "transactions_recovery",
+        "weight": 0.4667
+      },
+      {
+        "topic_id": "concurrency_control",
+        "weight": 0.2667
+      },
+      {
+        "topic_id": "schema_design_normalization",
+        "weight": 0.2
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_fall_2008_quiz_ii",
+    "course_id": "os",
+    "name": "Fall 2008 Quiz II",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_383",
+      "q_os_384",
+      "q_os_385",
+      "q_os_386",
+      "q_os_387",
+      "q_os_388",
+      "q_os_389",
+      "q_os_390",
+      "q_os_391",
+      "q_os_392",
+      "q_os_393",
+      "q_os_394",
+      "q_os_395",
+      "q_os_396",
+      "q_os_397"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "transactions_recovery",
+        "weight": 0.1333
+      },
+      {
+        "topic_id": "concurrency_control",
+        "weight": 0.1333
+      },
+      {
+        "topic_id": "query_optimization",
+        "weight": 0.7333
+      }
+    ],
+    "created_by": "admin1"
+  },
+  {
+    "_id": "exam_os_ps1sols",
+    "course_id": "os",
+    "name": "ps1sols",
+    "type": "real",
+    "allow_multiple_attempts": false,
+    "time_limit_minutes": 90,
+    "exam_date": "2026-07-04T00:00:00Z",
+    "question_ids": [
+      "q_os_408",
+      "q_os_409",
+      "q_os_455"
+    ],
+    "topic_weights": [
+      {
+        "topic_id": "transport_tcp_udp",
+        "weight": 0.6667
+      },
+      {
+        "topic_id": "network_addressing_ip",
+        "weight": 0.3333
+      }
+    ],
+    "created_by": "admin1"
   }
 ]
