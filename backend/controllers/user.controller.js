@@ -5,7 +5,7 @@ const jwt = require('jsonwebtoken');
 // [POST] /users/register (Đăng ký / Sign up)
 module.exports.register = async (req, res) => {
   try {
-    const { email, password, full_name, role, timezone } = req.body;
+    const { email, password, full_name, timezone } = req.body;
 
     if (!email || !password || !full_name) {
       return res.status(400).json({ code: 400, message: "Thiếu thông tin bắt buộc (email, password, full_name)" });
@@ -13,7 +13,10 @@ module.exports.register = async (req, res) => {
 
     const existUser = await User.findOne({ email });
     if (existUser) {
-      return res.status(400).json({ code: 400, message: "Email đã tồn tại trong hệ thống" });
+      return res.status(400).json({ 
+        code: 400, 
+        message: "Email đã tồn tại trong hệ thống" 
+      });
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -24,7 +27,7 @@ module.exports.register = async (req, res) => {
       email,
       password: hashedPassword,
       full_name,
-      role: role || 'student',
+      role: 'student',
       timezone: timezone || 'Asia/Ho_Chi_Minh'
     });
 
@@ -110,15 +113,25 @@ module.exports.logout = async (req, res) => {
   }
 };
 
+// [GET] /api/v1/users/me - xác thực cookie và trả về người dùng hiện tại
+module.exports.getMe = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).lean();
+    if (!user || !user.is_active) {
+      return res.status(401).json({ code: 401, message: 'Tài khoản không tồn tại hoặc đã bị khóa.' });
+    }
+
+    delete user.password;
+    return res.status(200).json({ code: 200, data: user });
+  } catch (error) {
+    return res.status(500).json({ code: 500, message: 'Lỗi máy chủ', error: error.message });
+  }
+};
+
 // [PATCH] /users/profile (Cập nhật thông tin cá nhân)
 module.exports.updateProfile = async (req, res) => {
   try {
-    const userId = req.user?.id || req.body.user_id; // Yêu cầu có middleware auth, hoặc gửi user_id từ client
-    
-    // Nếu chưa có middleware check auth, tạm thời lấy user_id từ body
-    if (!userId) {
-       return res.status(401).json({ code: 401, message: "Không tìm thấy thông tin xác thực" });
-    }
+    const userId = req.user.id;
 
     const { full_name } = req.body;
 

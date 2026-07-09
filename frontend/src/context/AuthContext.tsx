@@ -26,16 +26,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Khôi phục trạng thái đăng nhập từ localStorage khi khởi động
+  // Luôn xác thực phiên với backend; localStorage không phải nguồn xác thực.
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const storedUser = localStorage.getItem('user');
-        if (storedUser) {
-          setUser(JSON.parse(storedUser));
-        }
+        const res = await fetch(`${BACKEND_URL}/api/v1/users/me`, {
+          credentials: 'include',
+        });
+        if (!res.ok) throw new Error('Phiên đăng nhập không hợp lệ');
+
+        const data = await res.json();
+        setUser(data.data);
+        localStorage.setItem('user', JSON.stringify(data.data));
       } catch (error) {
-        console.error('Lỗi khi khôi phục thông tin đăng nhập:', error);
+        console.info('Chưa có phiên đăng nhập hợp lệ:', error);
+        setUser(null);
         localStorage.removeItem('user');
       } finally {
         setLoading(false);
@@ -117,10 +122,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({
-          user_id: user._id, // Truyền user_id vì chưa chắc backend có lấy từ JWT
-          full_name: fullName,
-        }),
+        body: JSON.stringify({ full_name: fullName }),
       });
 
       const data = await res.json();

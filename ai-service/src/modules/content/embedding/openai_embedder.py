@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 
 from openai import AsyncOpenAI, OpenAI
 
@@ -61,13 +62,19 @@ class OpenAIEmbedder:
 
     async def _embed_async(self, texts: list[str]) -> list[list[float]]:
         """Gọi OpenAI API async để embed một batch text."""
+        start = time.perf_counter()
         try:
             response = await self._get_async_client().embeddings.create(
                 model=self._model,
                 input=texts,
                 dimensions=self._dimension,
             )
-            return [item.embedding for item in response.data]
+            embeddings = [item.embedding for item in response.data]
+            logger.debug(
+                "OpenAI async embed done | texts=%d | latency=%.1fms",
+                len(texts), (time.perf_counter() - start) * 1000.0,
+            )
+            return embeddings
 
         except Exception as exc:
             logger.error("OpenAI async embed failed | error=%s", exc)

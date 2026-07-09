@@ -4,43 +4,56 @@
 @theme {
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
 
-  /* Primary */
+  /* Primary (VinUni Red with richer variations) */
   --color-primary: #C8102E;
-  --color-primary-dark: #A00D24;
-  --color-primary-light: #FEF2F2;
+  --color-primary-dark: #8B0016;
+  --color-primary-light: #FDE8EA;
+  --color-primary-glow: rgba(200, 16, 46, 0.4);
 
-  /* Secondary */
-  --color-secondary: #1A73E8;
-  --color-secondary-dark: #1557B0;
+  /* Secondary (Vibrant Blue) */
+  --color-secondary: #0052CC;
+  --color-secondary-dark: #003D99;
+  --color-secondary-light: #E5EFFF;
 
-  /* Surfaces */
-  --color-background: #F5F6FA;
+  /* Surfaces & Backgrounds */
+  --color-background: #F8FAFC;
   --color-surface: #FFFFFF;
+  --color-surface-hover: #F1F5F9;
 
   /* Text */
-  --color-text-primary: #1A1A2E;
-  --color-text-secondary: #6B7280;
+  --color-text-primary: #0F172A;
+  --color-text-secondary: #475569;
+  --color-text-muted: #94A3B8;
 
   /* Status */
-  --color-success: #22C55E;
+  --color-success: #10B981;
   --color-warning: #F59E0B;
-  --color-danger: #DC2626;
+  --color-danger: #EF4444;
   --color-info: #3B82F6;
 
   /* Border */
-  --color-border: #E5E7EB;
+  --color-border: #E2E8F0;
+
+  /* Custom Drop Shadows for Premium Feel */
+  --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+  --shadow-hover: 0 10px 30px -5px rgba(0, 0, 0, 0.08);
+  --shadow-glow-primary: 0 0 20px -5px var(--color-primary-glow);
 }
 
 /* ============================================================
    Dark mode overrides
    ============================================================ */
 .dark {
-  --color-background: #0F0F1A;
-  --color-surface: #1A1A2E;
-  --color-text-primary: #E5E7EB;
-  --color-text-secondary: #9CA3AF;
-  --color-border: #2D2D44;
-  --color-primary-light: #2A1015;
+  --color-background: #0B0F19;
+  --color-surface: #131A2A;
+  --color-surface-hover: #1E293B;
+  --color-text-primary: #F1F5F9;
+  --color-text-secondary: #94A3B8;
+  --color-border: #1E293B;
+  --color-primary-light: #3D0D15;
+  --color-secondary-light: #0D1C3D;
+  --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.3);
+  --shadow-hover: 0 10px 30px -5px rgba(0, 0, 0, 0.5);
 }
 
 /* ============================================================
@@ -66,65 +79,73 @@ body {
 }
 
 /* ============================================================
-   Scrollbar styling
+   Utility Classes (Glassmorphism, Animations, Shadows)
    ============================================================ */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+.glass {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+.dark .glass {
+  background: rgba(19, 26, 42, 0.7);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-  border-radius: 3px;
+.glass-panel {
+  background: rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.4);
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
+.dark .glass-panel {
+  background: rgba(19, 26, 42, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.shadow-soft {
+  box-shadow: var(--shadow-soft);
+}
+
+.hover-lift {
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease-out;
+}
+
+.hover-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+}
+
+.active-press:active {
+  transform: scale(0.97);
 }
 
 /* ============================================================
-   Focus visible ring (WCAG AA)
+   Animations
    ============================================================ */
-*:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-/* ============================================================
-   Smooth transitions on interactive elements
-   ============================================================ */
-a, button {
-  transition: all 0.15s ease-in-out;
-}
-
-/* ============================================================
-   Skeleton loading utility
-   ============================================================ */
-.skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--color-border) 25%,
-    #f3f4f6 50%,
-    var(--color-border) 75%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.5s ease-in-out infinite;
-  border-radius: 8px;
-}
-
 @keyframes skeleton-shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
 
-/* ============================================================
-   Spinner utility
-   ============================================================ */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-border) 25%,
+    var(--color-surface-hover) 50%,
+    var(--color-border) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+  border-radius: 0.5rem;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 .spinner {
   width: 24px;
   height: 24px;
@@ -140,25 +161,80 @@ a, button {
   border-width: 2px;
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
+/* Fade In Up */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-in-up {
+  animation: fadeInUp 0.4s ease-out forwards;
+}
+
+/* Float */
+@keyframes float {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+  100% { transform: translateY(0px); }
+}
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+/* Pulse Soft */
+@keyframes pulseSoft {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(1.05); }
+}
+.animate-pulse-soft {
+  animation: pulseSoft 2s ease-in-out infinite;
 }
 
 /* ============================================================
-   Scrollbar-thin (for horizontal scroll areas)
+   Scrollbar styling
    ============================================================ */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
 .scrollbar-thin::-webkit-scrollbar {
   height: 4px;
 }
 
-.scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-  border-radius: 2px;
+/* ============================================================
+   Focus & Others
+   ============================================================ */
+*:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
-/* ============================================================
-   Line-clamp utility
-   ============================================================ */
+a, button {
+  transition: all 0.15s ease-in-out;
+}
+
 .line-clamp-2 {
   display: -webkit-box;
   -webkit-line-clamp: 2;

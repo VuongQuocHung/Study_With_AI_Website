@@ -4,6 +4,8 @@ const schema = new mongoose.Schema(
   {
     _id: String,
     name: String,
+    icon: String,
+    color: String,
     owner_id: String,
     is_published: {
       type: Boolean,

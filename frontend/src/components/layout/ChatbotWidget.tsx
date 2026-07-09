@@ -1,5 +1,17 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { MessageCircle, X, Minus, Send, Sparkles } from 'lucide-react';
+import {
+  History,
+  Maximize2,
+  MessageCircle,
+  MessageSquare,
+  Minimize2,
+  Plus,
+  Send,
+  Sparkles,
+  SquarePen,
+  X,
+} from 'lucide-react';
+import { getOrCreateStudentId } from '../../api/assessment';
 import Markdown from '../ui/Markdown';
 
 // ============================================================
@@ -12,13 +24,27 @@ interface Message {
   timestamp: number; // epoch ms
 }
 
+interface ChatSession {
+  session_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+interface HistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  created_at: string;
+}
+
 // ============================================================
 // Constants
 // ============================================================
-const STORAGE_KEY = 'chatbot_messages';
 const MAX_CHARS = 500;
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 const ASK_URL = `${API_BASE}/api/v1/content/ask`;
+const HISTORY_URL = `${API_BASE}/api/v1/content/history`;
 
 const WELCOME_MSG: Message = {
   id: 'welcome',
@@ -36,21 +62,11 @@ const QUICK_PROMPTS = [
 // ============================================================
 // Helpers
 // ============================================================
-function loadMessages(): Message[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Message[];
-      if (parsed.length > 0) return parsed;
-    }
-  } catch { /* ignore */ }
-  return [WELCOME_MSG];
-}
-
-function saveMessages(msgs: Message[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(msgs.slice(-50))); // keep last 50
-  } catch { /* ignore */ }
+function createSessionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function formatTime(ts: number): string {
@@ -68,20 +84,21 @@ const MarkdownContent = React.memo(function MarkdownContent({ text }: { text: st
 // ============================================================
 const ChatbotWidget: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(false);
-  const [messages, setMessages] = useState<Message[]>(loadMessages);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [messages, setMessages] = useState<Message[]>(() => [
+    { ...WELCOME_MSG, timestamp: Date.now() },
+  ]);
+  const [sessionId, setSessionId] = useState<string>(() => createSessionId());
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const [isSessionLoading, setIsSessionLoading] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
-
-  // ── Persist messages ──
-  useEffect(() => {
-    if (!isStreaming) saveMessages(messages);
-  }, [messages, isStreaming]);
 
   // ── Scroll to bottom ──
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
@@ -96,15 +113,62 @@ const ChatbotWidget: React.FC = () => {
 
   // ── Focus input on open ──
   useEffect(() => {
-    if (isOpen && !isMinimized) {
+    if (isOpen) {
       setTimeout(() => textareaRef.current?.focus(), 300);
     }
-  }, [isOpen, isMinimized]);
+  }, [isOpen]);
 
   // ── Clear unread when opening ──
   useEffect(() => {
     if (isOpen) setUnreadCount(0);
   }, [isOpen]);
+
+  const loadSessions = useCallback(async () => {
+    setIsHistoryLoading(true);
+    try {
+      const studentId = getOrCreateStudentId();
+      const response = await fetch(
+        `${HISTORY_URL}/${encodeURIComponent(studentId)}`,
+      );
+      if (!response.ok) throw new Error(`History API error: ${response.status}`);
+      setSessions((await response.json()) as ChatSession[]);
+    } catch (error) {
+      console.error('Không tải được lịch sử chatbot:', error);
+    } finally {
+      setIsHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isExpanded) void loadSessions();
+  }, [isExpanded, loadSessions]);
+
+  async function handleSelectSession(selectedSessionId: string) {
+    if (isStreaming || selectedSessionId === sessionId) return;
+
+    setIsSessionLoading(true);
+    try {
+      const studentId = getOrCreateStudentId();
+      const response = await fetch(
+        `${HISTORY_URL}/${encodeURIComponent(studentId)}/${encodeURIComponent(selectedSessionId)}`,
+      );
+      if (!response.ok) throw new Error(`Session API error: ${response.status}`);
+      const history = (await response.json()) as HistoryMessage[];
+      setMessages(
+        history.map((message, index) => ({
+          id: `${selectedSessionId}-${index}`,
+          role: message.role,
+          content: message.content,
+          timestamp: new Date(message.created_at).getTime(),
+        })),
+      );
+      setSessionId(selectedSessionId);
+    } catch (error) {
+      console.error('Không tải được phiên chat:', error);
+    } finally {
+      setIsSessionLoading(false);
+    }
+  }
 
   // ── Auto-resize textarea ──
   function handleInputChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
@@ -145,7 +209,11 @@ const ChatbotWidget: React.FC = () => {
       const res = await fetch(ASK_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text }),
+        body: JSON.stringify({
+          question: text,
+          student_id: getOrCreateStudentId(),
+          session_id: sessionId,
+        }),
         signal: abortRef.current.signal,
       });
 
@@ -200,6 +268,7 @@ const ChatbotWidget: React.FC = () => {
       flushAnswer();
 
       if (!isOpen) setUnreadCount((c) => c + 1);
+      void loadSessions();
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') return;
       // Error message
@@ -228,18 +297,25 @@ const ChatbotWidget: React.FC = () => {
 
   // ── Clear chat ──
   function handleClear() {
-    setMessages([WELCOME_MSG]);
-    localStorage.removeItem(STORAGE_KEY);
+    abortRef.current?.abort();
+    setMessages([{ ...WELCOME_MSG, timestamp: Date.now() }]);
+    setSessionId(createSessionId());
+    setInput('');
+    setIsStreaming(false);
+  }
+
+  function toggleExpanded() {
+    setIsExpanded((expanded) => !expanded);
+    setIsOpen(true);
   }
 
   // ── Toggle ──
   function toggleOpen() {
     if (isOpen) {
       setIsOpen(false);
-      setIsMinimized(false);
+      setIsExpanded(false);
     } else {
       setIsOpen(true);
-      setIsMinimized(false);
     }
   }
 
@@ -250,19 +326,74 @@ const ChatbotWidget: React.FC = () => {
     <>
       {/* ═══════ Chat Panel ═══════ */}
       <div
-        className={`fixed z-[9999] flex flex-col overflow-hidden border border-border bg-surface shadow-2xl transition-all duration-200 ease-out
-          ${isMinimized ? 'h-[52px]' : ''}
-          right-6 bottom-24 w-[380px] rounded-2xl
+        className={`fixed z-[9999] flex min-h-0 overflow-hidden border border-border bg-surface shadow-2xl transition-all duration-200 ease-out
           ${isOpen
             ? 'pointer-events-auto opacity-100 sm:scale-100'
             : 'pointer-events-none opacity-0 sm:scale-95'
           }
-          ${!isMinimized ? 'h-[520px]' : ''}
-          max-sm:right-0 max-sm:left-0 max-sm:bottom-0 max-sm:w-full max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-b-0
-          ${!isMinimized ? 'max-sm:h-[70vh]' : ''}
-          ${isOpen ? 'max-sm:translate-y-0' : 'max-sm:translate-y-full'}
+          ${isExpanded
+            ? 'inset-0 h-dvh w-screen flex-row rounded-none sm:inset-6 sm:h-[calc(100vh-3rem)] sm:w-[calc(100vw-3rem)] sm:rounded-2xl'
+            : `right-6 bottom-24 h-[520px] max-h-[calc(100dvh-7rem)] w-[380px] flex-col rounded-2xl
+              max-sm:right-0 max-sm:left-0 max-sm:bottom-0 max-sm:w-full max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-b-0
+              max-sm:h-[70dvh] max-sm:max-h-[calc(100dvh-1rem)]
+              ${isOpen ? 'max-sm:translate-y-0' : 'max-sm:translate-y-full'}`
+          }
         `}
       >
+        {/* ── History sidebar (fullscreen only) ── */}
+        {isExpanded && (
+          <aside className="hidden min-h-0 w-72 flex-shrink-0 flex-col bg-[#171717] text-white md:flex">
+            <div className="border-b border-white/10 p-3">
+              <button
+                onClick={handleClear}
+                className="flex w-full items-center gap-2 rounded-xl border border-white/15 px-3 py-2.5 text-sm font-medium transition-colors hover:bg-white/10"
+              >
+                <Plus className="h-4 w-4" />
+                Chat mới
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 px-4 pb-2 pt-4 text-xs font-semibold uppercase tracking-wide text-white/45">
+              <History className="h-3.5 w-3.5" />
+              Lịch sử hội thoại
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-2 pb-3">
+              {isHistoryLoading && sessions.length === 0 ? (
+                <p className="px-3 py-4 text-xs text-white/45">Đang tải lịch sử...</p>
+              ) : sessions.length === 0 ? (
+                <p className="px-3 py-4 text-xs leading-relaxed text-white/45">
+                  Chưa có cuộc trò chuyện nào được lưu.
+                </p>
+              ) : (
+                sessions.map((chatSession) => (
+                  <button
+                    key={chatSession.session_id}
+                    onClick={() => void handleSelectSession(chatSession.session_id)}
+                    className={`mb-1 flex w-full items-start gap-2.5 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                      chatSession.session_id === sessionId
+                        ? 'bg-white/15 text-white'
+                        : 'text-white/70 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <MessageSquare className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">
+                        {chatSession.title || 'Cuộc trò chuyện mới'}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] text-white/35">
+                        {new Date(chatSession.updated_at).toLocaleDateString('vi-VN')}
+                        {' · '}{chatSession.message_count} tin nhắn
+                      </span>
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </aside>
+        )}
+
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* ── Header ── */}
         <div className="flex items-center justify-between px-4 py-2.5 flex-shrink-0"
           style={{ background: 'linear-gradient(135deg, #7C3AED, #C8102E)' }}
@@ -282,20 +413,24 @@ const ChatbotWidget: React.FC = () => {
           <div className="flex items-center gap-1">
             <button
               onClick={handleClear}
-              className="flex h-7 w-7 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/20 hover:text-white text-xs"
-              title="Xóa hội thoại"
-            >
-              🗑️
-            </button>
-            <button
-              onClick={() => setIsMinimized(!isMinimized)}
               className="flex h-7 w-7 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/20 hover:text-white"
-              aria-label="Thu nhỏ"
+              aria-label="Bắt đầu phiên chat mới"
+              title="Bắt đầu phiên chat mới"
             >
-              <Minus className="h-4 w-4" />
+              <SquarePen className="h-4 w-4" />
             </button>
             <button
-              onClick={() => { setIsOpen(false); setIsMinimized(false); }}
+              onClick={toggleExpanded}
+              className="flex h-7 w-7 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/20 hover:text-white"
+              aria-label={isExpanded ? 'Thu nhỏ khung chat' : 'Phóng to khung chat'}
+              title={isExpanded ? 'Thu nhỏ khung chat' : 'Phóng to khung chat'}
+            >
+              {isExpanded
+                ? <Minimize2 className="h-4 w-4" />
+                : <Maximize2 className="h-4 w-4" />}
+            </button>
+            <button
+              onClick={() => { setIsOpen(false); setIsExpanded(false); }}
               className="flex h-7 w-7 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/20 hover:text-white"
               aria-label="Đóng"
             >
@@ -304,11 +439,15 @@ const ChatbotWidget: React.FC = () => {
           </div>
         </div>
 
-        {/* ── Messages (hidden when minimized) ── */}
-        {!isMinimized && (
+        {/* ── Messages ── */}
           <>
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50/50">
-              {messages.map((msg) => (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-3 bg-gray-50/50 [touch-action:pan-y]">
+              {isSessionLoading && (
+                <div className="flex h-full items-center justify-center text-sm text-text-secondary">
+                  Đang tải cuộc trò chuyện...
+                </div>
+              )}
+              {!isSessionLoading && messages.map((msg) => (
                 <div
                   key={msg.id}
                   className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -320,9 +459,9 @@ const ChatbotWidget: React.FC = () => {
                       <Sparkles className="h-3 w-3 text-white" />
                     </div>
                   )}
-                  <div className="max-w-[78%]">
+                  <div className="min-w-0 max-w-[78%]">
                     <div
-                      className={`rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                      className={`break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                         msg.role === 'user'
                           ? 'rounded-tr-sm bg-primary text-white'
                           : 'rounded-tl-sm bg-white text-text-primary shadow-sm border border-border'
@@ -414,13 +553,13 @@ const ChatbotWidget: React.FC = () => {
               </div>
             </div>
           </>
-        )}
+        </div>
       </div>
 
       {/* ═══════ FAB Button ═══════ */}
       <button
         onClick={toggleOpen}
-        className={`fixed right-6 bottom-6 z-[9999] flex h-14 w-14 items-center justify-center rounded-full shadow-xl transition-all duration-200 hover:scale-105 active:scale-95 ${
+        className={`fixed right-6 bottom-6 z-[9999] h-14 w-14 items-center justify-center rounded-full shadow-xl transition-all duration-200 hover:scale-105 active:scale-95 ${isExpanded ? 'hidden' : 'flex'} ${
           isOpen
             ? 'bg-gray-700 text-white hover:bg-gray-800'
             : 'bg-primary text-white hover:bg-primary-dark'

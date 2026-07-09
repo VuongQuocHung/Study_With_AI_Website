@@ -7,6 +7,7 @@ Tự động tạo collection (cosine similarity) nếu chưa tồn tại.
 from __future__ import annotations
 
 import asyncio
+import time
 
 from qdrant_client import AsyncQdrantClient, QdrantClient
 from qdrant_client.models import (
@@ -224,6 +225,7 @@ class QdrantDB(AbstractVectorDB):
         filters: dict | None = None,
     ) -> list[SearchResult]:
         """Tìm top_k chunk gần nhất bằng Qdrant async client."""
+        start = time.perf_counter()
         qdrant_filter = self._build_filter(filters) if filters else None
 
         results = await self._get_async_client().query_points(
@@ -254,9 +256,11 @@ class QdrantDB(AbstractVectorDB):
             )
 
         logger.debug(
-            "Async query complete | top_k=%d | results=%d | top_score=%.4f",
+            "Async query complete | top_k=%d | results=%d | top_score=%.4f "
+            "| latency=%.1fms",
             top_k, len(search_results),
             search_results[0].score if search_results else 0.0,
+            (time.perf_counter() - start) * 1000.0,
         )
 
         return search_results

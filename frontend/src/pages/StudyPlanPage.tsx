@@ -1,14 +1,13 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, Button, ProgressBar } from '../components/ui';
+import { Card, Button, ProgressBar, CollapsibleFolder } from '../components/ui';
 import { buildStudyPlanFromApi } from '../data/studyPlanData';
 import type { StudyTopic, TopicLevel, TopicStatus, StudyPlan } from '../data/studyPlanData';
 import { fetchStudyPlan } from '../api/assessment';
 import {
   Sparkles, ArrowRight,
   CheckCircle2, BookOpen, Filter, ArrowUpDown,
-  Play, RotateCcw, Loader2, AlertCircle,
-  ChevronDown, ChevronUp, Folder
+  Play, RotateCcw, Loader2, AlertCircle
 } from 'lucide-react';
 
 // ============================================================
@@ -497,37 +496,20 @@ export default function StudyPlanPage() {
                 const topics = groupedTopics[course.name];
 
                 return (
-                  <div key={course.name} className="mb-6" id={`course-${course.name.replace(/\s+/g, '-')}`}>
-                    {/* Course Header Toggle */}
-                    <button
-                      onClick={() => toggleCourse(course.name)}
-                      className="w-full text-left focus:outline-none transition-transform active:scale-[0.99]"
+                  <div key={course.name} id={`course-${course.name.replace(/\s+/g, '-')}`}>
+                    <CollapsibleFolder
+                      title={course.name}
+                      isExpanded={isExpanded}
+                      onToggle={() => toggleCourse(course.name)}
+                      subtitle={
+                        <div className="flex items-center gap-3 text-xs text-text-secondary mt-0.5">
+                          <span>{course.total} chủ đề</span>
+                          {course.available > 0 && (
+                            <span className="text-secondary font-medium">{course.available} cần ôn</span>
+                          )}
+                        </div>
+                      }
                     >
-                      <Card padding="md" hover className="mb-4 flex items-center justify-between border-2 border-transparent hover:border-primary/20">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 text-text-secondary">
-                            <Folder className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <h2 className="text-base font-bold text-text-primary">{course.name}</h2>
-                            <div className="flex items-center gap-3 text-xs text-text-secondary mt-0.5">
-                              <span>{course.total} chủ đề</span>
-                              {course.available > 0 && (
-                                <span className="text-secondary font-medium">{course.available} cần ôn</span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="text-text-secondary">
-                          {isExpanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
-                        </div>
-                      </Card>
-                    </button>
-
-                    {/* Course Topics (Accordion Content) */}
-                    <div className={`transition-all duration-300 ease-in-out overflow-hidden ${
-                      isExpanded ? 'max-h-[5000px] opacity-100' : 'max-h-0 opacity-0'
-                    }`}>
                       <div className="pl-6 md:pl-8 border-l-2 border-gray-100 ml-5 relative mt-2 mb-8">
                         {topics.map((topic, idx) => (
                           <div key={topic.id} data-topic-id={topic.id}>
@@ -541,7 +523,7 @@ export default function StudyPlanPage() {
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </CollapsibleFolder>
                   </div>
                 );
               })}
