@@ -3,6 +3,7 @@ const Course = require('../models/course.model');
 const Topic = require('../models/topic.model');
 const Exam = require('../models/exam.model');
 const Question = require('../models/question.model');
+const QuizQuestion = require('../models/quizQuestion.model');
 const ExamAttempt = require('../models/examAttempt.model');
 const Enrollment = require('../models/enrollment.model');
 const UserTopicState = require('../models/userTopicState.model');
@@ -575,3 +576,172 @@ module.exports.getExamAttemptDetails = async (req, res) => {
     res.status(500).json({ message: "Lỗi server" });
   }
 };
+
+// --- QUIZ THEO NĂNG LỰC ---
+const QUIZ_TOTAL = 50;
+const QUIZ_DISTRIBUTION = {
+  weak:      { easy: 45, medium: 3,  hard: 2 },
+  average:   { easy: 0,  medium: 45, hard: 5 },
+  good:      { easy: 0,  medium: 0,  hard: 50 },
+  very_good: { easy: 0,  medium: 0,  hard: 50 },
+  excellent: { easy: 0,  medium: 0,  hard: 50 },
+};
+
+function sampleN(arr, n) {
+  if (!arr || arr.length === 0 || n <= 0) return [];
+  if (arr.length <= n) return [...arr];
+  const shuffled = [...arr];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled.slice(0, n);
+}
+
+function shuffleInPlace(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+module.exports.getTopicQuizQuestions = async (req, res) => {
+  try {
+    const { topicId } = req.params;
+    const userId = req.user?.id;
+
+    let masteryLevel = 'weak';
+    if (userId) {
+      const topicState = await UserTopicState.findOne({ user_id: userId, topic_id: topicId }).lean();
+      if (topicState?.bkt?.mastery_level) {
+        masteryLevel = topicState.bkt.mastery_level;
+      }
+    }
+
+    const dist = QUIZ_DISTRIBUTION[masteryLevel] || QUIZ_DISTRIBUTION.weak;
+
+    // Sử dụng RAW query để lấy 50 câu (tránh lỗi Mongoose filter)
+    const topicQuestions = await QuizQuestion.collection
+      .find({ 
+        primary_topic_id: topicId 
+      })
+      .toArray();
+
+    const topicPool = { 
+      easy: [], 
+      medium: [], 
+      hard: [] 
+    };
+    for (const q of topicQuestions) {
+      const diff = q.content_difficulty || 'easy';
+      if (topicPool[diff]) topicPool[diff].push(q);
+    }
+
+    let selected = [];
+    const selectedIds = new Set();
+
+    for (const diff of ['easy', 'medium', 'hard']) {
+      const want = dist[diff] || 0;
+      if (want <= 0) continue;
+      const sampled = sampleN(topicPool[diff], want);
+      sampled.forEach(q => { selectedIds.add(String(q._id)); selected.push(q); });
+    }
+
+    // Lấy nốt câu thừa trong topic nếu chưa đủ 50 (vd DB phân bố ko đủ)
+    for (const q of topicQuestions) {
+      if (selected.length >= QUIZ_TOTAL) break;
+      if (!selectedIds.has(String(q._id))) {
+        selectedIds.add(String(q._id));
+        selected.push(q);
+      }
+    }
+
+    shuffleInPlace(selected);
+
+    const formattedQuestions = selected.map((q) => {
+      const optionsMap = {};
+      if (Array.isArray(q.options)) {
+        q.options.forEach((opt) => { optionsMap[opt.id] = opt.text; });
+      }
+      return {
+        id: q._id,
+        question: q.stem,
+        options: optionsMap,
+        correct_option_ids: q.correct_option_ids || [],
+        explanation: q.explanation || '',
+        difficulty: q.content_difficulty || 'easy',
+        topics: q.topic_ids || [],
+      };
+    });
+
+    return res.json({
+      topic_id: topicId,
+      mastery_level: masteryLevel,
+      distribution: {
+        requested: dist,
+        total: formattedQuestions.length,
+        from_topic: topicQuestions.length,
+      },
+      questions: formattedQuestions,
+    });
+  } catch (error) {
+    console.error('=== LỖI GET TOPIC QUIZ QUESTIONS ===', error);
+    return res.status(500).json({ message: 'Lỗi server khi lấy câu hỏi quiz' });
+  }
+};
+
+module.exports.submitTopicQuiz = async (req, res) => {
+  try {
+    const { topicId } = req.params;
+    const userId = req.user?.id || req.user?._id || req.user?.userId || req.user?.student_id || req.user?.sub || (typeof req.user === 'string' ? req.user : null);
+    if (!userId){
+      return res.status(401).json({ 
+                message: 'Unauthorized, missing user id in token payload' 
+              });
+    }
+
+    const {
+      courseId,
+      score,
+      totalQuestions,
+      correctCount,
+      answers, // { question_id, topic_ids, correct_option_ids, selected_option_ids, is_correct, response_time_ms }
+      startedAt,
+      durationMs
+    } = req.body;
+
+    const previousAttempts = await ExamAttempt.countDocuments({
+      user_id: userId,
+      exam_id: `topic_quiz_${topicId}`
+    });
+
+    const attempt = new ExamAttempt({
+      user_id: userId,
+      exam_id: `topic_quiz_${topicId}`,
+      course_id: courseId || 'unknown',
+      attempt_number: previousAttempts + 1,
+      status: 'submitted',
+      score,
+      total_questions: totalQuestions,
+      correct_count: correctCount,
+      accuracy: totalQuestions > 0 ? (correctCount / totalQuestions) * 100 : 0,
+      answers,
+      started_at: new Date(startedAt),
+      submitted_at: new Date(),
+      duration_ms: durationMs
+    });
+
+    await attempt.save();
+
+    res.json({ 
+      message: 'Đã lưu kết quả', 
+      attemptId: attempt._id 
+    });
+  } catch (error) {
+    console.error('Lỗi khi submit topic quiz:', error);
+    res.status(500).json({ 
+      message: 'Lỗi server khi lưu bài thi' 
+    });
+  }
+};
+

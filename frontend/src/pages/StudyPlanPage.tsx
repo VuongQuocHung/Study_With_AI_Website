@@ -182,7 +182,8 @@ interface TimelineNodeProps {
   onOpenActivity: (mode: ActivityMode) => void;
 }
 
-function ActivityChoices({ onOpenActivity }: { onOpenActivity: (mode: ActivityMode) => void }) {
+function ActivityChoices({ onOpenActivity, topicId }: { onOpenActivity: (mode: ActivityMode) => void; topicId: string }) {
+  const navigate = useNavigate();
   return (
     <div className="mt-4 grid gap-3 md:grid-cols-3">
       <button
@@ -221,23 +222,21 @@ function ActivityChoices({ onOpenActivity }: { onOpenActivity: (mode: ActivityMo
 
       <button
         type="button"
-        disabled
-        className="flex min-h-[104px] cursor-not-allowed flex-col justify-between rounded-xl border border-border bg-gray-50 p-4 text-left opacity-70"
-        title="Quiz sẽ được bổ sung sau"
+        onClick={() => navigate(`/study-quiz/${topicId}`)}
+        className="group flex min-h-[104px] flex-col justify-between rounded-xl border border-success/15 bg-success/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-success/40 hover:bg-success/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success/30"
       >
         <span className="flex items-center justify-between gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-text-secondary shadow-sm">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-success shadow-sm">
             <AlertCircle className="h-4.5 w-4.5" />
           </span>
-          <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-bold uppercase text-text-secondary">
-            Sắp có
-          </span>
+          <ArrowRight className="h-4 w-4 text-success opacity-60 transition-transform group-hover:translate-x-0.5" />
         </span>
         <span>
           <span className="block text-sm font-bold text-text-primary">Quiz</span>
           <span className="mt-1 block text-xs leading-relaxed text-text-secondary">Kiểm tra nhanh</span>
         </span>
       </button>
+
     </div>
   );
 }
@@ -332,7 +331,7 @@ function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, 
             {getActionButton(topic, onStart, isActivityOpen)}
           </div>
 
-          {isActivityOpen && <ActivityChoices onOpenActivity={onOpenActivity} />}
+          {isActivityOpen && <ActivityChoices onOpenActivity={onOpenActivity} topicId={topic.id} />}
         </Card>
       </div>
     </div>

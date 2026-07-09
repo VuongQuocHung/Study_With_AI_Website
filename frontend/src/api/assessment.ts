@@ -577,3 +577,55 @@ export async function fetchExamAttemptDetails(attemptId: string): Promise<ExamAt
   if (!res.ok) throw new Error(`Không tải được chi tiết lượt làm bài (${res.status})`);
   return res.json();
 }
+// --- QUIZ API (Topic Level) ---
+
+export interface TopicQuizQuestion {
+  id: string;
+  question: string;
+  options: Record<string, string>;
+  correct_option_ids: string[];
+  explanation: string;
+  difficulty: string;
+  topics: string[];
+}
+
+export interface TopicQuizDistribution {
+  requested: { easy: number; medium: number; hard: number };
+  total: number;
+  from_topic: number;
+}
+
+export interface TopicQuizResponse {
+  topic_id: string;
+  mastery_level: string;
+  distribution: TopicQuizDistribution;
+  questions: TopicQuizQuestion[];
+}
+
+/**
+ * Lấy 50 câu quiz cho một topic, được điều chỉnh theo năng lực BKT của học sinh.
+ * Backend tự tra bảng user_topic_states để xác định mastery_level,
+ * sau đó phân phối câu theo quy tắc: ~45 câu đúng bậc + 2–5 câu cao hơn.
+ */
+export async function fetchTopicQuizQuestions(topicId: string): Promise<TopicQuizResponse> {
+  const res = await fetch(`${BACKEND_URL}/courses/topics/${topicId}/quiz-questions`, {
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error(`Không tải được câu hỏi quiz (${res.status})`);
+  return res.json();
+}
+
+export const submitTopicQuiz = async (topicId: string, payload: any) => {
+  const res = await fetch(`${BACKEND_URL}/courses/topics/${topicId}/quiz-submit`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    throw new Error(`Lỗi khi nộp bài quiz (${res.status})`);
+  }
+  return res.json();
+};
