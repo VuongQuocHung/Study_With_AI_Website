@@ -6,13 +6,14 @@
 // không còn là 1 môn học — mỗi topic_id sẽ có content/quiz/flashcard
 // riêng do AI sinh khi sinh viên bấm vào (xem LessonPage + api/content.ts).
 
-import type { StudyPlanResponse } from '../api/assessment';
+import type { StudyPlanResponse, StudySessionResponse } from '../api/assessment';
 
 export type TopicLevel = 'Yếu' | 'Trung bình' | 'Tốt' | 'Thành thạo';
-export type TopicStatus = 'available' | 'completed';
+export type TopicStatus = 'available' | 'completed' | 'locked';
 
 export interface StudyTopic {
   id: string; // topic_id, ví dụ "binary_tree"
+  sessionId?: string | null;
   order: number;
   name: string;
   icon: string;
@@ -25,6 +26,7 @@ export interface StudyTopic {
   progress: number; // 0-100, = round(pMastery * 100)
   status: TopicStatus;
   isStale: boolean;
+  lockedUntil: string | null;
 }
 
 export interface StudyPlan {
@@ -53,6 +55,7 @@ export function buildStudyPlanFromApi(response: StudyPlanResponse): StudyPlan {
     progress: Math.round(item.p_mastery * 100),
     status: 'available',
     isStale: false,
+    lockedUntil: null,
   }));
 
   const optionalTopics: StudyTopic[] = response.optional.map((item) => ({
@@ -71,10 +74,57 @@ export function buildStudyPlanFromApi(response: StudyPlanResponse): StudyPlan {
     progress: Math.round(item.p_mastery * 100),
     status: item.is_stale ? 'available' : 'completed',
     isStale: item.is_stale,
+    lockedUntil: null,
   }));
 
   // scheduled đã sort theo next_review, optional đã sort theo (stale, p_mastery) — giữ nguyên thứ tự ưu tiên.
   const topics = [...scheduledTopics, ...optionalTopics].map((t, i) => ({ ...t, order: i + 1 }));
+
+  return { topicCount: topics.length, topics };
+}
+
+/** Build StudyPlan từ daily study session đã materialize. */
+export function buildStudyPlanFromSession(response: StudySessionResponse): StudyPlan {
+  const topics: StudyTopic[] = response.items.map((item, index) => {
+    const status: TopicStatus = item.status === 'completed'
+      ? 'completed'
+      : item.is_available && item.status !== 'locked'
+        ? 'available'
+        : 'locked';
+    const isOptionalWaiting = item.reason === 'optional_waiting';
+    const lockedUntil = item.locked_until || item.due_at;
+    const nextDate = lockedUntil || item.due_at || response.generated_at;
+    const description = isOptionalWaiting
+      ? `Chủ đề này đã thành thạo và nằm trong slot ôn phụ. Hãy hoàn thành lượt ôn chính trước khi mở khóa.`
+      : status === 'locked'
+        ? `Chủ đề này đã được xếp vào lộ trình, nhưng chưa tới thời điểm ôn.`
+        : item.is_optional
+          ? `Bạn đang ở mức ${item.level} cho chủ đề này. Có thể ôn thêm sau khi hoàn thành lượt chính.`
+          : `Mức độ hiện tại: ${item.level} (P(L) = ${Math.round(item.p_mastery * 100)}%). Hệ thống đề xuất ôn lại chủ đề này.`;
+    const dateLabel = isOptionalWaiting
+      ? 'Mở sau lượt ôn chính'
+      : status === 'locked'
+        ? `Mở vào: ${formatDate(nextDate)}`
+        : `Ôn lại: ${formatDate(nextDate)}`;
+
+    return {
+      id: item.topic_id,
+      sessionId: response.session_id,
+      order: index + 1,
+      name: item.topic_name || item.topic_id,
+      icon: item.course_icon || '📘',
+      subjectName: item.course_name || item.course_id || null,
+      subjectColor: item.course_color || null,
+      level: item.level as TopicLevel,
+      pMastery: item.p_mastery,
+      description,
+      dateLabel,
+      progress: Math.round(item.p_mastery * 100),
+      status,
+      isStale: false,
+      lockedUntil,
+    };
+  });
 
   return { topicCount: topics.length, topics };
 }

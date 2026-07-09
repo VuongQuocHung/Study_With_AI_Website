@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, ProgressBar, CollapsibleFolder } from '../components/ui';
-import { buildStudyPlanFromApi } from '../data/studyPlanData';
+import { buildStudyPlanFromApi, buildStudyPlanFromSession } from '../data/studyPlanData';
 import type { StudyTopic, TopicLevel, TopicStatus, StudyPlan } from '../data/studyPlanData';
-import { fetchStudyPlan, loadCachedStudyPlan, saveCachedStudyPlan } from '../api/assessment';
+import { fetchStudyPlan, fetchStudySession } from '../api/assessment';
 import {
   Sparkles, ArrowRight,
   CheckCircle2, BookOpen, Filter, ArrowUpDown,
-  Play, RotateCcw, Loader2, AlertCircle, Layers
+  Play, RotateCcw, Loader2, AlertCircle, Layers, Lock
 } from 'lucide-react';
 
 // ============================================================
@@ -42,6 +42,11 @@ const statusConfig: Record<TopicStatus, { label: string; icon: React.ReactNode; 
     icon: <Play className="h-3.5 w-3.5" />,
     color: 'text-secondary',
   },
+  'locked': {
+    label: 'Chưa tới hạn',
+    icon: <Lock className="h-3.5 w-3.5" />,
+    color: 'text-text-secondary',
+  },
   'completed': {
     label: 'Đã chắc',
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
@@ -50,6 +55,7 @@ const statusConfig: Record<TopicStatus, { label: string; icon: React.ReactNode; 
 };
 
 function getProgressBarColor(status: TopicStatus): string {
+  if (status === 'locked') return 'bg-gray-300';
   return status === 'completed' ? 'bg-success' : 'bg-primary';
 }
 
@@ -64,6 +70,19 @@ function getActionButton(topic: StudyTopic, onStart: () => void, isOpen: boolean
       >
         <CheckCircle2 className="h-4 w-4" />
         Đã chắc
+      </Button>
+    );
+  }
+  if (topic.status === 'locked') {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled
+        className="!text-text-secondary !bg-gray-100 !cursor-not-allowed !opacity-100"
+      >
+        <Lock className="h-4 w-4" />
+        Chưa tới hạn
       </Button>
     );
   }
@@ -95,13 +114,14 @@ function sortTopics(topics: StudyTopic[], sort: SortOption): StudyTopic[] {
 // Sidebar TOC Component (Sticky, desktop only)
 // ============================================================
 interface SidebarTOCProps {
-  courses: { name: string; available: number; completed: number }[];
+  courses: { name: string; available: number; locked: number; completed: number }[];
   onCourseClick: (name: string) => void;
 }
 
 function SidebarTOC({ courses, onCourseClick }: SidebarTOCProps) {
   const statusDotColor: Record<TopicStatus, string> = {
     'available': 'bg-secondary',
+    'locked': 'bg-gray-300',
     'completed': 'bg-success',
   };
 
@@ -135,7 +155,7 @@ function SidebarTOC({ courses, onCourseClick }: SidebarTOCProps) {
               Trạng thái
             </p>
             <div className="space-y-1.5">
-              {(['completed', 'available'] as TopicStatus[]).map((s) => (
+              {(['available', 'locked', 'completed'] as TopicStatus[]).map((s) => (
                 <div key={s} className="flex items-center gap-2 text-xs text-text-secondary">
                   <span className={`h-2 w-2 rounded-full ${statusDotColor[s]}`} />
                   {statusConfig[s].label}
@@ -257,6 +277,8 @@ function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, 
           className={`transition-all duration-200 hover:shadow-md ${
             topic.status === 'completed' && !topic.isStale
               ? 'border-success/20 bg-success/[0.02]'
+              : topic.status === 'locked'
+                ? 'border-gray-200 bg-gray-50/70'
               : ''
           }`}
         >
@@ -340,22 +362,21 @@ export default function StudyPlanPage() {
   useEffect(() => {
     let cancelled = false;
 
-    const cached = loadCachedStudyPlan();
-    if (cached) {
-      setPlan(buildStudyPlanFromApi(cached.data));
-      setLoading(false);
-      if (cached.isFresh) return () => { cancelled = true; };
-    }
-
-    fetchStudyPlan()
+    fetchStudySession()
       .then((res) => {
         if (cancelled) return;
-        saveCachedStudyPlan(res);
-        setPlan(buildStudyPlanFromApi(res));
+        setPlan(buildStudyPlanFromSession(res));
         setError(null);
       })
+      .catch(() => fetchStudyPlan()
+        .then((res) => {
+          if (cancelled) return;
+          setPlan(buildStudyPlanFromApi(res));
+          setError(null);
+        })
+      )
       .catch((err: Error) => {
-        if (!cancelled && !cached) setError(err.message);
+        if (!cancelled) setError(err.message);
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -383,6 +404,7 @@ export default function StudyPlanPage() {
         name,
         total: topics.length,
         available: topics.filter(t => t.status === 'available').length,
+        locked: topics.filter(t => t.status === 'locked').length,
         completed: topics.filter(t => t.status === 'completed').length,
       };
     });
@@ -421,7 +443,10 @@ export default function StudyPlanPage() {
   }
 
   function openActivity(topic: StudyTopic, mode: ActivityMode) {
-    navigate(`/lesson/${topic.id}?mode=${mode}`);
+    if (topic.status === 'locked') return;
+    const params = new URLSearchParams({ mode });
+    if (topic.sessionId) params.set('session_id', topic.sessionId);
+    navigate(`/lesson/${topic.id}?${params.toString()}`);
   }
 
   // ── Loading / Error / Empty guards ──
@@ -461,6 +486,7 @@ export default function StudyPlanPage() {
 
   const completedCount = plan.topics.filter((t) => t.status === 'completed').length;
   const availableCount = plan.topics.filter((t) => t.status === 'available').length;
+  const lockedCount = plan.topics.filter((t) => t.status === 'locked').length;
   const overallProgress = Math.round(
     plan.topics.reduce((acc, t) => acc + t.progress, 0) / plan.topics.length
   );
@@ -486,7 +512,7 @@ export default function StudyPlanPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <Card padding="sm" hover>
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary/10 text-secondary">
@@ -506,6 +532,17 @@ export default function StudyPlanPage() {
             <div>
               <p className="text-xl font-bold text-text-primary">{availableCount}</p>
               <p className="text-xs text-text-secondary">Cần ôn</p>
+            </div>
+          </div>
+        </Card>
+        <Card padding="sm" hover>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 text-text-secondary">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xl font-bold text-text-primary">{lockedCount}</p>
+              <p className="text-xs text-text-secondary">Sắp tới</p>
             </div>
           </div>
         </Card>
@@ -595,6 +632,9 @@ export default function StudyPlanPage() {
                           <span>{course.total} chủ đề</span>
                           {course.available > 0 && (
                             <span className="text-secondary font-medium">{course.available} cần ôn</span>
+                          )}
+                          {course.locked > 0 && (
+                            <span className="text-text-secondary font-medium">{course.locked} sắp tới</span>
                           )}
                         </div>
                       }

@@ -4,6 +4,8 @@ import { Tag, Button } from '../../components/ui';
 import { CheckCircle2, Loader2, AlertCircle, ArrowLeft } from 'lucide-react';
 import { generateStudyMaterials, saveStudyMaterials, loadStudyMaterials } from '../../api/content';
 import type { StudyMaterials } from '../../api/content';
+import { completeStudySessionItem } from '../../api/assessment';
+import type { FsrsRating } from '../../api/assessment';
 import { adaptStudyMaterials } from '../../data/lessonData';
 import { TOPIC_META } from '../../data/bktTopics';
 import TheoryStep from './TheoryStep';
@@ -71,6 +73,7 @@ export default function LessonPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialStep = stepFromMode(searchParams.get('mode'));
+  const sessionId = searchParams.get('session_id');
 
   const [step, setStep] = useState(initialStep);
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
@@ -115,6 +118,11 @@ export default function LessonPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  async function completeSessionItem(rating: FsrsRating) {
+    if (!sessionId || !topicId) return;
+    await completeStudySessionItem(sessionId, topicId, rating);
+  }
+
   if (!topicId) return null;
 
   const topicName = TOPIC_META[topicId]?.name ?? topicId;
@@ -156,7 +164,13 @@ export default function LessonPage() {
       <Stepper current={step} completed={completedSteps} />
 
       {step === 0 && <TheoryStep content={lesson.theoryContent} onNext={() => goToStep(1)} />}
-      {step === 1 && <FlashcardStep flashcards={lesson.flashcards} onNext={() => navigate('/study-plan')} />}
+      {step === 1 && (
+        <FlashcardStep
+          flashcards={lesson.flashcards}
+          onComplete={completeSessionItem}
+          onNext={() => navigate('/study-plan')}
+        />
+      )}
     </div>
   );
 }

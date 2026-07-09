@@ -265,6 +265,58 @@ export interface StudyPlanResponse {
   generated_at: string;
 }
 
+export type StudySessionItemStatus = 'pending' | 'completed' | 'skipped' | 'locked';
+export type FsrsRating = 'again' | 'hard' | 'good' | 'easy';
+
+export interface StudySessionItem {
+  topic_id: string;
+  topic_name: string | null;
+  course_id: string;
+  course_name: string | null;
+  course_icon: string | null;
+  course_color: string | null;
+  mastery_level: string;
+  level: string;
+  p_mastery: number;
+  reason: string;
+  priority_score: number;
+  status: StudySessionItemStatus;
+  is_available: boolean;
+  is_optional: boolean;
+  is_required: boolean;
+  locked_until: string | null;
+  due_at: string | null;
+  fsrs_state: string;
+  stability: number;
+  difficulty: number;
+  completed_at: string | null;
+  rating: string | null;
+  daily_attempts: number;
+  max_daily_attempts: number;
+  daily_limit_reached: boolean;
+  cooldown_until: string | null;
+}
+
+export interface StudySessionResponse {
+  session_id: string;
+  user_id: string;
+  course_id: string | null;
+  date: string;
+  mode: string;
+  status: 'active' | 'completed';
+  daily_limit: number;
+  preview_limit: number;
+  optional_limit: number;
+  available_count: number;
+  locked_count: number;
+  completed_count: number;
+  total_backlog: number;
+  items: StudySessionItem[];
+  generated_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
 interface StudyPlanCacheEntry {
   cached_at: number;
   data: StudyPlanResponse;
@@ -323,6 +375,37 @@ export async function fetchStudyPlan(studentId?: string, subject?: string): Prom
     credentials: 'include'
   });
   if (!res.ok) throw new Error(`Không tải được lộ trình ôn tập (${res.status})`);
+  return res.json();
+}
+
+export async function fetchStudySession(
+  studentId?: string,
+  subject?: string,
+): Promise<StudySessionResponse> {
+  const id = studentId || getOrCreateStudentId();
+  const qs = subject ? `?course_id=${encodeURIComponent(subject)}` : '';
+  const res = await fetch(`${API_BASE}/api/v1/fsrs/study-session/${id}${qs}`, {
+    credentials: 'include'
+  });
+  if (!res.ok) throw new Error(`Không tải được phiên ôn tập hôm nay (${res.status})`);
+  return res.json();
+}
+
+export async function completeStudySessionItem(
+  sessionId: string,
+  topicId: string,
+  rating?: FsrsRating,
+): Promise<StudySessionResponse> {
+  const res = await fetch(
+    `${API_BASE}/api/v1/fsrs/study-session/${sessionId}/items/${topicId}/complete`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ rating }),
+    },
+  );
+  if (!res.ok) throw new Error(`Không cập nhật được phiên ôn tập (${res.status})`);
   return res.json();
 }
 
