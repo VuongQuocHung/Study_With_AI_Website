@@ -17,6 +17,9 @@ RUN yarn build
 
 FROM nginx:1.27-alpine AS runtime
 
+ENV VITE_API_BASE_URL=/ai \
+    VITE_BACKEND_URL=/backend
+
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker-entrypoint.d/ /docker-entrypoint.d/
 RUN chmod +x /docker-entrypoint.d/*.sh
@@ -25,6 +28,6 @@ COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1
+  CMD wget -qO- http://127.0.0.1/ >/dev/null && wget -qO- http://127.0.0.1/runtime-config.js >/dev/null || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]
