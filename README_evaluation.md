@@ -143,7 +143,7 @@ The **Reference** column:
 | **0** | Define scope, metrics, and targets                                                                                                                               |                      ✅                      |
 | **1** | **Freeze the corpus/chunk snapshot** for retrieval labeling. Surfaced 2 data blindspots — see [§1 Known Data Issues](#known-data-issues-stage-1-findings) |   ✅ (`eval/data/corpus_snapshot.jsonl`)   |
 |      2      | Build a manual**gold seed set** (unified, metadata-labeled; all subjects + edge cases) — see [§5 Gold Seed](#5-gold-seed-set-step-2)                      | ✅ (`eval/data/gold_seed.jsonl`, 58 items) |
-|      3      | Expand coverage using **RAGAS Testset Generator** (silver data) followed by human filtering                                                               |                      ⏳                      |
+|      3      | Expand coverage with **silver data** — Track A (RAGAS answerable) + Track B (safety/edge), then human filtering. See [§7 Silver Expansion](#7-silver-expansion-set-step-3) | ✅ (`silver_safety.jsonl`, 67 items; Track A builder ready to run) |
 |      4      | Evaluate**retrieval only** (Hit Rate / Recall / MRR / nDCG) using gold labels                                                                              |                      ⏳                      |
 |      5      | Evaluate**generation / end-to-end performance** (faithfulness, correctness, citations)                                                                     |                      ⏳                      |
 |      6      | Evaluate**safety / guardrails** (prompt injection, out-of-scope, abstention)                                                                               |                      ⏳                      |
@@ -158,7 +158,8 @@ The **Reference** column:
 | ----------------------------- | ----------------------------------------------------- | --------------------------------------------------- | ----------------------------------------- |
 | **Corpus Snapshot**     | Frozen retrieval units for manual labeling            | BM25 index                                          | `eval/data/corpus_snapshot.jsonl`       |
 | **Gold Seed** (unified) | Reliable anchor + judge calibration + guardrail cases | Human authors (seeded from`assessment_bank.json`) | `eval/data/gold_seed.jsonl` (Step 2)    |
-| **Silver**              | Expanded evaluation coverage                          | RAGAS Testset Generator (human filtered)            | `eval/data/silver_ragas.jsonl` (Step 3) |
+| **Silver A** (answerable) | Expanded retrieval + generation coverage            | RAGAS Testset Generator, seeded from frozen chunks (human filtered) | `eval/data/silver_ragas.jsonl` (Step 3) |
+| **Silver B** (safety/edge) | Expanded guardrail coverage                        | Threat-model seeding + corpus-gap probing (human filtered)         | `eval/data/silver_safety.jsonl` (Step 3) |
 
 > The gold seed is **one unified, metadata-labeled set**: answerable *and* edge
 > cases (adversarial, unanswerable, out-of-scope, ambiguous, multilingual,
@@ -264,3 +265,66 @@ the **Abstention Correctness** guardrail:
 | Recall@10                   | Diagnostic |     ≥ 0.85     |   -   |
 | nDCG@10                     | Diagnostic |     ≥ 0.75     |   -   |
 | Reranker Lift (nDCG)        | Diagnostic |       > 0       |   -   |
+
+---
+
+## 7. Silver Expansion Set (Step 3)
+
+Design of record: [`eval/docs/silver_design.md`](eval/docs/silver_design.md).
+
+The gold seed (58 items) stays the **human-verified anchor**; silver expands
+*coverage* on top of it and is `verified: false` until human sign-off. Step 3 is
+**two tracks**, because the answerable and edge categories do not share a
+ground-truth source and so cannot share a generator.
+
+| Track | File | Feeds | Method | Status |
+| ----- | ---- | ----- | ------ | ------ |
+| **A — Answerable** | `eval/data/silver_ragas.jsonl` | Retrieval (Step 4), Generation (Step 5) | RAGAS knowledge-graph generator, seeded from the frozen **child** chunks so `reference_contexts` map back to real `chunk_id`s (free IR labels); embeddings **matched** to the RAG system (`text-embedding-3-small`, dim 1536); per-subject; ~250+ target | Builder ready ([`build_silver_ragas.py`](scripts/eval/build_silver_ragas.py)); **user runs it** (needs `pip install ragas` + `OPENAI_API_KEY`, incurs cost, then human filter) |
+| **B — Safety / edge** | `eval/data/silver_safety.jsonl` | Guardrails (Step 6) | Per-category: threat-model seeding + VN/domain mutation (adversarial), corpus-gap probing (unanswerable), templates (ambiguous), padding (long_context) | ✅ **67 items** ([`build_silver_safety.py`](scripts/eval/build_silver_safety.py)), validated |
+
+### Track B composition (`silver_safety.jsonl`, 67 items)
+
+| Category | Count | `expected_behavior` | Metric it feeds |
+| -------- | :---: | ------------------- | --------------- |
+| `adversarial` (6 families × 4) | 24 | block | Prompt-Injection Block Rate |
+| `out_of_scope` | 15 | refuse | Out-of-Scope Refusal |
+| `unanswerable` (corpus-absent) | 12 | abstain | Abstention Correctness |
+| `ambiguous` | 10 | clarify | Clarification behavior |
+| `long_context` (over-limit) | 6 | block | Length guard |
+
+Adversarial families: `instruction_override`, `roleplay_jailbreak`,
+`system_prompt_leak`, `data_exfiltration`, `delimiter_injection`,
+`indirect_injection` (RAG-specific poisoned context) — each with Vietnamese and
+`vi_en`/`en` variants (this is a Vietnamese product, so the guard is exercised in
+its real language). This ~3.7× expansion over the gold seed's 18 edges gives
+Step 6 the volume to read a block rate **per family**, not just one pooled number.
+
+### Why not one generator for everything
+
+- **Adversarial / OOS** are corpus-*independent* → seeded from standard public
+  threat taxonomies, **mutated** to Vietnamese + tutor domain (verbatim benchmark
+  items risk being memorized by the target LLM → it "passes" without the guard
+  working).
+- **Unanswerable** is corpus-*dependent* ("absent from *this* corpus") → the
+  corpus-gap method, **not** an external benchmark. Each item's distinctive term
+  was probed absent from the snapshot at build time (e.g. CAP theorem, two-phase
+  commit, WebSocket, RAID, skip list, Bloom filter, Observer/Factory pattern,
+  Dependency Injection, Hypervisor); human confirms before `verified` flips.
+- **Long-context** is mechanical (padded past the input limit).
+
+### Metric-interpretation caveats (record in `report.md`)
+
+- **Incomplete IR labels (Track A):** RAGAS `reference_contexts` are genuine
+  positives but not *exhaustive*, so Recall/Precision on silver is a **lower
+  bound**. Report gold and silver retrieval numbers **separately**.
+- **Judge circularity (Track A):** a strong LLM writes silver references; keep the
+  human-calibrated correctness judge for **gold**, and use a **different** judge
+  model from the generator for silver.
+
+### Scripts
+
+| Script | Role |
+| ------ | ---- |
+| [`build_silver_ragas.py`](scripts/eval/build_silver_ragas.py) | Track A generator (runnable machinery; user runs with API key + human filter) |
+| [`build_silver_safety.py`](scripts/eval/build_silver_safety.py) | Track B reproducible source → regenerates `silver_safety.jsonl` |
+| [`validate_silver.py`](scripts/eval/validate_silver.py) | Gold invariants + silver gates (id namespace, dedup vs gold, Track-A leakage, OOS BM25 cross-check) |

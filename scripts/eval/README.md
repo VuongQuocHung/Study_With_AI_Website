@@ -7,12 +7,23 @@ Scripts for the evaluation harness. They operate on data under `../../eval/`
 |--------|---------|
 | `export_corpus_snapshot.py` | Freeze the built BM25 index → `eval/data/corpus_snapshot.jsonl` (Step 1) |
 | `label_helper.py` | Retrieval-assisted labeling: BM25 search over the snapshot to find candidate child chunks (`--query`, `--subject`, `--batch`, `--parent`, `--min-chars`) |
-| `build_gold_seed.py` | Reproducible source of the unified gold seed → regenerates `eval/data/gold_seed.jsonl` |
+| `build_gold_seed.py` | Reproducible source of the unified gold seed → regenerates `eval/data/gold_seed.jsonl` (Step 2) |
 | `validate_gold_seed.py` | Schema, enum, invariant, grounding, and coverage checks (CI-safe exit code) |
+| `build_silver_ragas.py` | **Track A** — answerable silver via the RAGAS knowledge-graph generator, seeded from the frozen child chunks with matched embeddings (Step 3). Runnable machinery: needs `pip install ragas langchain-openai` + `OPENAI_API_KEY`; not run in CI. |
+| `build_silver_safety.py` | **Track B** — safety / edge silver → regenerates `eval/data/silver_safety.jsonl` (adversarial / OOS / unanswerable / ambiguous / long_context) (Step 3) |
+| `validate_silver.py` | Gold invariants + silver-specific gates (id namespace, dedup vs gold, Track-A leakage, OOS BM25 cross-check) for both silver files |
 
-Design of record for the gold seed: [`eval/docs/gold_seed_design.md`](../../eval/docs/gold_seed_design.md).
+Design of record: gold seed [`eval/docs/gold_seed_design.md`](../../eval/docs/gold_seed_design.md); silver [`eval/docs/silver_design.md`](../../eval/docs/silver_design.md).
 
 ```bash
-python scripts/eval/build_gold_seed.py       # regenerate the seed from source
+python scripts/eval/build_gold_seed.py       # regenerate the gold seed from source
 python scripts/eval/validate_gold_seed.py    # validate + coverage report
+
+python scripts/eval/build_silver_safety.py   # regenerate the safety/edge silver (Track B)
+python scripts/eval/validate_silver.py       # validate both silver files present
+
+# Track A (answerable silver) — run by the user, incurs OpenAI cost, then human-filter:
+#   pip install ragas langchain-openai
+#   python scripts/eval/build_silver_ragas.py --model gpt-4o
+#   (human accept/edit/reject) then: python scripts/eval/validate_silver.py eval/data/silver_ragas.jsonl
 ```
