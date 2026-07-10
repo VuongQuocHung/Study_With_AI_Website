@@ -976,6 +976,8 @@ def _carry_completed_items(items: list[dict], previous_items: list[dict]) -> Non
             "daily_limit_reached",
             item["daily_attempts"] >= item["max_daily_attempts"],
         )
+        if previous.get("cooldown_until") is not None:
+            item["cooldown_until"] = previous.get("cooldown_until")
         if "next_due_at" in previous:
             item["next_due_at"] = previous["next_due_at"]
 

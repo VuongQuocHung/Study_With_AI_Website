@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, ProgressBar } from '../components/ui';
-import { fetchTopicQuizQuestions, submitTopicQuiz } from '../api/assessment';
+import { fetchTopicQuizQuestions, submitTopicQuiz, TopicQuizCooldownError } from '../api/assessment';
 import type { TopicQuizResponse } from '../api/assessment';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
@@ -25,12 +25,28 @@ import {
 
 // ── Constants ──────────────────────────────────────────────
 const QUIZ_DURATION_SECONDS = 60 * 60; // 60 phút cho phiên quiz ôn tập
+const QUIZ_RETRY_COOLDOWN_MINUTES = 30;
 
 // ── Helpers ────────────────────────────────────────────────
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
+
+function formatUnlockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatCooldownRemaining(untilMs: number, nowMs: number): string {
+  const totalSeconds = Math.max(0, Math.ceil((untilMs - nowMs) / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes <= 0) return `${seconds} giây`;
+  return `${minutes} phút ${seconds.toString().padStart(2, '0')} giây`;
 }
 
 const MASTERY_LABEL: Record<string, string> = {
@@ -79,11 +95,13 @@ interface ResultScreenProps {
   quiz: TopicQuizResponse;
   answers: Record<number, string>;
   timeTaken: number;
+  retryAvailableAt: string | null;
   onRetry: () => void;
   onBack: () => void;
 }
 
-function ResultScreen({ quiz, answers, timeTaken, onRetry, onBack }: ResultScreenProps) {
+function ResultScreen({ quiz, answers, timeTaken, retryAvailableAt, onRetry, onBack }: ResultScreenProps) {
+  const [nowMs, setNowMs] = useState(Date.now());
   const questions = quiz.questions;
   const total = questions.length;
   const correctCount = questions.filter((q, i) =>
@@ -109,6 +127,14 @@ function ResultScreen({ quiz, answers, timeTaken, onRetry, onBack }: ResultScree
 
   const scoreColor = score >= 80 ? 'text-success' : score >= 50 ? 'text-warning' : 'text-danger';
   const scoreRing = score >= 80 ? 'border-success' : score >= 50 ? 'border-warning' : 'border-danger';
+  const retryAvailableMs = retryAvailableAt ? new Date(retryAvailableAt).getTime() : NaN;
+  const isRetryLocked = Number.isFinite(retryAvailableMs) && retryAvailableMs > nowMs;
+
+  useEffect(() => {
+    if (!isRetryLocked) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isRetryLocked]);
 
   return (
     <div className="mx-auto max-w-2xl pb-12 animate-in fade-in duration-500">
@@ -176,8 +202,15 @@ function ResultScreen({ quiz, answers, timeTaken, onRetry, onBack }: ResultScree
         <Button variant="ghost" onClick={onBack} icon={<ArrowLeft className="h-4 w-4" />}>
           Quay lại lộ trình
         </Button>
-        <Button variant="outline" onClick={onRetry} icon={<RotateCcw className="h-4 w-4" />}>
-          Làm lại
+        <Button
+          variant="outline"
+          onClick={onRetry}
+          disabled={isRetryLocked}
+          icon={isRetryLocked ? <Clock className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
+        >
+          {isRetryLocked
+            ? `Làm lại sau ${formatCooldownRemaining(retryAvailableMs, nowMs)}`
+            : 'Làm lại'}
         </Button>
       </div>
 
@@ -268,23 +301,33 @@ export default function StudyQuizPage() {
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [timeTaken, setTimeTaken] = useState(0);
+  const [retryAvailableAt, setRetryAvailableAt] = useState<string | null>(null);
 
   const startTimeRef = useRef<number>(Date.now());
+
+  function handleQuizError(err: Error) {
+    if (err instanceof TopicQuizCooldownError) {
+      setRetryAvailableAt(err.cooldownUntil);
+    }
+    setLoadError(err.message);
+  }
 
   useEffect(() => {
     if (!topicId) return;
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
+    setRetryAvailableAt(null);
 
     fetchTopicQuizQuestions(topicId)
       .then((data) => {
         if (cancelled) return;
         setQuizData(data);
+        setRetryAvailableAt(null);
         startTimeRef.current = Date.now();
       })
       .catch((err: Error) => {
-        if (!cancelled) setLoadError(err.message);
+        if (!cancelled) handleQuizError(err);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -294,7 +337,7 @@ export default function StudyQuizPage() {
   }, [topicId]);
 
   useEffect(() => {
-    if (submitted || loading) return;
+    if (submitted || loading || !quizData) return;
     if (timeLeft <= 0) {
       handleSubmitInternal();
       return;
@@ -321,6 +364,7 @@ export default function StudyQuizPage() {
     setTimeTaken(elapsed);
     setShowSubmitModal(false);
     setSubmitted(true);
+    setRetryAvailableAt(new Date(Date.now() + QUIZ_RETRY_COOLDOWN_MINUTES * 60 * 1000).toISOString());
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     // API Submit
@@ -349,11 +393,23 @@ export default function StudyQuizPage() {
         answers: formattedAnswers,
         startedAt: new Date(startTimeRef.current).toISOString(),
         durationMs: elapsed * 1000
-      }).catch(err => console.error("Lỗi khi lưu bài quiz:", err));
+      })
+        .then((data) => {
+          if (data?.quiz_cooldown_until) setRetryAvailableAt(data.quiz_cooldown_until);
+        })
+        .catch((err) => {
+          if (err instanceof TopicQuizCooldownError) {
+            setRetryAvailableAt(err.cooldownUntil);
+          }
+          console.error("Lỗi khi lưu bài quiz:", err);
+        });
     }
   }
 
   function handleRetry() {
+    const retryAvailableMs = retryAvailableAt ? new Date(retryAvailableAt).getTime() : NaN;
+    if (Number.isFinite(retryAvailableMs) && retryAvailableMs > Date.now()) return;
+
     setCurrentQuestion(0);
     setAnswers({});
     setFlagged(new Set());
@@ -362,12 +418,14 @@ export default function StudyQuizPage() {
     setTimeTaken(0);
     setLoading(true);
     setLoadError(null);
+    setRetryAvailableAt(null);
     fetchTopicQuizQuestions(topicId!)
       .then((data) => {
         setQuizData(data);
+        setRetryAvailableAt(null);
         startTimeRef.current = Date.now();
       })
-      .catch((err: Error) => setLoadError(err.message))
+      .catch((err: Error) => handleQuizError(err))
       .finally(() => setLoading(false));
   }
 
@@ -382,11 +440,19 @@ export default function StudyQuizPage() {
   }
 
   if (loadError) {
+    const retryAvailableMs = retryAvailableAt ? new Date(retryAvailableAt).getTime() : NaN;
+    const hasRetryCooldown = Number.isFinite(retryAvailableMs) && retryAvailableMs > Date.now();
+
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
         <span className="text-4xl mb-4">⚠️</span>
         <p className="text-base font-semibold text-text-primary mb-2">Không tải được câu hỏi</p>
         <p className="text-sm text-text-secondary mb-6">{loadError}</p>
+        {hasRetryCooldown && retryAvailableAt && (
+          <p className="mb-6 inline-flex items-center gap-1.5 rounded-full border border-warning/20 bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
+            <Clock className="h-3.5 w-3.5" /> Có thể làm lại lúc {formatUnlockTime(retryAvailableAt)}
+          </p>
+        )}
         <Button variant="primary" onClick={() => navigate('/study-plan')} icon={<ArrowLeft className="h-4 w-4" />}>
           Quay lại lộ trình
         </Button>
@@ -413,6 +479,7 @@ export default function StudyQuizPage() {
         quiz={quizData}
         answers={answers}
         timeTaken={timeTaken}
+        retryAvailableAt={retryAvailableAt}
         onRetry={handleRetry}
         onBack={() => navigate('/study-plan')}
       />

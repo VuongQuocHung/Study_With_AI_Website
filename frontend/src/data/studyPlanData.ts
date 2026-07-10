@@ -27,6 +27,7 @@ export interface StudyTopic {
   status: TopicStatus;
   isStale: boolean;
   lockedUntil: string | null;
+  quizCooldownUntil: string | null;
 }
 
 export interface StudyPlan {
@@ -37,6 +38,23 @@ export interface StudyPlan {
 function formatDate(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+}
+
+function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getFutureIso(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const timestamp = new Date(iso).getTime();
+  if (!Number.isFinite(timestamp) || timestamp <= Date.now()) return null;
+  return iso;
 }
 
 /** Build StudyPlan hiển thị được từ response thật của /fsrs/study-plan. */
@@ -56,6 +74,7 @@ export function buildStudyPlanFromApi(response: StudyPlanResponse): StudyPlan {
     status: 'available',
     isStale: false,
     lockedUntil: null,
+    quizCooldownUntil: null,
   }));
 
   const optionalTopics: StudyTopic[] = response.optional.map((item) => ({
@@ -75,6 +94,7 @@ export function buildStudyPlanFromApi(response: StudyPlanResponse): StudyPlan {
     status: item.is_stale ? 'available' : 'completed',
     isStale: item.is_stale,
     lockedUntil: null,
+    quizCooldownUntil: null,
   }));
 
   // scheduled đã sort theo next_review, optional đã sort theo (stale, p_mastery) — giữ nguyên thứ tự ưu tiên.
@@ -86,22 +106,28 @@ export function buildStudyPlanFromApi(response: StudyPlanResponse): StudyPlan {
 /** Build StudyPlan từ daily study session đã materialize. */
 export function buildStudyPlanFromSession(response: StudySessionResponse): StudyPlan {
   const topics: StudyTopic[] = response.items.map((item, index) => {
+    const quizCooldownUntil = getFutureIso(item.cooldown_until);
     const status: TopicStatus = item.status === 'completed'
       ? 'completed'
       : item.is_available && item.status !== 'locked'
         ? 'available'
         : 'locked';
     const isOptionalWaiting = item.reason === 'optional_waiting';
-    const lockedUntil = item.locked_until || item.due_at;
+    const isQuizCoolingDown = Boolean(quizCooldownUntil);
+    const lockedUntil = quizCooldownUntil || item.locked_until || item.due_at;
     const nextDate = lockedUntil || item.due_at || response.generated_at;
-    const description = isOptionalWaiting
+    const description = isQuizCoolingDown
+      ? `Bạn vừa hoàn thành quiz chủ đề này. Có thể làm quiz lại sau ${formatDateTime(quizCooldownUntil!)}.`
+      : isOptionalWaiting
       ? `Chủ đề này đã thành thạo và nằm trong slot ôn phụ. Hãy hoàn thành lượt ôn chính trước khi mở khóa.`
       : status === 'locked'
         ? `Chủ đề này đã được xếp vào lộ trình, nhưng chưa tới thời điểm ôn.`
         : item.is_optional
           ? `Bạn đang ở mức ${item.level} cho chủ đề này. Có thể ôn thêm sau khi hoàn thành lượt chính.`
           : `Mức độ hiện tại: ${item.level} (P(L) = ${Math.round(item.p_mastery * 100)}%). Hệ thống đề xuất ôn lại chủ đề này.`;
-    const dateLabel = isOptionalWaiting
+    const dateLabel = isQuizCoolingDown
+      ? `Làm quiz lại: ${formatDateTime(quizCooldownUntil!)}`
+      : isOptionalWaiting
       ? 'Mở sau lượt ôn chính'
       : status === 'locked'
         ? `Mở vào: ${formatDate(nextDate)}`
@@ -123,6 +149,7 @@ export function buildStudyPlanFromSession(response: StudySessionResponse): Study
       status,
       isStale: false,
       lockedUntil,
+      quizCooldownUntil,
     };
   });
 

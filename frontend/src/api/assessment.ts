@@ -594,6 +594,18 @@ export interface TopicQuizResponse {
   questions: TopicQuizQuestion[];
 }
 
+export class TopicQuizCooldownError extends Error {
+  cooldownUntil: string | null;
+  retryAfterSeconds: number | null;
+
+  constructor(message: string, cooldownUntil?: string | null, retryAfterSeconds?: number | null) {
+    super(message);
+    this.name = 'TopicQuizCooldownError';
+    this.cooldownUntil = cooldownUntil || null;
+    this.retryAfterSeconds = retryAfterSeconds ?? null;
+  }
+}
+
 /**
  * Lấy tối đa 15 câu quiz cho một topic, được điều chỉnh theo năng lực BKT của học sinh.
  * Backend tự tra bảng user_topic_states để xác định mastery_level,
@@ -604,7 +616,17 @@ export async function fetchTopicQuizQuestions(topicId: string): Promise<TopicQui
   const res = await fetch(`${BACKEND_URL}/courses/topics/${topicId}/quiz-questions`, {
     credentials: 'include',
   });
-  if (!res.ok) throw new Error(`Không tải được câu hỏi quiz (${res.status})`);
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 429 && data?.code === 'TOPIC_QUIZ_COOLDOWN') {
+      throw new TopicQuizCooldownError(
+        data.message || 'Bạn cần chờ trước khi làm lại quiz này.',
+        data.cooldown_until,
+        data.retry_after_seconds,
+      );
+    }
+    throw new Error(data?.message || `Không tải được câu hỏi quiz (${res.status})`);
+  }
   return res.json();
 }
 
@@ -618,7 +640,15 @@ export const submitTopicQuiz = async (topicId: string, payload: any) => {
     body: JSON.stringify(payload)
   });
   if (!res.ok) {
-    throw new Error(`Lỗi khi nộp bài quiz (${res.status})`);
+    const data = await res.json().catch(() => null);
+    if (res.status === 429 && data?.code === 'TOPIC_QUIZ_COOLDOWN') {
+      throw new TopicQuizCooldownError(
+        data.message || 'Bạn cần chờ trước khi làm lại quiz này.',
+        data.cooldown_until,
+        data.retry_after_seconds,
+      );
+    }
+    throw new Error(data?.message || `Lỗi khi nộp bài quiz (${res.status})`);
   }
   const data = await res.json();
   clearStudyPlanCache(data.student_id);

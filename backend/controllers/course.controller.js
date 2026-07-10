@@ -9,6 +9,47 @@ const Enrollment = require('../models/enrollment.model');
 const UserTopicState = require('../models/userTopicState.model');
 
 const MASTERED_LEVELS = new Set(['very_good', 'excellent']);
+const TOPIC_QUIZ_COOLDOWN_MINUTES = Number.parseInt(
+  process.env.TOPIC_QUIZ_COOLDOWN_MINUTES
+    || process.env.FSRS_TOPIC_REVIEW_COOLDOWN_MINUTES
+    || '30',
+  10
+) || 30;
+
+function getTopicQuizCooldownUntil(submittedAt) {
+  const submittedTime = submittedAt ? new Date(submittedAt).getTime() : NaN;
+  if (!Number.isFinite(submittedTime)) return null;
+  return new Date(submittedTime + TOPIC_QUIZ_COOLDOWN_MINUTES * 60 * 1000);
+}
+
+async function getActiveTopicQuizCooldown(userId, topicId) {
+  if (!userId || !topicId) return null;
+  const latestAttempt = await ExamAttempt.findOne({
+    user_id: userId,
+    exam_id: `topic_quiz_${topicId}`,
+    status: { $in: ['submitted', 'timed_out'] }
+  })
+    .sort({ submitted_at: -1, attempt_number: -1 })
+    .lean();
+
+  const cooldownUntil = getTopicQuizCooldownUntil(latestAttempt?.submitted_at);
+  if (!cooldownUntil || cooldownUntil <= new Date()) return null;
+
+  return {
+    cooldownUntil,
+    retryAfterSeconds: Math.max(1, Math.ceil((cooldownUntil.getTime() - Date.now()) / 1000))
+  };
+}
+
+function sendTopicQuizCooldown(res, cooldown) {
+  return res.status(429).json({
+    code: 'TOPIC_QUIZ_COOLDOWN',
+    message: `Bạn vừa hoàn thành quiz này. Vui lòng quay lại sau ${TOPIC_QUIZ_COOLDOWN_MINUTES} phút.`,
+    cooldown_minutes: TOPIC_QUIZ_COOLDOWN_MINUTES,
+    cooldown_until: cooldown.cooldownUntil.toISOString(),
+    retry_after_seconds: cooldown.retryAfterSeconds
+  });
+}
 
 async function syncEnrollmentSnapshot(userId, courseId) {
   const [states, topics] = await Promise.all([
@@ -633,7 +674,10 @@ function shuffleInPlace(arr) {
 module.exports.getTopicQuizQuestions = async (req, res) => {
   try {
     const { topicId } = req.params;
-    const userId = req.user?.id;
+    const userId = req.user?.id || req.user?._id || req.user?.userId || req.user?.student_id || req.user?.sub || (typeof req.user === 'string' ? req.user : null);
+
+    const activeCooldown = await getActiveTopicQuizCooldown(userId, topicId);
+    if (activeCooldown) return sendTopicQuizCooldown(res, activeCooldown);
 
     let masteryLevel = 'weak';
     if (userId) {
@@ -728,6 +772,9 @@ module.exports.submitTopicQuiz = async (req, res) => {
     if (!Array.isArray(answers) || answers.length === 0) {
       return res.status(400).json({ message: 'Danh sach cau tra loi khong hop le' });
     }
+
+    const activeCooldown = await getActiveTopicQuizCooldown(userId, topicId);
+    if (activeCooldown) return sendTopicQuizCooldown(res, activeCooldown);
 
     const result = await withRetry(async () => {
       const questionIds = [...new Set(answers
@@ -863,6 +910,7 @@ module.exports.submitTopicQuiz = async (req, res) => {
       return {
         _attemptId: attempt._id,
         attemptId: attempt._id,
+        quiz_cooldown_until: getTopicQuizCooldownUntil(attempt.submitted_at)?.toISOString() || null,
         student_id: userId,
         course_id: resolvedCourseId,
         subject: topic?.name || topicId,
