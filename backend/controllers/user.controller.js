@@ -2,6 +2,12 @@ const User = require('../models/user.model');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
+const authCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production' ? true : false, // true: web là https, false: web là http
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+};
+
 // [POST] /users/register (Đăng ký / Sign up)
 module.exports.register = async (req, res) => {
   try {
@@ -83,9 +89,7 @@ module.exports.login = async (req, res) => {
     delete userResponse.password;
 
     res.cookie('token', token, {
-      httpOnly: true,
-      secure: false, // Set to true in production with HTTPS
-      sameSite: 'lax',
+      ...authCookieOptions,
       maxAge: 7 * 24 * 60 * 60 * 1000 // 7 ngày
     });
 
@@ -103,7 +107,7 @@ module.exports.login = async (req, res) => {
 // [POST] /users/logout (Đăng xuất / Sign out)
 module.exports.logout = async (req, res) => {
   try {
-    res.clearCookie('token');
+    res.clearCookie('token', authCookieOptions);
     return res.status(200).json({
       code: 200,
       message: "Đăng xuất thành công!"
