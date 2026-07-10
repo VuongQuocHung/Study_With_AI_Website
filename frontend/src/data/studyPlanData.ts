@@ -35,6 +35,14 @@ export interface StudyPlan {
   topics: StudyTopic[];
 }
 
+const MASTERED_P_MASTERY_THRESHOLD = 0.8;
+const MASTERED_MASTERY_LEVELS = new Set(['very_good', 'excellent']);
+
+function isTopicMastered(pMastery: number, masteryLevel?: string | null): boolean {
+  return pMastery >= MASTERED_P_MASTERY_THRESHOLD
+    || (masteryLevel ? MASTERED_MASTERY_LEVELS.has(masteryLevel) : false);
+}
+
 function formatDate(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
@@ -91,7 +99,7 @@ export function buildStudyPlanFromApi(response: StudyPlanResponse): StudyPlan {
       : `Bạn đang ở mức ${item.level} cho chủ đề này. Có thể ôn thêm nếu muốn.`,
     dateLabel: item.last_reviewed_at ? `Đã ôn: ${formatDate(item.last_reviewed_at)}` : 'Chưa từng ôn',
     progress: Math.round(item.p_mastery * 100),
-    status: item.is_stale ? 'available' : 'completed',
+    status: !item.is_stale && isTopicMastered(item.p_mastery) ? 'completed' : 'available',
     isStale: item.is_stale,
     lockedUntil: null,
     quizCooldownUntil: null,
@@ -107,7 +115,8 @@ export function buildStudyPlanFromApi(response: StudyPlanResponse): StudyPlan {
 export function buildStudyPlanFromSession(response: StudySessionResponse): StudyPlan {
   const topics: StudyTopic[] = response.items.map((item, index) => {
     const quizCooldownUntil = getFutureIso(item.cooldown_until);
-    const status: TopicStatus = item.status === 'completed'
+    const isMastered = isTopicMastered(item.p_mastery, item.mastery_level);
+    const status: TopicStatus = isMastered
       ? 'completed'
       : item.is_available && item.status !== 'locked'
         ? 'available'
