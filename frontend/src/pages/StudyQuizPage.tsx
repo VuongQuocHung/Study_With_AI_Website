@@ -96,11 +96,12 @@ interface ResultScreenProps {
   answers: Record<number, string>;
   timeTaken: number;
   retryAvailableAt: string | null;
+  submitWarning?: string | null;
   onRetry: () => void;
   onBack: () => void;
 }
 
-function ResultScreen({ quiz, answers, timeTaken, retryAvailableAt, onRetry, onBack }: ResultScreenProps) {
+function ResultScreen({ quiz, answers, timeTaken, retryAvailableAt, submitWarning, onRetry, onBack }: ResultScreenProps) {
   const [nowMs, setNowMs] = useState(Date.now());
   const questions = quiz.questions;
   const total = questions.length;
@@ -150,6 +151,12 @@ function ResultScreen({ quiz, answers, timeTaken, retryAvailableAt, onRetry, onB
           </span>
         </p>
       </div>
+
+      {submitWarning && (
+        <div className="mb-6 rounded-xl border border-warning/20 bg-warning/5 px-4 py-3 text-sm font-medium text-warning">
+          {submitWarning}
+        </div>
+      )}
 
       {/* Stats grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
@@ -302,6 +309,8 @@ export default function StudyQuizPage() {
   const [submitted, setSubmitted] = useState(false);
   const [timeTaken, setTimeTaken] = useState(0);
   const [retryAvailableAt, setRetryAvailableAt] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const startTimeRef = useRef<number>(Date.now());
 
@@ -317,6 +326,7 @@ export default function StudyQuizPage() {
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
+    setSubmitError(null);
     setRetryAvailableAt(null);
 
     fetchTopicQuizQuestions(topicId)
@@ -337,14 +347,14 @@ export default function StudyQuizPage() {
   }, [topicId]);
 
   useEffect(() => {
-    if (submitted || loading || !quizData) return;
+    if (submitted || submitting || loading || !quizData) return;
     if (timeLeft <= 0) {
       handleSubmitInternal();
       return;
     }
     const timer = setInterval(() => setTimeLeft((t) => Math.max(0, t - 1)), 1000);
     return () => clearInterval(timer);
-  }, [timeLeft, submitted, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [timeLeft, submitted, submitting, loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectAnswer = useCallback((label: string) => {
     setAnswers((prev) => ({ ...prev, [currentQuestion]: label }));
@@ -360,12 +370,13 @@ export default function StudyQuizPage() {
   }, [currentQuestion]);
 
   function handleSubmitInternal() {
+    if (submitting || !quizData || !topicId) return;
+
     const elapsed = Math.round((Date.now() - startTimeRef.current) / 1000);
     setTimeTaken(elapsed);
     setShowSubmitModal(false);
-    setSubmitted(true);
-    setRetryAvailableAt(new Date(Date.now() + QUIZ_RETRY_COOLDOWN_MINUTES * 60 * 1000).toISOString());
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setSubmitting(true);
+    setSubmitError(null);
 
     // API Submit
     if (quizData && topicId) {
@@ -395,13 +406,36 @@ export default function StudyQuizPage() {
         durationMs: elapsed * 1000
       })
         .then((data) => {
-          if (data?.quiz_cooldown_until) setRetryAvailableAt(data.quiz_cooldown_until);
+          if (data?.quiz_cooldown_until) {
+            setRetryAvailableAt(data.quiz_cooldown_until);
+          } else {
+            setRetryAvailableAt(new Date(Date.now() + QUIZ_RETRY_COOLDOWN_MINUTES * 60 * 1000).toISOString());
+          }
+
+          const bktTopic = data?.bkt_updated_topics?.find((topic: any) => topic.topic_id === topicId);
+          const updatedSkill = data?.updated_skills?.find((skill: any) => skill.skill_id === topicId);
+          const nextMastery = bktTopic?.mastery_level || updatedSkill?.mastery_level || updatedSkill?.level;
+          if (nextMastery) {
+            setQuizData((current) => current ? { ...current, mastery_level: nextMastery } : current);
+          }
+
+          if (data?.aiSync && data.aiSync.bkt === false) {
+            setSubmitError('Bài đã được lưu nhưng hệ thống chưa cập nhật được năng lực BKT. Vui lòng tải lại lộ trình sau ít phút.');
+          }
+
+          setSubmitted(true);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         })
         .catch((err) => {
           if (err instanceof TopicQuizCooldownError) {
             setRetryAvailableAt(err.cooldownUntil);
           }
+          const message = err instanceof Error ? err.message : 'Lỗi khi lưu bài quiz';
+          setSubmitError(message);
           console.error("Lỗi khi lưu bài quiz:", err);
+        })
+        .finally(() => {
+          setSubmitting(false);
         });
     }
   }
@@ -416,8 +450,10 @@ export default function StudyQuizPage() {
     setTimeLeft(QUIZ_DURATION_SECONDS);
     setSubmitted(false);
     setTimeTaken(0);
+    setSubmitting(false);
     setLoading(true);
     setLoadError(null);
+    setSubmitError(null);
     setRetryAvailableAt(null);
     fetchTopicQuizQuestions(topicId!)
       .then((data) => {
@@ -480,6 +516,7 @@ export default function StudyQuizPage() {
         answers={answers}
         timeTaken={timeTaken}
         retryAvailableAt={retryAvailableAt}
+        submitWarning={submitError}
         onRetry={handleRetry}
         onBack={() => navigate('/study-plan')}
       />
@@ -542,13 +579,25 @@ export default function StudyQuizPage() {
             {formatTime(timeLeft)}
           </div>
 
-          <Button variant="outline" size="sm" icon={<Send className="h-3.5 w-3.5" />} onClick={() => setShowSubmitModal(true)}>
+          <Button
+            variant="outline"
+            size="sm"
+            icon={submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+            onClick={() => setShowSubmitModal(true)}
+            disabled={submitting}
+          >
             Nộp bài
           </Button>
         </div>
       </div>
 
       {/* ── QUESTION AREA ── */}
+      {submitError && (
+        <div className="mb-4 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm font-medium text-danger">
+          {submitError}
+        </div>
+      )}
+
       <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-3">
@@ -611,7 +660,13 @@ export default function StudyQuizPage() {
         </Button>
         <span className="text-sm text-text-secondary">Đã trả lời {answeredCount}/{totalQuestions}</span>
         {currentQuestion === totalQuestions - 1 ? (
-          <Button variant="primary" size="lg" icon={<Send className="h-4.5 w-4.5" />} onClick={() => setShowSubmitModal(true)}>
+          <Button
+            variant="primary"
+            size="lg"
+            icon={submitting ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : <Send className="h-4.5 w-4.5" />}
+            onClick={() => setShowSubmitModal(true)}
+            disabled={submitting}
+          >
             Nộp bài
           </Button>
         ) : (
@@ -721,7 +776,7 @@ export default function StudyQuizPage() {
 
             <div className="flex items-center justify-end gap-3">
               <Button variant="ghost" onClick={() => setShowSubmitModal(false)}>Tiếp tục làm bài</Button>
-              <Button variant="primary" icon={<Send className="h-4 w-4" />} onClick={handleSubmitInternal}>Nộp bài ngay</Button>
+              <Button variant="primary" icon={submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} onClick={handleSubmitInternal} disabled={submitting}>Nộp bài ngay</Button>
             </div>
           </div>
         </div>

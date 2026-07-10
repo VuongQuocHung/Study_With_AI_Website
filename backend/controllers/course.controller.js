@@ -946,6 +946,25 @@ module.exports.submitTopicQuiz = async (req, res) => {
           { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: syncSignal }
         );
         if (!bktResponse.ok) throw new Error(`BKT HTTP ${bktResponse.status}`);
+        const bktData = await bktResponse.json();
+        result.bkt_updated_topics = Array.isArray(bktData.updated_topics) ? bktData.updated_topics : [];
+        if (result.bkt_updated_topics.length) {
+          result.updated_skills = result.bkt_updated_topics.map((topic) => ({
+            skill_id: topic.topic_id,
+            p_mastery: topic.p_know,
+            level: topic.mastery_level,
+            mastery_level: topic.mastery_level,
+            is_mastered: ['very_good', 'excellent'].includes(topic.mastery_level),
+            attempts: topic.num_observations,
+            accuracy: topic.num_observations
+              ? Number(topic.correct_observations || 0) / Number(topic.num_observations)
+              : 0,
+            predict_correct: topic.p_know
+          }));
+          result.weak_skills = result.updated_skills
+            .filter(skill => skill.p_mastery < 0.4)
+            .map(skill => skill.skill_id);
+        }
         aiSync.bkt = true;
 
         try {
