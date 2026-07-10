@@ -36,7 +36,13 @@
       "Bash(python3 scripts/05_normalize_topics.py --backend mock --no-save --min-confidence 0.0)",
       "Bash(python3 scripts/06_clean.py data/exams/04_normalized/dataset_qa_normalized.json --outdir /tmp/claude-1000/-home-wanderer210-Documents-AI-C2-App-164/420ecba2-c862-4449-bff5-c6f31097277b/scratchpad/curated_test --keep-rejected)",
       "Bash(python3 scripts/06_clean.py data/exams/04_normalized/dataset_qa_normalized.json --outdir data/exams/05_curated)",
-      "Bash(python3 -m py_compile scripts/06_clean.py scripts/07_classify_difficulty.py scripts/run.py)"
+      "Bash(python3 -m py_compile scripts/06_clean.py scripts/07_classify_difficulty.py scripts/run.py)",
+      "Bash(python3 -c \"import numpy; print\\('numpy', numpy.__version__\\)\")",
+      "Bash(pip3 download *)",
+      "Bash(pip3 install *)",
+      "Bash(python3 eval/scripts/export_corpus_snapshot.py)",
+      "Bash(python3 -c \"import json; print\\(json.dumps\\(json.load\\(open\\('eval/data/corpus_snapshot.manifest.json'\\)\\), ensure_ascii=False, indent=2\\)\\)\")",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); d['content']=d['content'][:120]+'...'; print\\(json.dumps\\(d,ensure_ascii=False,indent=2\\)\\)\")"
     ]
   },
   "hooks": {
