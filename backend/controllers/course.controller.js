@@ -604,6 +604,14 @@ const QUIZ_DISTRIBUTION = {
   excellent: { easy: 0,  medium: 0,  hard: 15 },
 };
 
+function quizAccuracyToFsrsRating(accuracy) {
+  const value = Number(accuracy) || 0;
+  if (value < 0.4) return 'again';
+  if (value < 0.6) return 'hard';
+  if (value < 0.85) return 'good';
+  return 'easy';
+}
+
 function sampleN(arr, n) {
   if (!arr || arr.length === 0 || n <= 0) return [];
   if (arr.length <= n) return [...arr];
@@ -870,35 +878,20 @@ module.exports.submitTopicQuiz = async (req, res) => {
     const aiSync = {
       bkt: false,
       fsrs: false,
+      fsrsReview: false,
       enrollment: false,
       session: false
     };
 
     if (result.course_id !== 'unknown') {
       const AI_SERVICE = process.env.AI_SERVICE_URL || 'http://localhost:8001';
+      const reviewedAt = new Date().toISOString();
+      const fsrsRating = quizAccuracyToFsrsRating(result.score);
 
       try {
         const syncSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
           ? AbortSignal.timeout(15000)
           : undefined;
-
-        if (sessionId) {
-          try {
-            const completeResponse = await fetch(
-              `${AI_SERVICE}/api/v1/fsrs/study-session/${sessionId}/items/${topicId}/complete`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ reviewed_at: new Date().toISOString() }),
-                signal: syncSignal
-              }
-            );
-            if (!completeResponse.ok) throw new Error(`Study session HTTP ${completeResponse.status}`);
-            aiSync.session = true;
-          } catch (error) {
-            console.error('[AI] Topic quiz study-session completion failed:', error.message);
-          }
-        }
 
         const bktResponse = await fetch(
           `${AI_SERVICE}/api/v1/bkt/exam-attempts/${result._attemptId}/process`,
@@ -924,6 +917,40 @@ module.exports.submitTopicQuiz = async (req, res) => {
         }
 
         try {
+          if (sessionId) {
+            const completeResponse = await fetch(
+              `${AI_SERVICE}/api/v1/fsrs/study-session/${sessionId}/items/${topicId}/complete`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ rating: fsrsRating, reviewed_at: reviewedAt }),
+                signal: syncSignal
+              }
+            );
+            if (!completeResponse.ok) throw new Error(`Study session HTTP ${completeResponse.status}`);
+            aiSync.session = true;
+            aiSync.fsrsReview = true;
+          } else {
+            const reviewResponse = await fetch(`${AI_SERVICE}/api/v1/fsrs/review`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                user_id: result.student_id,
+                course_id: result.course_id,
+                topic_id: topicId,
+                rating: fsrsRating,
+                reviewed_at: reviewedAt
+              }),
+              signal: syncSignal
+            });
+            if (!reviewResponse.ok) throw new Error(`FSRS review HTTP ${reviewResponse.status}`);
+            aiSync.fsrsReview = true;
+          }
+        } catch (error) {
+          console.error('[AI] Topic quiz FSRS review sync failed:', error.message);
+        }
+
+        try {
           await syncEnrollmentSnapshot(result.student_id, result.course_id);
           aiSync.enrollment = true;
         } catch (error) {
@@ -937,6 +964,7 @@ module.exports.submitTopicQuiz = async (req, res) => {
     res.json({
       message: 'Da luu ket qua',
       aiSync,
+      fsrs_rating: result.course_id !== 'unknown' ? quizAccuracyToFsrsRating(result.score) : null,
       ...result
     });
 
@@ -949,4 +977,3 @@ module.exports.submitTopicQuiz = async (req, res) => {
     });
   }
 };
-

@@ -118,7 +118,9 @@ Học thêm (transition) một lần sau batch:
 
 Guardrail: attempt accuracy `< 20%` không được tăng `p_know`; accuracy `< 40%`
 không được tăng `mastery_level`; mỗi attempt chỉ được tăng tối đa 1 level
-(`weak` → tối đa `average`, `average` → tối đa `good`, ...).
+(`weak` → tối đa `average`, `average` → tối đa `good`, ...). Nếu topic đã tăng
+level trong ngày hiện tại, các lần submit lại cùng ngày không được tăng tiếp;
+kết quả xấu vẫn có thể kéo level xuống.
 
 Ngưỡng `mastery_level` (`mastery_level_for`):
 
@@ -139,7 +141,8 @@ Ngưỡng `mastery_level` (`mastery_level_for`):
 Tính thời điểm ôn tiếp theo (`due_at`) theo forgetting curve, lưu vào
 `user_topic_states.fsrs`. `FSRSService` cung cấp:
 
-- **`review_topic`** — cập nhật state sau một lần ôn thật (rating again/hard/good/easy).
+- **`review_topic`** — cập nhật state sau một lần ôn thật (rating again/hard/good/easy);
+  topic quiz map accuracy thành rating rồi gọi review để cập nhật `due_at` thật.
 - **`initialize_from_bkt`** — sau khi BKT chạy xong, khởi tạo lịch ôn dựa trên
   `mastery_level` hiện tại (topic yếu → ôn sớm).
 - **`get_due_topics`** — các topic đã tới hạn.

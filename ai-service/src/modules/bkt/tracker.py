@@ -218,16 +218,25 @@ class BKTAttemptProcessor:
             [observation.is_correct for observation in observations],
             params,
         )
+        updated_at = datetime.now(timezone.utc)
+        attempt_date = updated_at.date().isoformat()
         p_know, guardrail_applied = self._apply_attempt_guardrails(
             previous_p_know=previous_p_know,
             candidate_p_know=candidate_p_know,
             attempt_accuracy=attempt_accuracy,
+            last_level_increase_date=bkt_state.get("last_level_increase_date"),
+            attempt_date=attempt_date,
         )
 
         num_observations = correct_count + incorrect_count + skipped_count
+        previous_level = mastery_level_for(previous_p_know)
         mastery_level = mastery_level_for(p_know)
         is_review_optional = is_review_optional_for(mastery_level)
-        updated_at = datetime.now(timezone.utc)
+        last_level_increase_date = bkt_state.get("last_level_increase_date")
+        last_level_increase_at = bkt_state.get("last_level_increase_at")
+        if MASTERY_RANK[mastery_level] > MASTERY_RANK[previous_level]:
+            last_level_increase_date = attempt_date
+            last_level_increase_at = updated_at
 
         bkt_payload = {
             "p_know": round(p_know, 6),
@@ -247,6 +256,8 @@ class BKTAttemptProcessor:
             "last_attempt_accuracy": round(attempt_accuracy, 6),
             "candidate_p_know": round(candidate_p_know, 6),
             "guardrail_applied": guardrail_applied,
+            "last_level_increase_date": last_level_increase_date,
+            "last_level_increase_at": last_level_increase_at,
             "update_mode": "batch_attempt",
         }
 
@@ -284,12 +295,16 @@ class BKTAttemptProcessor:
         previous_p_know: float,
         candidate_p_know: float,
         attempt_accuracy: float,
+        last_level_increase_date: str | None = None,
+        attempt_date: str | None = None,
     ) -> tuple[float, bool]:
         """Chặn mastery tăng bất hợp lý khi attempt hiện tại có accuracy thấp.
 
         - Dưới 20%: không cho tăng `p_know`.
         - Dưới 40%: không cho nhảy sang mastery level cao hơn.
         - Mỗi attempt chỉ được tăng tối đa 1 mastery level.
+        - Nếu hôm nay topic đã tăng level rồi, các attempt sau không được
+          tăng tiếp level; giảm level vẫn được phép.
         """
         if attempt_accuracy < NO_INCREASE_ACCURACY_THRESHOLD:
             return min(candidate_p_know, previous_p_know), candidate_p_know > previous_p_know
@@ -301,6 +316,14 @@ class BKTAttemptProcessor:
 
         if (
             attempt_accuracy < NO_LEVEL_UP_ACCURACY_THRESHOLD
+            and candidate_rank > previous_rank
+        ):
+            capped = min(candidate_p_know, MASTERY_LEVEL_CAPS[previous_level])
+            return capped, capped != candidate_p_know
+
+        if (
+            attempt_date
+            and last_level_increase_date == attempt_date
             and candidate_rank > previous_rank
         ):
             capped = min(candidate_p_know, MASTERY_LEVEL_CAPS[previous_level])

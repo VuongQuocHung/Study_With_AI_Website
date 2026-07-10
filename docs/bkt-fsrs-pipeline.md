@@ -101,6 +101,8 @@ Guardrail sau batch:
 - accuracy `< 40%`: không cho nhảy sang `mastery_level` cao hơn.
 - mỗi attempt chỉ được tăng tối đa **1** `mastery_level` (ví dụ `weak` → tối đa
   `average`, không được vọt thẳng `excellent`).
+- nếu topic đã tăng `mastery_level` trong ngày hiện tại, các lần submit lại cùng
+  ngày **không được tăng level tiếp**; kết quả xấu vẫn có thể làm giảm level.
 
 **Tham số** lấy theo thứ tự ưu tiên (`_resolve_params`): state cũ trong Mongo →
 `topics.bkt_default_params` → mặc định (`p_init=0.2, p_transit=0.25, p_slip=0.08,
@@ -202,6 +204,22 @@ Sinh viên nộp bài (đề thi)
         ▼
 [6] Làm bài lần sau → quay lại [1], lộ trình cập nhật theo tiến bộ thật
 ```
+
+Với **topic quiz trong lộ trình ôn tập**, backend còn suy ra FSRS `rating` từ
+accuracy của quiz:
+
+| Accuracy | FSRS rating |
+|----------|-------------|
+| < 40% | `again` |
+| 40% – < 60% | `hard` |
+| 60% – < 85% | `good` |
+| ≥ 85% | `easy` |
+
+Thứ tự sync của topic quiz: BKT process → `initialize-from-bkt` để đồng bộ state
+nền → FSRS review thật bằng rating quiz (`study-session/.../complete` nếu quiz
+nằm trong session, hoặc `/fsrs/review` nếu làm quiz ngoài session). Vì review
+chạy cuối, `due_at`, `stability`, `difficulty`, `reps` cuối cùng phản ánh kết quả
+quiz vừa làm, không bị `initialize-from-bkt` ghi đè.
 
 **Nơi kích hoạt trong code:** [`backend/controllers/course.controller.js`](../backend/controllers/course.controller.js)
 hàm `submitExam` — sau khi `await attempt.save()`, gọi `fetch` tới BKT process rồi
