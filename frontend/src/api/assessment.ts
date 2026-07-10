@@ -10,7 +10,6 @@ const STUDY_PLAN_CACHE_TTL_MS = 15 * 60 * 1000;
 const COURSE_PROGRESS_CACHE_KEY = 'course_progress:me';
 const COURSE_PROGRESS_CACHE_TTL_MS = 15 * 60 * 1000;
 const EXAM_HISTORY_CACHE_PREFIX = 'exam_history:';
-const EXAM_HISTORY_CACHE_TTL_MS = 15 * 60 * 1000;
 
 interface TimedCacheEntry<T> {
   cached_at: number;
@@ -521,20 +520,13 @@ export interface ExamHistoryItem {
   durationMs: number;
 }
 
-export async function fetchExamHistory(studentId?: string): Promise<ExamHistoryItem[]> {
-  const id = studentId || getOrCreateStudentId();
-  const cacheKey = `${EXAM_HISTORY_CACHE_PREFIX}${id}`;
-  const cached = loadTimedCache<ExamHistoryItem[]>(cacheKey, EXAM_HISTORY_CACHE_TTL_MS);
-  if (cached) return cached;
-
+export async function fetchExamHistory(): Promise<ExamHistoryItem[]> {
   // Gọi tới endpoint Express backend
-  const res = await fetch(`${BACKEND_URL}/courses/exams/attempts/history?student_id=${id}`, {
+  const res = await fetch(`${BACKEND_URL}/courses/exams/attempts/history`, {
     credentials: 'include'
   });
   if (!res.ok) throw new Error(`Không tải được lịch sử làm bài (${res.status})`);
-  const data = await res.json();
-  saveTimedCache(cacheKey, data);
-  return data;
+  return res.json();
 }
 
 export function clearExamHistoryCache(studentId?: string) {
@@ -577,3 +569,90 @@ export async function fetchExamAttemptDetails(attemptId: string): Promise<ExamAt
   if (!res.ok) throw new Error(`Không tải được chi tiết lượt làm bài (${res.status})`);
   return res.json();
 }
+// --- QUIZ API (Topic Level) ---
+
+export interface TopicQuizQuestion {
+  id: string;
+  question: string;
+  options: Record<string, string>;
+  correct_option_ids: string[];
+  explanation: string;
+  difficulty: string;
+  topics: string[];
+}
+
+export interface TopicQuizDistribution {
+  requested: { easy: number; medium: number; hard: number };
+  total: number;
+  from_topic: number;
+}
+
+export interface TopicQuizResponse {
+  topic_id: string;
+  mastery_level: string;
+  distribution: TopicQuizDistribution;
+  questions: TopicQuizQuestion[];
+}
+
+export class TopicQuizCooldownError extends Error {
+  cooldownUntil: string | null;
+  retryAfterSeconds: number | null;
+
+  constructor(message: string, cooldownUntil?: string | null, retryAfterSeconds?: number | null) {
+    super(message);
+    this.name = 'TopicQuizCooldownError';
+    this.cooldownUntil = cooldownUntil || null;
+    this.retryAfterSeconds = retryAfterSeconds ?? null;
+  }
+}
+
+/**
+ * Lấy tối đa 15 câu quiz cho một topic, được điều chỉnh theo năng lực BKT của học sinh.
+ * Backend tự tra bảng user_topic_states để xác định mastery_level,
+ * sau đó phân phối câu theo quy tắc: weak 12 easy + 3 medium,
+ * average 12 medium + 3 hard, good trở lên 15 hard.
+ */
+export async function fetchTopicQuizQuestions(topicId: string): Promise<TopicQuizResponse> {
+  const res = await fetch(`${BACKEND_URL}/courses/topics/${topicId}/quiz-questions`, {
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 429 && data?.code === 'TOPIC_QUIZ_COOLDOWN') {
+      throw new TopicQuizCooldownError(
+        data.message || 'Bạn cần chờ trước khi làm lại quiz này.',
+        data.cooldown_until,
+        data.retry_after_seconds,
+      );
+    }
+    throw new Error(data?.message || `Không tải được câu hỏi quiz (${res.status})`);
+  }
+  return res.json();
+}
+
+export const submitTopicQuiz = async (topicId: string, payload: any) => {
+  const res = await fetch(`${BACKEND_URL}/courses/topics/${topicId}/quiz-submit`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 429 && data?.code === 'TOPIC_QUIZ_COOLDOWN') {
+      throw new TopicQuizCooldownError(
+        data.message || 'Bạn cần chờ trước khi làm lại quiz này.',
+        data.cooldown_until,
+        data.retry_after_seconds,
+      );
+    }
+    throw new Error(data?.message || `Lỗi khi nộp bài quiz (${res.status})`);
+  }
+  const data = await res.json();
+  clearStudyPlanCache(data.student_id);
+  clearCourseProgressCache();
+  clearExamHistoryCache(data.student_id);
+  return data;
+};

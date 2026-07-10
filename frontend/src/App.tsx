@@ -14,6 +14,7 @@ import RegisterPage from './pages/RegisterPage';
 import LibraryPage from './pages/library/LibraryPage';
 import TeacherDocsPage from './pages/library/TeacherDocsPage';
 import StudentDocsPage from './pages/library/StudentDocsPage';
+import StudyQuizPage from './pages/StudyQuizPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 // Áp dụng theme đã lưu trước khi render (tránh flash)
@@ -58,6 +59,7 @@ function App() {
               <Route path="/competency-map" element={<SubjectListPage />} />
               <Route path="/study-plan" element={<StudyPlanPage />} />
               <Route path="/study-plan/:subjectId" element={<PlaceholderPage title="Lộ trình ôn tập" />} />
+              <Route path="/study-quiz/:topicId" element={<StudyQuizPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/lesson/:topicId" element={<LessonPage />} />
               <Route path="/exam-history" element={<ExamHistoryPage />} />

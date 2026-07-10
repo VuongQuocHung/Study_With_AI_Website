@@ -9,6 +9,7 @@ BKT và quan sát đúng/sai, nhận lại xác suất mới.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import exp, log
 from typing import Literal
 
 
@@ -72,6 +73,44 @@ def update_p_know(p_know: float, is_correct: bool, params: BKTParams) -> float:
     else:
         evidence = p_know * params.p_slip + (1 - p_know) * (1 - params.p_guess)
         posterior = (p_know * params.p_slip) / max(evidence, 1e-12)
+
+    next_p_know = posterior + (1 - posterior) * params.p_transit
+    return _clamp_probability(next_p_know)
+
+
+def update_p_know_batch(
+    p_know: float,
+    observations: list[bool],
+    params: BKTParams,
+) -> float:
+    """Cập nhật BKT một lần cho cả batch quan sát của cùng một attempt.
+
+    Khác với `update_p_know`, hàm này gom toàn bộ đúng/sai trong một lần nộp
+    bài thành một likelihood chung, rồi chỉ áp dụng `p_transit` đúng một lần.
+    Cách này tránh hiện tượng thứ tự câu hỏi làm `p_know` nhảy mạnh, ví dụ
+    nhiều câu sai trước và một câu đúng ở cuối quiz.
+    """
+    p_know = _clamp_probability(p_know)
+    if not observations:
+        return p_know
+
+    log_likelihood_known = 0.0
+    log_likelihood_unknown = 0.0
+
+    for is_correct in observations:
+        if is_correct:
+            log_likelihood_known += log(max(1 - params.p_slip, 1e-12))
+            log_likelihood_unknown += log(max(params.p_guess, 1e-12))
+        else:
+            log_likelihood_known += log(max(params.p_slip, 1e-12))
+            log_likelihood_unknown += log(max(1 - params.p_guess, 1e-12))
+
+    known_term = log(max(p_know, 1e-12)) + log_likelihood_known
+    unknown_term = log(max(1 - p_know, 1e-12)) + log_likelihood_unknown
+    normalizer = max(known_term, unknown_term)
+    known_weight = exp(known_term - normalizer)
+    unknown_weight = exp(unknown_term - normalizer)
+    posterior = known_weight / max(known_weight + unknown_weight, 1e-12)
 
     next_p_know = posterior + (1 - posterior) * params.p_transit
     return _clamp_probability(next_p_know)

@@ -27,6 +27,9 @@ services:
       - ./backend/.env
     environment:
       AI_SERVICE_URL: http://ai-service:8000
+      # Phải khớp với FSRS_TOPIC_REVIEW_COOLDOWN_MINUTES của ai-service, nếu
+      # lệch thì backend khoá quiz và ai-service xếp lịch ôn theo hai mốc khác nhau.
+      TOPIC_QUIZ_COOLDOWN_MINUTES: ${TOPIC_QUIZ_COOLDOWN_MINUTES:-30}
     dns:
       - 8.8.8.8
       - 8.8.4.4
@@ -46,6 +49,8 @@ services:
     container_name: c2-ai-service
     env_file:
       - ./ai-service/.env
+    environment:
+      FSRS_TOPIC_REVIEW_COOLDOWN_MINUTES: ${TOPIC_QUIZ_COOLDOWN_MINUTES:-30}
     ports:
       - "8001:8000"
     volumes:

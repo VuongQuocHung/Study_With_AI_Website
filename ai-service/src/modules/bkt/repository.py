@@ -80,6 +80,24 @@ class BKTRepository:
         """Tìm một exam_attempt theo `_id`."""
         return self.exam_attempts.find_one({"_id": to_mongo_id(exam_attempt_id)})
 
+    def mark_exam_attempt_bkt_processed(
+        self,
+        *,
+        exam_attempt_id: Any,
+        processed_at,
+        updated_topic_ids: list[Any],
+    ) -> None:
+        """Mark an attempt as BKT-processed so retries do not double count it."""
+        self.exam_attempts.update_one(
+            {"_id": to_mongo_id(exam_attempt_id)},
+            {
+                "$set": {
+                    "bkt_processed_at": processed_at,
+                    "bkt_updated_topic_ids": [to_public_id(topic_id) for topic_id in updated_topic_ids],
+                }
+            },
+        )
+
     def get_topic_default_params(self, topic_id: Any) -> dict | None:
         """Lấy `bkt_default_params` của topic nếu collection topics có khai báo."""
         topic = self.topics.find_one({"_id": to_mongo_id(topic_id)})

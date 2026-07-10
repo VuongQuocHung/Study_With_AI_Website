@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     FSRS_STUDY_SESSION_PREVIEW_LIMIT: int = 15
     FSRS_STUDY_SESSION_OPTIONAL_LIMIT: int = 5
     FSRS_TOPIC_DAILY_REVIEW_LIMIT: int = 5
-    FSRS_TOPIC_REVIEW_COOLDOWN_MINUTES: int = 60
+    FSRS_TOPIC_REVIEW_COOLDOWN_MINUTES: int = 30
 
     model_config = {"env_file": ".env", "extra": "ignore"}
 

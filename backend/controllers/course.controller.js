@@ -3,11 +3,53 @@ const Course = require('../models/course.model');
 const Topic = require('../models/topic.model');
 const Exam = require('../models/exam.model');
 const Question = require('../models/question.model');
+const QuizQuestion = require('../models/quizQuestion.model');
 const ExamAttempt = require('../models/examAttempt.model');
 const Enrollment = require('../models/enrollment.model');
 const UserTopicState = require('../models/userTopicState.model');
 
 const MASTERED_LEVELS = new Set(['very_good', 'excellent']);
+const TOPIC_QUIZ_COOLDOWN_MINUTES = Number.parseInt(
+  process.env.TOPIC_QUIZ_COOLDOWN_MINUTES
+    || process.env.FSRS_TOPIC_REVIEW_COOLDOWN_MINUTES
+    || '30',
+  10
+) || 30;
+
+function getTopicQuizCooldownUntil(submittedAt) {
+  const submittedTime = submittedAt ? new Date(submittedAt).getTime() : NaN;
+  if (!Number.isFinite(submittedTime)) return null;
+  return new Date(submittedTime + TOPIC_QUIZ_COOLDOWN_MINUTES * 60 * 1000);
+}
+
+async function getActiveTopicQuizCooldown(userId, topicId) {
+  if (!userId || !topicId) return null;
+  const latestAttempt = await ExamAttempt.findOne({
+    user_id: userId,
+    exam_id: `topic_quiz_${topicId}`,
+    status: { $in: ['submitted', 'timed_out'] }
+  })
+    .sort({ submitted_at: -1, attempt_number: -1 })
+    .lean();
+
+  const cooldownUntil = getTopicQuizCooldownUntil(latestAttempt?.submitted_at);
+  if (!cooldownUntil || cooldownUntil <= new Date()) return null;
+
+  return {
+    cooldownUntil,
+    retryAfterSeconds: Math.max(1, Math.ceil((cooldownUntil.getTime() - Date.now()) / 1000))
+  };
+}
+
+function sendTopicQuizCooldown(res, cooldown) {
+  return res.status(429).json({
+    code: 'TOPIC_QUIZ_COOLDOWN',
+    message: `Bạn vừa hoàn thành quiz này. Vui lòng quay lại sau ${TOPIC_QUIZ_COOLDOWN_MINUTES} phút.`,
+    cooldown_minutes: TOPIC_QUIZ_COOLDOWN_MINUTES,
+    cooldown_until: cooldown.cooldownUntil.toISOString(),
+    retry_after_seconds: cooldown.retryAfterSeconds
+  });
+}
 
 async function syncEnrollmentSnapshot(userId, courseId) {
   const [states, topics] = await Promise.all([
@@ -474,7 +516,7 @@ module.exports.submitExam = async (req, res) => {
 // API lấy lịch sử làm bài thi của học sinh
 module.exports.getExamHistory = async (req, res) => {
   try {
-    const { student_id } = req.query;
+    const student_id = req.user?.id;
 
     // Kiểm tra xem đầu vào có student_id không
     if (!student_id) {
@@ -492,30 +534,40 @@ module.exports.getExamHistory = async (req, res) => {
     }
 
     // 2. Lấy danh sách ID kỳ thi và môn học từ các lượt làm bài để truy vấn tên hiển thị
-    const examIds = [...new Set(attempts.map(a => a.exam_id))];
+    const examIds = [...new Set(attempts.map(a => a.exam_id).filter(id => !String(id).startsWith('topic_quiz_')))];
+    const topicQuizIds = [...new Set(attempts
+      .map(a => String(a.exam_id || ''))
+      .filter(id => id.startsWith('topic_quiz_'))
+      .map(id => id.replace('topic_quiz_', ''))
+    )];
     const courseIds = [...new Set(attempts.map(a => a.course_id))];
 
     // Lấy song song dữ liệu Exams và Courses để tối ưu hiệu năng
-    const [exams, courses] = await Promise.all([
+    const [exams, courses, topics] = await Promise.all([
       Exam.find({ _id: { $in: examIds } }).lean(),
-      Course.find({ _id: { $in: courseIds } }).lean()
+      Course.find({ _id: { $in: courseIds } }).lean(),
+      Topic.find({ _id: { $in: topicQuizIds } }).lean()
     ]);
 
     // Tạo Map để tra cứu nhanh hơn, tránh việc duyệt O(N^2)
     const examsMap = new Map(exams.map(e => [e._id, e]));
     const coursesMap = new Map(courses.map(c => [c._id, c]));
+    const topicsMap = new Map(topics.map(t => [t._id, t]));
 
     // 3. Map thông tin tên kỳ thi và môn học vào từng lượt làm bài
     const formattedHistory = attempts.map(attempt => {
+      const examId = String(attempt.exam_id || '');
+      const topicQuizId = examId.startsWith('topic_quiz_') ? examId.replace('topic_quiz_', '') : null;
       const exam = examsMap.get(attempt.exam_id);
+      const topic = topicQuizId ? topicsMap.get(topicQuizId) : null;
       const course = coursesMap.get(attempt.course_id);
 
       return {
         id: attempt._id,
         examId: attempt.exam_id,
         courseId: attempt.course_id, // Trả về courseId để Frontend chuyển hướng chính xác
-        examName: exam ? exam.name : "Kỳ thi không xác định",
         courseName: course ? course.name : "Môn học không xác định",
+        examName: exam ? exam.name : (topic ? `Quiz: ${topic.name}` : "Kỳ thi không xác định"),
         attemptNumber: attempt.attempt_number,
         status: attempt.status,
         score: attempt.score,
@@ -538,24 +590,31 @@ module.exports.getExamHistory = async (req, res) => {
 module.exports.getExamAttemptDetails = async (req, res) => {
   try {
     const { attemptId } = req.params;
+    const userId = req.user?.id;
 
     // Tìm lượt làm bài trong database
     const attempt = await ExamAttempt.findById(attemptId).lean();
     if (!attempt) {
       return res.status(404).json({ message: "Không tìm thấy chi tiết lượt làm bài" });
     }
+    if (userId && attempt.user_id !== userId) {
+      return res.status(403).json({ message: "Bạn không có quyền xem lượt làm bài này" });
+    }
 
     // Lấy thông tin môn học và kỳ thi để hiển thị tiêu đề/icon/color
-    const [exam, course] = await Promise.all([
+    const examId = String(attempt.exam_id || '');
+    const topicQuizId = examId.startsWith('topic_quiz_') ? examId.replace('topic_quiz_', '') : null;
+    const [exam, course, topic] = await Promise.all([
       Exam.findOne({ _id: attempt.exam_id }).lean(),
-      Course.findOne({ _id: attempt.course_id }).lean()
+      Course.findOne({ _id: attempt.course_id }).lean(),
+      topicQuizId ? Topic.findOne({ _id: topicQuizId }).lean() : null
     ]);
 
     res.json({
       id: attempt._id,
       examId: attempt.exam_id,
       courseId: attempt.course_id,
-      examName: exam ? exam.name : "Kỳ thi không xác định",
+      examName: exam ? exam.name : (topic ? `Quiz: ${topic.name}` : "Kỳ thi không xác định"),
       courseName: course ? course.name : "Môn học không xác định",
       courseIcon: course ? (course.icon || "📝") : "📝",
       courseColor: course ? (course.color || "primary") : "primary",
@@ -573,5 +632,396 @@ module.exports.getExamAttemptDetails = async (req, res) => {
   } catch (error) {
     console.error("Lỗi khi lấy chi tiết lượt làm bài:", error);
     res.status(500).json({ message: "Lỗi server" });
+  }
+};
+
+// --- QUIZ THEO NĂNG LỰC ---
+const QUIZ_TOTAL = 15;
+const QUIZ_DISTRIBUTION = {
+  weak:      { easy: 12, medium: 3,  hard: 0 },
+  average:   { easy: 0,  medium: 12, hard: 3 },
+  good:      { easy: 0,  medium: 0,  hard: 15 },
+  very_good: { easy: 0,  medium: 0,  hard: 15 },
+  excellent: { easy: 0,  medium: 0,  hard: 15 },
+};
+
+function quizAccuracyToFsrsRating(accuracy) {
+  const value = Number(accuracy) || 0;
+  if (value < 0.4) return 'again';
+  if (value < 0.6) return 'hard';
+  if (value < 0.85) return 'good';
+  return 'easy';
+}
+
+function sampleN(arr, n) {
+  if (!arr || arr.length === 0 || n <= 0) return [];
+  if (arr.length <= n) return [...arr];
+  const shuffled = [...arr];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled.slice(0, n);
+}
+
+function shuffleInPlace(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+module.exports.getTopicQuizQuestions = async (req, res) => {
+  try {
+    const { topicId } = req.params;
+    const userId = req.user?.id || req.user?._id || req.user?.userId || req.user?.student_id || req.user?.sub || (typeof req.user === 'string' ? req.user : null);
+
+    const activeCooldown = await getActiveTopicQuizCooldown(userId, topicId);
+    if (activeCooldown) return sendTopicQuizCooldown(res, activeCooldown);
+
+    let masteryLevel = 'weak';
+    if (userId) {
+      const topicState = await UserTopicState.findOne({ user_id: userId, topic_id: topicId }).lean();
+      if (topicState?.bkt?.mastery_level) {
+        masteryLevel = topicState.bkt.mastery_level;
+      }
+    }
+
+    const dist = QUIZ_DISTRIBUTION[masteryLevel] || QUIZ_DISTRIBUTION.weak;
+
+    // Sử dụng RAW query để lấy pool câu hỏi theo topic (tránh lỗi Mongoose filter)
+    const topicQuestions = await QuizQuestion.collection
+      .find({ 
+        primary_topic_id: topicId 
+      })
+      .toArray();
+
+    const topicPool = { 
+      easy: [], 
+      medium: [], 
+      hard: [] 
+    };
+    for (const q of topicQuestions) {
+      const diff = q.content_difficulty || 'easy';
+      if (topicPool[diff]) topicPool[diff].push(q);
+    }
+
+    let selected = [];
+
+    for (const diff of ['easy', 'medium', 'hard']) {
+      const want = dist[diff] || 0;
+      if (want <= 0) continue;
+      const sampled = sampleN(topicPool[diff], want);
+      selected.push(...sampled);
+    }
+
+    // Nếu ngân hàng câu hỏi thiếu một mức độ khó, không bù bằng mức khác để giữ đúng phân bổ.
+    selected = selected.slice(0, QUIZ_TOTAL);
+    shuffleInPlace(selected);
+
+    const formattedQuestions = selected.map((q) => {
+      const optionsMap = {};
+      if (Array.isArray(q.options)) {
+        q.options.forEach((opt) => { optionsMap[opt.id] = opt.text; });
+      }
+      return {
+        id: q._id,
+        question: q.stem,
+        options: optionsMap,
+        correct_option_ids: q.correct_option_ids || [],
+        explanation: q.explanation || '',
+        difficulty: q.content_difficulty || 'easy',
+        topics: q.topic_ids || [],
+      };
+    });
+
+    return res.json({
+      topic_id: topicId,
+      mastery_level: masteryLevel,
+      distribution: {
+        requested: dist,
+        total: formattedQuestions.length,
+        from_topic: topicQuestions.length,
+      },
+      questions: formattedQuestions,
+    });
+  } catch (error) {
+    console.error('=== LỖI GET TOPIC QUIZ QUESTIONS ===', error);
+    return res.status(500).json({ message: 'Lỗi server khi lấy câu hỏi quiz' });
+  }
+};
+
+module.exports.submitTopicQuiz = async (req, res) => {
+  try {
+    const { topicId } = req.params;
+    const userId = req.user?.id || req.user?._id || req.user?.userId || req.user?.student_id || req.user?.sub || (typeof req.user === 'string' ? req.user : null);
+    if (!userId){
+      return res.status(401).json({ 
+                message: 'Unauthorized, missing user id in token payload' 
+              });
+    }
+
+    const {
+      courseId,
+      sessionId,
+      answers, // { question_id, topic_ids, correct_option_ids, selected_option_ids, is_correct, response_time_ms }
+      startedAt,
+      durationMs
+    } = req.body;
+
+    if (!Array.isArray(answers) || answers.length === 0) {
+      return res.status(400).json({ message: 'Danh sach cau tra loi khong hop le' });
+    }
+
+    const activeCooldown = await getActiveTopicQuizCooldown(userId, topicId);
+    if (activeCooldown) return sendTopicQuizCooldown(res, activeCooldown);
+
+    const result = await withRetry(async () => {
+      const questionIds = [...new Set(answers
+        .map(answer => answer?.question_id)
+        .filter(Boolean)
+        .map(String))];
+
+      if (questionIds.length === 0) {
+        const err = new Error('Danh sach cau tra loi khong hop le');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const [topic, questions] = await Promise.all([
+        Topic.findOne({ _id: topicId }).lean(),
+        QuizQuestion.find({ _id: { $in: questionIds } }).lean()
+      ]);
+
+      if (!questions.length) {
+        const err = new Error('Khong tim thay cau hoi quiz de cham diem');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const questionById = new Map(questions.map(question => [String(question._id), question]));
+      const submittedAnswers = answers.filter(answer => questionById.has(String(answer?.question_id)));
+      const selectedByQuestionId = new Map(submittedAnswers.map(answer => {
+        const selectedOptionIds = Array.isArray(answer.selected_option_ids)
+          ? answer.selected_option_ids
+          : (answer.selected ? [answer.selected] : []);
+        return [String(answer.question_id), selectedOptionIds.map(String)];
+      }));
+      const answerByQuestionId = new Map(submittedAnswers.map(answer => [String(answer.question_id), answer]));
+
+      let correctCount = 0;
+      const topicStats = {};
+      const gradedAnswers = [];
+      const results = [];
+
+      for (const questionId of questionIds) {
+        const question = questionById.get(String(questionId));
+        if (!question) continue;
+
+        const selectedOptionIds = selectedByQuestionId.get(String(questionId)) || [];
+        const correctOptionIds = (question.correct_option_ids || []).map(String);
+        const selectedSet = new Set(selectedOptionIds);
+        const isCorrect = selectedSet.size === correctOptionIds.length
+          && correctOptionIds.every(optionId => selectedSet.has(optionId));
+
+        if (isCorrect) correctCount++;
+
+        const topicIds = question.topic_ids?.length
+          ? question.topic_ids
+          : [question.primary_topic_id || topicId].filter(Boolean);
+        const submittedAnswer = answerByQuestionId.get(String(questionId));
+
+        gradedAnswers.push({
+          question_id: question._id,
+          topic_ids: topicIds,
+          correct_option_ids: correctOptionIds,
+          selected_option_ids: selectedOptionIds,
+          is_correct: isCorrect,
+          response_time_ms: Number(submittedAnswer?.response_time_ms || 0)
+        });
+
+        results.push({
+          question_id: question._id,
+          topics: topicIds,
+          is_correct: isCorrect,
+          correct_answer: correctOptionIds[0] || '',
+          explanation: question.explanation || ''
+        });
+
+        for (const statTopicId of topicIds) {
+          if (!topicStats[statTopicId]) topicStats[statTopicId] = { correct: 0, total: 0 };
+          topicStats[statTopicId].total++;
+          if (isCorrect) topicStats[statTopicId].correct++;
+        }
+      }
+
+      const totalQuestions = gradedAnswers.length;
+      const score = correctCount / (totalQuestions || 1);
+      const resolvedCourseId = topic?.course_id || questions.find(q => q.course_id)?.course_id || courseId || 'unknown';
+      const quizExamId = `topic_quiz_${topicId}`;
+
+      const updatedSkills = Object.entries(topicStats).map(([statTopicId, stat]) => {
+        const accuracy = stat.correct / (stat.total || 1);
+        let level = "Yếu";
+        if (accuracy >= 0.8) level = "Thành thạo";
+        else if (accuracy >= 0.6) level = "Tốt";
+        else if (accuracy >= 0.4) level = "Trung bình";
+        return {
+          skill_id: statTopicId,
+          p_mastery: accuracy,
+          level,
+          is_mastered: accuracy >= 0.8,
+          attempts: stat.total,
+          accuracy,
+          predict_correct: accuracy
+        };
+      });
+
+      let attempt;
+
+      await mongoose.connection.transaction(async (session) => {
+        const latestAttempt = await ExamAttempt.findOne({ exam_id: quizExamId, user_id: userId })
+          .sort({ attempt_number: -1 })
+          .session(session)
+          .lean();
+        const nextAttemptNumber = latestAttempt ? latestAttempt.attempt_number + 1 : 1;
+
+        attempt = new ExamAttempt({
+          user_id: userId,
+          exam_id: quizExamId,
+          course_id: resolvedCourseId,
+          attempt_number: nextAttemptNumber,
+          status: 'submitted',
+          score: Math.round(score * 100) / 100,
+          total_questions: totalQuestions,
+          correct_count: correctCount,
+          accuracy: Math.round(score * 100) / 100,
+          answers: gradedAnswers,
+          started_at: startedAt
+            ? new Date(startedAt)
+            : new Date(Date.now() - (durationMs || 60 * 60 * 1000)),
+          submitted_at: new Date(),
+          duration_ms: durationMs || 60 * 60 * 1000
+        });
+
+        await attempt.save({ session });
+      });
+
+      return {
+        _attemptId: attempt._id,
+        attemptId: attempt._id,
+        quiz_cooldown_until: getTopicQuizCooldownUntil(attempt.submitted_at)?.toISOString() || null,
+        student_id: userId,
+        course_id: resolvedCourseId,
+        subject: topic?.name || topicId,
+        score,
+        total_questions: totalQuestions,
+        correct_count: correctCount,
+        results,
+        updated_skills: updatedSkills,
+        weak_skills: updatedSkills.filter(skill => skill.p_mastery < 0.4).map(skill => skill.skill_id)
+      };
+    });
+
+    const aiSync = {
+      bkt: false,
+      fsrs: false,
+      fsrsReview: false,
+      enrollment: false,
+      session: false
+    };
+
+    if (result.course_id !== 'unknown') {
+      const AI_SERVICE = process.env.AI_SERVICE_URL || 'http://localhost:8001';
+      const reviewedAt = new Date().toISOString();
+      const fsrsRating = quizAccuracyToFsrsRating(result.score);
+
+      try {
+        const syncSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+          ? AbortSignal.timeout(15000)
+          : undefined;
+
+        const bktResponse = await fetch(
+          `${AI_SERVICE}/api/v1/bkt/exam-attempts/${result._attemptId}/process`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: syncSignal }
+        );
+        if (!bktResponse.ok) throw new Error(`BKT HTTP ${bktResponse.status}`);
+        aiSync.bkt = true;
+
+        try {
+          const fsrsResponse = await fetch(`${AI_SERVICE}/api/v1/fsrs/initialize-from-bkt`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              user_id: result.student_id,
+              course_id: result.course_id
+            }),
+            signal: syncSignal
+          });
+          if (!fsrsResponse.ok) throw new Error(`FSRS HTTP ${fsrsResponse.status}`);
+          aiSync.fsrs = true;
+        } catch (error) {
+          console.error('[AI] Topic quiz FSRS sync failed:', error.message);
+        }
+
+        try {
+          if (sessionId) {
+            const completeResponse = await fetch(
+              `${AI_SERVICE}/api/v1/fsrs/study-session/${sessionId}/items/${topicId}/complete`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ rating: fsrsRating, reviewed_at: reviewedAt }),
+                signal: syncSignal
+              }
+            );
+            if (!completeResponse.ok) throw new Error(`Study session HTTP ${completeResponse.status}`);
+            aiSync.session = true;
+            aiSync.fsrsReview = true;
+          } else {
+            const reviewResponse = await fetch(`${AI_SERVICE}/api/v1/fsrs/review`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                user_id: result.student_id,
+                course_id: result.course_id,
+                topic_id: topicId,
+                rating: fsrsRating,
+                reviewed_at: reviewedAt
+              }),
+              signal: syncSignal
+            });
+            if (!reviewResponse.ok) throw new Error(`FSRS review HTTP ${reviewResponse.status}`);
+            aiSync.fsrsReview = true;
+          }
+        } catch (error) {
+          console.error('[AI] Topic quiz FSRS review sync failed:', error.message);
+        }
+
+        try {
+          await syncEnrollmentSnapshot(result.student_id, result.course_id);
+          aiSync.enrollment = true;
+        } catch (error) {
+          console.error('[Enrollment] Topic quiz snapshot sync failed:', error.message);
+        }
+      } catch (error) {
+        console.error('[AI] Topic quiz BKT sync failed:', error.message);
+      }
+    }
+
+    res.json({
+      message: 'Da luu ket qua',
+      aiSync,
+      fsrs_rating: result.course_id !== 'unknown' ? quizAccuracyToFsrsRating(result.score) : null,
+      ...result
+    });
+
+    return;
+
+  } catch (error) {
+    console.error('Lỗi khi submit topic quiz:', error);
+    res.status(500).json({ 
+      message: 'Lỗi server khi lưu bài thi' 
+    });
   }
 };

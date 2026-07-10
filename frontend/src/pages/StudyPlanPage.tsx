@@ -7,7 +7,7 @@ import { fetchStudyPlan, fetchStudySession } from '../api/assessment';
 import {
   Sparkles, ArrowRight,
   CheckCircle2, BookOpen, Filter, ArrowUpDown,
-  Play, RotateCcw, Loader2, AlertCircle, Layers, Lock
+  Play, RotateCcw, Loader2, AlertCircle, Layers, Lock, Clock
 } from 'lucide-react';
 
 // ============================================================
@@ -54,35 +54,62 @@ const statusConfig: Record<TopicStatus, { label: string; icon: React.ReactNode; 
   },
 };
 
-function getProgressBarColor(status: TopicStatus): string {
-  if (status === 'locked') return 'bg-gray-300';
-  return status === 'completed' ? 'bg-success' : 'bg-primary';
+const MASTERY_GREEN_THRESHOLD = 80;
+
+function isHighMastery(progress: number): boolean {
+  return progress >= MASTERY_GREEN_THRESHOLD;
+}
+
+function getMasteryTextColor(progress: number): string {
+  return isHighMastery(progress) ? 'text-success' : 'text-danger';
+}
+
+function getMasteryBarColor(progress: number): string {
+  return isHighMastery(progress) ? 'bg-success' : 'bg-danger';
+}
+
+function getMasteryCardClass(progress: number): string {
+  return isHighMastery(progress)
+    ? 'border-success/20 bg-success/[0.02]'
+    : 'border-danger/20 bg-danger/[0.02]';
+}
+
+function getActiveQuizCooldownUntil(topic: StudyTopic, nowMs: number): string | null {
+  if (!topic.quizCooldownUntil) return null;
+  const cooldownMs = new Date(topic.quizCooldownUntil).getTime();
+  if (!Number.isFinite(cooldownMs) || cooldownMs <= nowMs) return null;
+  return topic.quizCooldownUntil;
+}
+
+function formatUnlockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 function getActionButton(topic: StudyTopic, onStart: () => void, isOpen: boolean) {
   if (topic.status === 'completed') {
     return (
       <Button
-        variant="ghost"
+        variant="outline"
         size="sm"
-        disabled
-        className="!text-success !bg-success/10 !cursor-default !opacity-100"
+        icon={<CheckCircle2 className="h-4 w-4" />}
+        onClick={onStart}
       >
-        <CheckCircle2 className="h-4 w-4" />
-        Đã chắc
+        {isOpen ? 'Ẩn lựa chọn' : 'Ôn thêm / Quiz'}
       </Button>
     );
   }
   if (topic.status === 'locked') {
     return (
       <Button
-        variant="ghost"
+        variant="outline"
         size="sm"
-        disabled
-        className="!text-text-secondary !bg-gray-100 !cursor-not-allowed !opacity-100"
+        icon={<Lock className="h-4 w-4" />}
+        onClick={onStart}
       >
-        <Lock className="h-4 w-4" />
-        Chưa tới hạn
+        {isOpen ? 'Ẩn lựa chọn' : 'Làm quiz'}
       </Button>
     );
   }
@@ -93,8 +120,11 @@ function getActionButton(topic: StudyTopic, onStart: () => void, isOpen: boolean
   );
 }
 
-function filterTopics(topics: StudyTopic[], filter: FilterTab): StudyTopic[] {
+function filterTopics(topics: StudyTopic[], filter: FilterTab, nowMs: number): StudyTopic[] {
   if (filter === 'all') return topics;
+  if (filter === 'available') {
+    return topics.filter((t) => t.status === 'available' || Boolean(getActiveQuizCooldownUntil(t, nowMs)));
+  }
   return topics.filter((t) => t.status === filter);
 }
 
@@ -180,15 +210,40 @@ interface TimelineNodeProps {
   onStart: () => void;
   isActivityOpen: boolean;
   onOpenActivity: (mode: ActivityMode) => void;
+  nowMs: number;
 }
 
-function ActivityChoices({ onOpenActivity }: { onOpenActivity: (mode: ActivityMode) => void }) {
+function ActivityChoices({
+  onOpenActivity,
+  topicId,
+  sessionId,
+  isLocked,
+  quizCooldownUntil,
+  nowMs,
+}: {
+  onOpenActivity: (mode: ActivityMode) => void;
+  topicId: string;
+  sessionId?: string | null;
+  isLocked?: boolean;
+  quizCooldownUntil?: string | null;
+  nowMs: number;
+}) {
+  const navigate = useNavigate();
+  const quizSessionId = isLocked ? null : sessionId;
+  const quizPath = quizSessionId
+    ? `/study-quiz/${topicId}?session_id=${encodeURIComponent(quizSessionId)}`
+    : `/study-quiz/${topicId}`;
+  const lockedChoiceClass = isLocked ? 'opacity-50 cursor-not-allowed hover:translate-y-0 hover:shadow-none' : '';
+  const cooldownMs = quizCooldownUntil ? new Date(quizCooldownUntil).getTime() : NaN;
+  const isQuizCoolingDown = Number.isFinite(cooldownMs) && cooldownMs > nowMs;
+  const quizCooldownClass = isQuizCoolingDown ? 'opacity-60 cursor-not-allowed hover:translate-y-0 hover:shadow-none' : '';
   return (
     <div className="mt-4 grid gap-3 md:grid-cols-3">
       <button
         type="button"
+        disabled={isLocked}
         onClick={() => onOpenActivity('theory')}
-        className="group flex min-h-[104px] flex-col justify-between rounded-xl border border-primary/15 bg-primary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        className={`group flex min-h-[104px] flex-col justify-between rounded-xl border border-primary/15 bg-primary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${lockedChoiceClass}`}
       >
         <span className="flex items-center justify-between gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-primary shadow-sm">
@@ -204,8 +259,9 @@ function ActivityChoices({ onOpenActivity }: { onOpenActivity: (mode: ActivityMo
 
       <button
         type="button"
+        disabled={isLocked}
         onClick={() => onOpenActivity('flashcard')}
-        className="group flex min-h-[104px] flex-col justify-between rounded-xl border border-secondary/15 bg-secondary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-secondary/40 hover:bg-secondary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
+        className={`group flex min-h-[104px] flex-col justify-between rounded-xl border border-secondary/15 bg-secondary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-secondary/40 hover:bg-secondary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30 ${lockedChoiceClass}`}
       >
         <span className="flex items-center justify-between gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-secondary shadow-sm">
@@ -221,29 +277,35 @@ function ActivityChoices({ onOpenActivity }: { onOpenActivity: (mode: ActivityMo
 
       <button
         type="button"
-        disabled
-        className="flex min-h-[104px] cursor-not-allowed flex-col justify-between rounded-xl border border-border bg-gray-50 p-4 text-left opacity-70"
-        title="Quiz sẽ được bổ sung sau"
+        disabled={isQuizCoolingDown}
+        onClick={() => navigate(quizPath)}
+        className={`group flex min-h-[104px] flex-col justify-between rounded-xl border border-success/15 bg-success/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-success/40 hover:bg-success/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success/30 ${quizCooldownClass}`}
       >
         <span className="flex items-center justify-between gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-text-secondary shadow-sm">
-            <AlertCircle className="h-4.5 w-4.5" />
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-success shadow-sm">
+            {isQuizCoolingDown ? <Clock className="h-4.5 w-4.5" /> : <AlertCircle className="h-4.5 w-4.5" />}
           </span>
-          <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-bold uppercase text-text-secondary">
-            Sắp có
-          </span>
+          <ArrowRight className="h-4 w-4 text-success opacity-60 transition-transform group-hover:translate-x-0.5" />
         </span>
         <span>
-          <span className="block text-sm font-bold text-text-primary">Quiz</span>
-          <span className="mt-1 block text-xs leading-relaxed text-text-secondary">Kiểm tra nhanh</span>
+          <span className="block text-sm font-bold text-text-primary">
+            {isQuizCoolingDown ? 'Quiz đang chờ' : 'Quiz'}
+          </span>
+          <span className="mt-1 block text-xs leading-relaxed text-text-secondary">
+            {isQuizCoolingDown && quizCooldownUntil
+              ? `Mở lại ${formatUnlockTime(quizCooldownUntil)}`
+              : 'Kiểm tra nhanh'}
+          </span>
         </span>
       </button>
+
     </div>
   );
 }
 
-function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, onOpenActivity }: TimelineNodeProps) {
+function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, onOpenActivity, nowMs }: TimelineNodeProps) {
   const statusInfo = statusConfig[topic.status];
+  const activeQuizCooldownUntil = getActiveQuizCooldownUntil(topic, nowMs);
 
   return (
     <div
@@ -274,13 +336,7 @@ function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, 
       <div className="flex-1 pb-8">
         <Card
           padding="md"
-          className={`transition-all duration-200 hover:shadow-md ${
-            topic.status === 'completed' && !topic.isStale
-              ? 'border-success/20 bg-success/[0.02]'
-              : topic.status === 'locked'
-                ? 'border-gray-200 bg-gray-50/70'
-              : ''
-          }`}
+          className={`transition-all duration-200 hover:shadow-md ${getMasteryCardClass(topic.progress)}`}
         >
           {/* Header row: Title + Level tag + Status */}
           <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
@@ -295,6 +351,11 @@ function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, 
               {topic.isStale && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-warning/20 bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning">
                   <AlertCircle className="h-3 w-3" /> Lâu chưa ôn
+                </span>
+              )}
+              {activeQuizCooldownUntil && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-warning/20 bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning">
+                  <Clock className="h-3 w-3" /> Quiz lại lúc {formatUnlockTime(activeQuizCooldownUntil)}
                 </span>
               )}
             </div>
@@ -319,20 +380,27 @@ function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, 
           <div className="mb-3">
             <div className="flex items-center justify-between mb-1">
               <span className="text-xs text-text-secondary font-medium">P(L) — mức thành thạo</span>
-              <span className={`text-xs font-bold ${
-                topic.progress >= 70 ? 'text-success' : topic.progress >= 40 ? 'text-warning' : 'text-danger'
-              }`}>
+              <span className={`text-xs font-bold ${getMasteryTextColor(topic.progress)}`}>
                 {topic.progress}%
               </span>
             </div>
-            <ProgressBar value={topic.progress} color={getProgressBarColor(topic.status)} size="sm" />
+            <ProgressBar value={topic.progress} color={getMasteryBarColor(topic.progress)} size="sm" />
           </div>
 
           <div className="flex justify-end">
             {getActionButton(topic, onStart, isActivityOpen)}
           </div>
 
-          {isActivityOpen && <ActivityChoices onOpenActivity={onOpenActivity} />}
+          {isActivityOpen && (
+            <ActivityChoices
+              onOpenActivity={onOpenActivity}
+              topicId={topic.id}
+              sessionId={topic.sessionId}
+              isLocked={topic.status === 'locked'}
+              quizCooldownUntil={activeQuizCooldownUntil}
+              nowMs={nowMs}
+            />
+          )}
         </Card>
       </div>
     </div>
@@ -352,6 +420,7 @@ export default function StudyPlanPage() {
   const [sortBy, setSortBy] = useState<SortOption>('priority');
   const [showSortDropdown, setShowSortDropdown] = useState(false);
   const [activityTopicId, setActivityTopicId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(Date.now());
   
   // State for accordion
   const [expandedCourses, setExpandedCourses] = useState<Set<string>>(new Set());
@@ -382,10 +451,23 @@ export default function StudyPlanPage() {
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    const hasActiveCooldown = plan?.topics.some((topic) => {
+      const cooldownUntil = topic.quizCooldownUntil
+        ? new Date(topic.quizCooldownUntil).getTime()
+        : NaN;
+      return Number.isFinite(cooldownUntil) && cooldownUntil > Date.now();
+    });
+    if (!hasActiveCooldown) return;
+
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [plan, nowMs]);
+
   // ── Process topics (filter + sort + group) ──
   const groupedTopics = useMemo(() => {
     if (!plan) return {};
-    const filtered = filterTopics(plan.topics, activeFilter);
+    const filtered = filterTopics(plan.topics, activeFilter, nowMs);
     const sorted = sortTopics(filtered, sortBy);
     
     const groups: Record<string, StudyTopic[]> = {};
@@ -395,7 +477,7 @@ export default function StudyPlanPage() {
       groups[courseName].push(topic);
     });
     return groups;
-  }, [plan, activeFilter, sortBy]);
+  }, [plan, activeFilter, sortBy, nowMs]);
 
   const courseList = useMemo(() => {
     return Object.keys(groupedTopics).map(name => {
@@ -650,6 +732,7 @@ export default function StudyPlanPage() {
                               onStart={() => toggleActivityChoices(topic.id)}
                               isActivityOpen={activityTopicId === topic.id}
                               onOpenActivity={(mode) => openActivity(topic, mode)}
+                              nowMs={nowMs}
                             />
                           </div>
                         ))}

@@ -285,6 +285,7 @@ class FSRSService:
                 user_id=user_id,
                 date=date,
             )
+            candidates: list[dict] | None = None
             if (
                 _session_needs_replan(
                     refreshed,
@@ -311,6 +312,26 @@ class FSRSService:
                     previous_session=refreshed,
                 )
                 refreshed["_id"] = existing["_id"]
+
+            else:
+                candidates = self.repository.find_session_candidates(
+                    user_id=user_id,
+                    course_id=course_id,
+                )
+                if _session_is_stale_for_candidates(refreshed, candidates):
+                    refreshed = self._build_session_payload(
+                        user_id=user_id,
+                        course_id=course_id,
+                        date=date,
+                        candidates=candidates,
+                        now=now,
+                        daily_limit=daily_limit,
+                        preview_limit=preview_limit,
+                        optional_limit=optional_limit,
+                        completion_stats=completion_stats,
+                        previous_session=refreshed,
+                    )
+                    refreshed["_id"] = existing["_id"]
 
             if refreshed != existing:
                 updated = self.repository.update_study_session(
@@ -386,7 +407,7 @@ class FSRSService:
         cooldown_until = _cooldown_until(topic_stats.get("last_completed_at"))
         if cooldown_until is not None and cooldown_until > completed_at:
             raise PermissionError(
-                "Topic này vừa được ôn; vui lòng chờ đủ 1 tiếng trước khi ôn lại."
+                f"Topic này vừa được ôn; vui lòng chờ đủ {settings.FSRS_TOPIC_REVIEW_COOLDOWN_MINUTES} phút trước khi ôn lại."
             )
 
         item["status"] = "completed"
@@ -513,8 +534,21 @@ class FSRSService:
             completion_stats=completion_stats,
         )
         if previous_session:
-            _carry_completed_items(items, previous_session.get("items", []))
+            previous_items = previous_session.get("items", [])
+            _carry_completed_items(items, previous_items)
+            _append_missing_completed_items(
+                items,
+                previous_items,
+                candidates,
+                self.repository,
+                now,
+                completion_stats,
+                daily_limit=daily_limit,
+                optional_limit=optional_limit,
+            )
         _refresh_items_availability(items, now)
+        for order, item in enumerate(items, start=1):
+            item["order"] = order
 
         available_count = sum(
             1
@@ -539,7 +573,7 @@ class FSRSService:
             "total_backlog": len(candidates),
             "items": items,
             "topic_ids_covered": [item["topic_id"] for item in items],
-            "generated_at": previous_session.get("generated_at", now) if previous_session else now,
+            "generated_at": now,
             "started_at": previous_session.get("started_at", now) if previous_session else now,
             "completed_at": completed_at,
             "ended_at": completed_at,
@@ -805,6 +839,7 @@ def _session_update_payload(session: dict) -> dict:
         "total_backlog": session.get("total_backlog", 0),
         "items": session.get("items", []),
         "topic_ids_covered": session.get("topic_ids_covered", []),
+        "generated_at": session.get("generated_at"),
         "completed_at": session.get("completed_at"),
         "ended_at": session.get("ended_at"),
     }
@@ -906,6 +941,19 @@ def _session_has_blocked_topic(
     return False
 
 
+def _session_is_stale_for_candidates(session: dict, candidates: list[dict]) -> bool:
+    """True nếu BKT/FSRS state mới hơn study session đã materialize."""
+    generated_at = _parse_datetime(session.get("generated_at"))
+    if generated_at is None:
+        return bool(candidates)
+
+    for candidate in candidates:
+        updated_at = _parse_datetime(candidate.get("updated_at"))
+        if updated_at is not None and updated_at > generated_at:
+            return True
+    return False
+
+
 def _carry_completed_items(items: list[dict], previous_items: list[dict]) -> None:
     """Giữ trạng thái completed/rating khi replan session trong cùng ngày."""
     completed_by_topic = {
@@ -930,8 +978,127 @@ def _carry_completed_items(items: list[dict], previous_items: list[dict]) -> Non
             "daily_limit_reached",
             item["daily_attempts"] >= item["max_daily_attempts"],
         )
+        if previous.get("cooldown_until") is not None:
+            item["cooldown_until"] = previous.get("cooldown_until")
         if "next_due_at" in previous:
             item["next_due_at"] = previous["next_due_at"]
+
+
+def _append_missing_completed_items(
+    items: list[dict],
+    previous_items: list[dict],
+    candidates: list[dict],
+    repository: FSRSRepository,
+    now: datetime,
+    completion_stats: dict[str, dict],
+    *,
+    daily_limit: int,
+    optional_limit: int,
+) -> None:
+    """Giữ topic đã làm trong session dù replan không còn chọn topic đó."""
+    selected_topic_ids = {item.get("topic_id") for item in items}
+    candidate_by_topic = {
+        to_public_id(candidate.get("topic_id", "")): candidate
+        for candidate in candidates
+    }
+    course_infos: dict[str, dict] = {}
+    topic_names: dict[str, str] = {}
+
+    for previous in previous_items:
+        topic_id = previous.get("topic_id")
+        if not topic_id or topic_id in selected_topic_ids:
+            continue
+        if previous.get("status") != "completed":
+            continue
+
+        candidate = candidate_by_topic.get(topic_id)
+        if candidate:
+            item = _session_candidate_from_doc(
+                candidate,
+                repository,
+                now,
+                course_infos,
+                topic_names,
+                completion_stats.get(topic_id, {}),
+                settings.FSRS_TOPIC_DAILY_REVIEW_LIMIT,
+            )
+        else:
+            item = dict(previous)
+
+        item["status"] = "completed"
+        item["is_available"] = True
+        item["is_required"] = False
+        item["slot_type"] = previous.get("slot_type", "completed_history")
+        item["completed_at"] = previous.get("completed_at")
+        item["rating"] = previous.get("rating")
+        item["daily_attempts"] = previous.get("daily_attempts", item.get("daily_attempts", 0))
+        item["max_daily_attempts"] = previous.get(
+            "max_daily_attempts",
+            item.get("max_daily_attempts", settings.FSRS_TOPIC_DAILY_REVIEW_LIMIT),
+        )
+        item["daily_limit_reached"] = previous.get(
+            "daily_limit_reached",
+            item["daily_attempts"] >= item["max_daily_attempts"],
+        )
+        if previous.get("cooldown_until") is not None:
+            item["cooldown_until"] = previous.get("cooldown_until")
+        if "next_due_at" in previous:
+            item["next_due_at"] = previous["next_due_at"]
+
+        _reserve_slot_for_completed_item(
+            items,
+            completed_item=item,
+            daily_limit=daily_limit,
+            optional_limit=optional_limit,
+        )
+        items.append(item)
+        selected_topic_ids.add(topic_id)
+
+
+def _reserve_slot_for_completed_item(
+    items: list[dict],
+    *,
+    completed_item: dict,
+    daily_limit: int,
+    optional_limit: int,
+) -> None:
+    """Keep a completed topic visible without expanding the session plan."""
+    if completed_item.get("is_optional", False):
+        limit = optional_limit
+
+        def same_bucket(item: dict) -> bool:
+            return item.get("is_optional", False)
+    else:
+        limit = daily_limit
+
+        def same_bucket(item: dict) -> bool:
+            return not item.get("is_optional", False)
+
+    if limit <= 0:
+        return
+
+    bucket_indexes = [
+        index for index, item in enumerate(items)
+        if same_bucket(item)
+    ]
+    if len(bucket_indexes) < limit:
+        return
+
+    removable_indexes = [
+        index for index in bucket_indexes
+        if items[index].get("status") != "completed"
+    ]
+    if not removable_indexes:
+        return
+
+    def removal_rank(index: int) -> tuple[int, float, int]:
+        item = items[index]
+        status_rank = 0 if item.get("status") == "locked" else 1
+        priority = float(item.get("priority_score", 0.0))
+        return (status_rank, priority, index)
+
+    remove_index = min(removable_indexes, key=removal_rank)
+    del items[remove_index]
 
 
 def _priority_score(
