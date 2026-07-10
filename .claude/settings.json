@@ -40,7 +40,7 @@
       "Bash(python3 -c \"import numpy; print\\('numpy', numpy.__version__\\)\")",
       "Bash(pip3 download *)",
       "Bash(pip3 install *)",
-      "Bash(python3 eval/scripts/export_corpus_snapshot.py)",
+      "Bash(python3 scripts/eval/export_corpus_snapshot.py)",
       "Bash(python3 -c \"import json; print\\(json.dumps\\(json.load\\(open\\('eval/data/corpus_snapshot.manifest.json'\\)\\), ensure_ascii=False, indent=2\\)\\)\")",
       "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); d['content']=d['content'][:120]+'...'; print\\(json.dumps\\(d,ensure_ascii=False,indent=2\\)\\)\")"
     ]

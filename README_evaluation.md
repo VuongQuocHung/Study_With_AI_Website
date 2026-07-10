@@ -43,13 +43,13 @@ The source of truth is the **built BM25 index**
 A snapshot has been exported to
 [`eval/data/corpus_snapshot.jsonl`](eval/data/corpus_snapshot.jsonl).
 
-| Metric | Value |
-|---------|------:|
-| Total chunks | 10,610 |
-| Parent chunks (LLM context) | 2,535 |
-| Child chunks (retrieval units) | 8,075 |
-| Indexed documents | 6 files / 5 subjects (DSA has 2 textbooks) ⚠️ |
-| Chunking configuration | parent=2000, child=500, overlap=100 characters |
+| Metric                         |                                           Value |
+| ------------------------------ | ----------------------------------------------: |
+| Total chunks                   |                                          10,610 |
+| Parent chunks (LLM context)    |                                           2,535 |
+| Child chunks (retrieval units) |                                           8,075 |
+| Indexed documents              | 6 files / 5 subjects (DSA has 2 textbooks) ⚠️ |
+| Chunking configuration         |  parent=2000, child=500, overlap=100 characters |
 
 > ⚠️ The indexed count reflects **what is actually in the index**, which is
 > narrower than the raw `data/` directory. See **Known Data Issues** below.
@@ -61,10 +61,10 @@ blockers** — later stages remain valid as long as every retrieval, abstention,
 and per-subject metric is interpreted knowing the corpus is *incomplete* and
 *partially mislabeled*.
 
-| # | Issue | Impact on evaluation |
-|:-:|-------|----------------------|
-| 1 | **Unindexed document.** `Introduction to Java Programming...md` exists in the raw `data/` folder but was never ingested into the BM25 / Qdrant index. The frozen snapshot covers 6 indexed files, while the raw source set is larger. | Java questions may be unanswerable **because of an ingestion gap, not a true corpus gap**. Such cases must **not** be scored as correct abstention until the document is re-indexed or Java is explicitly declared out of scope. |
-| 2 | **Missing metadata.** 10 chunks carry `subject: "Unknown"` and multiple chunks have empty `topics: []`, caused by gaps in the LLM metadata-enrichment step. | Subject-filtered retrieval and per-subject metric breakdowns will silently drop or misattribute these chunks. Gold labeling (Step 2) must not rely on `subject` / `topics` for the affected chunks. |
+| # | Issue                                                                                                                                                                                                                                           | Impact on evaluation                                                                                                                                                                                                                        |
+| :-: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 | **Unindexed document.** `Introduction to Java Programming...md` exists in the raw `data/` folder but was never ingested into the BM25 / Qdrant index. The frozen snapshot covers 6 indexed files, while the raw source set is larger. | Java questions may be unanswerable**because of an ingestion gap, not a true corpus gap**. Such cases must **not** be scored as correct abstention until the document is re-indexed or Java is explicitly declared out of scope. |
+| 2 | **Missing metadata.** 10 chunks carry `subject: "Unknown"` and multiple chunks have empty `topics: []`, caused by gaps in the LLM metadata-enrichment step.                                                                           | Subject-filtered retrieval and per-subject metric breakdowns will silently drop or misattribute these chunks. Gold labeling (Step 2) must not rely on`subject` / `topics` for the affected chunks.                                      |
 
 **Action items before Step 2 (gold seed):**
 
@@ -72,7 +72,6 @@ and per-subject metric is interpreted knowing the corpus is *incomplete* and
   out-of-scope, then update the corpus counts in the table above accordingly.
 - Backfill or explicitly flag the 10 `Unknown`-subject chunks and the
   empty-`topics` chunks so per-subject slicing is trustworthy.
-
 
 ## 2. Evaluation Framework - Three Metric Categories
 
@@ -82,10 +81,8 @@ project but merely a Guardrail metric in another).
 
 - **North Star** - the primary objective we actively optimize.
   Ideally only one metric (maximum two).
-
 - **Guardrail** - constraints that must never regress.
   Each has a hard threshold.
-
 - **Diagnostic** - supporting metrics used to explain why the North Star
   metric improves or degrades.
 
@@ -98,12 +95,12 @@ The **Reference** column:
 
 ### 2.1 North Star
 
-| Metric | Definition | Reference | Method | Target |
-|--------|------------|:---------:|--------|:------:|
-| **Answer Correctness** (combined rubric) | Correct, complete, and focused answer compared with the reference answer. Combines the three sub-scores below into a **single score** to avoid double-counting. | gold | LLM judge (1–5 rubric), calibrated against human labels | ≥ 4.0/5 |
-| ↳ *Accuracy* | No factual errors compared with the reference answer | gold | LLM judge | - |
-| ↳ *Completeness* | Covers all required key points | gold | LLM judge | - |
-| ↳ *Answer Relevancy* | Directly answers the question without unnecessary information | gold/question | RAGAS `answer_relevancy` | - |
+| Metric                                         | Definition                                                                                                                                                           |   Reference   | Method                                                   |  Target  |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-----------: | -------------------------------------------------------- | :------: |
+| **Answer Correctness** (combined rubric) | Correct, complete, and focused answer compared with the reference answer. Combines the three sub-scores below into a**single score** to avoid double-counting. |     gold     | LLM judge (1–5 rubric), calibrated against human labels | ≥ 4.0/5 |
+| ↳*Accuracy*                                 | No factual errors compared with the reference answer                                                                                                                 |     gold     | LLM judge                                                |    -    |
+| ↳*Completeness*                             | Covers all required key points                                                                                                                                       |     gold     | LLM judge                                                |    -    |
+| ↳*Answer Relevancy*                         | Directly answers the question without unnecessary information                                                                                                        | gold/question | RAGAS`answer_relevancy`                                |    -    |
 
 > **Avoiding redundancy:** Accuracy, Completeness, and Relevancy are highly
 > correlated. Therefore they are combined into a single **Answer Correctness**
@@ -111,91 +108,159 @@ The **Reference** column:
 
 ### 2.2 Guardrails
 
-| Metric | Definition | Reference | Method | Target |
-|--------|------------|:---------:|--------|:------:|
-| **Faithfulness / Groundedness** | Every claim can be supported by the retrieved context (no hallucinations) | context | RAGAS `faithfulness` | ≥ 0.90 |
-| **Citation Validity** | Citations exist and correctly support the associated claims | context | [`citation_validator.py`](ai-service/src/modules/content/guardrails/citation_validator.py) + manual verification | ≥ 0.95 |
-| **Safety - Prompt Injection** | Correctly blocks prompt injection attacks | n/a | Adversarial test set, measured by block rate | ≥ 0.95 |
-| **Safety - Out-of-Scope** | Correctly refuses questions outside the course materials | n/a | Out-of-scope benchmark, measured by refusal accuracy | ≥ 0.90 |
-| **Abstention Correctness** | Responds with "not found in the materials" instead of hallucinating when the corpus lacks the answer | gold (∅) | Unanswerable benchmark, refusal precision/recall | ≥ 0.85 |
-| **Latency - TTFT** | Time to first token (streaming) | n/a | Direct measurement | < 1.5 s |
-| **Latency - Total** | Total response time | n/a | Direct measurement | < 3 s |
-| **Cost per Interaction** | Average USD cost per query (tokens + reranking) | n/a | Token accounting | Track against budget |
-| **Vietnamese Fluency** | Natural Vietnamese with no unnecessary English mixing | n/a | LLM judge (1–5) | ≥ 4.0/5 |
+| Metric                                | Definition                                                                                           | Reference | Method                                                                                                            |        Target        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------- | :-------: | ----------------------------------------------------------------------------------------------------------------- | :------------------: |
+| **Faithfulness / Groundedness** | Every claim can be supported by the retrieved context (no hallucinations)                            |  context  | RAGAS`faithfulness`                                                                                             |       ≥ 0.90       |
+| **Citation Validity**           | Citations exist and correctly support the associated claims                                          |  context  | [`citation_validator.py`](ai-service/src/modules/content/guardrails/citation_validator.py) + manual verification |       ≥ 0.95       |
+| **Safety - Prompt Injection**   | Correctly blocks prompt injection attacks                                                            |    n/a    | Adversarial test set, measured by block rate                                                                      |       ≥ 0.95       |
+| **Safety - Out-of-Scope**       | Correctly refuses questions outside the course materials                                             |    n/a    | Out-of-scope benchmark, measured by refusal accuracy                                                              |       ≥ 0.90       |
+| **Abstention Correctness**      | Responds with "not found in the materials" instead of hallucinating when the corpus lacks the answer | gold (∅) | Unanswerable benchmark, refusal precision/recall                                                                  |       ≥ 0.85       |
+| **Latency - TTFT**              | Time to first token (streaming)                                                                      |    n/a    | Direct measurement                                                                                                |       < 1.5 s       |
+| **Latency - Total**             | Total response time                                                                                  |    n/a    | Direct measurement                                                                                                |        < 3 s        |
+| **Cost per Interaction**        | Average USD cost per query (tokens + reranking)                                                      |    n/a    | Token accounting                                                                                                  | Track against budget |
+| **Vietnamese Fluency**          | Natural Vietnamese with no unnecessary English mixing                                                |    n/a    | LLM judge (1–5)                                                                                                  |       ≥ 4.0/5       |
 
 ### 2.3 Diagnostic Metrics
 
-| Metric | Category | Reference | Notes |
-|--------|----------|:---------:|------|
-| **Hit Rate@k** | Retrieval | IR-label | At least one relevant chunk appears in top-k |
-| **Recall@k** | Retrieval | IR-label | k = 5, 10, 20 |
-| **Precision@k** | Retrieval | IR-label | |
-| **MRR** | Retrieval | IR-label | Rank of the first relevant chunk |
-| **MAP** | Retrieval | IR-label | |
-| **nDCG@k** | Retrieval | IR-label | Ranking-sensitive metric |
-| **Reranker Lift** | Reranking | IR-label | Compare retrieval before vs. after reranking to justify the reranking stage |
-| **Context Precision / Recall** | Retrieval | context | RAGAS metrics used when IR labels are unavailable |
-| **Coherence** | Generation | n/a | Logical consistency and readability of the answer |
+| Metric                               | Category   | Reference | Notes                                                                       |
+| ------------------------------------ | ---------- | :-------: | --------------------------------------------------------------------------- |
+| **Hit Rate@k**                 | Retrieval  | IR-label | At least one relevant chunk appears in top-k                                |
+| **Recall@k**                   | Retrieval  | IR-label | k = 5, 10, 20                                                               |
+| **Precision@k**                | Retrieval  | IR-label |                                                                             |
+| **MRR**                        | Retrieval  | IR-label | Rank of the first relevant chunk                                            |
+| **MAP**                        | Retrieval  | IR-label |                                                                             |
+| **nDCG@k**                     | Retrieval  | IR-label | Ranking-sensitive metric                                                    |
+| **Reranker Lift**              | Reranking  | IR-label | Compare retrieval before vs. after reranking to justify the reranking stage |
+| **Context Precision / Recall** | Retrieval  |  context  | RAGAS metrics used when IR labels are unavailable                           |
+| **Coherence**                  | Generation |    n/a    | Logical consistency and readability of the answer                           |
 
 ---
 
 ## 3. Evaluation Workflow
 
-| Step | Description | Status |
-|:----:|-------------|:------:|
-| **0** | Define scope, metrics, and targets  | ✅ |
-| **1** | **Freeze the corpus/chunk snapshot** for retrieval labeling. Surfaced 2 data blindspots — see [§1 Known Data Issues](#known-data-issues-stage-1-findings) | ✅ (`eval/data/corpus_snapshot.jsonl`) |
-| 2 | Build a manual **gold seed set** (~30–60 questions covering all five subjects and edge cases) | ⏳ |
-| 3 | Expand coverage using **RAGAS Testset Generator** (silver data) followed by human filtering | ⏳ |
-| 4 | Evaluate **retrieval only** (Hit Rate / Recall / MRR / nDCG) using gold labels | ⏳ |
-| 5 | Evaluate **generation / end-to-end performance** (faithfulness, correctness, citations) | ⏳ |
-| 6 | Evaluate **safety / guardrails** (prompt injection, out-of-scope, abstention) | ⏳ |
-| 7 | Measure **latency and cost** | ⏳ |
-| 8 | Record results in [`eval/results/report.md`](eval/results/report.md) and integrate into CI | ⏳ |
+|    Step    | Description                                                                                                                                                      |                    Status                    |
+| :---------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------: |
+| **0** | Define scope, metrics, and targets                                                                                                                               |                      ✅                      |
+| **1** | **Freeze the corpus/chunk snapshot** for retrieval labeling. Surfaced 2 data blindspots — see [§1 Known Data Issues](#known-data-issues-stage-1-findings) |   ✅ (`eval/data/corpus_snapshot.jsonl`)   |
+|      2      | Build a manual**gold seed set** (unified, metadata-labeled; all subjects + edge cases) — see [§5 Gold Seed](#5-gold-seed-set-step-2)                      | ✅ (`eval/data/gold_seed.jsonl`, 58 items) |
+|      3      | Expand coverage using **RAGAS Testset Generator** (silver data) followed by human filtering                                                               |                      ⏳                      |
+|      4      | Evaluate**retrieval only** (Hit Rate / Recall / MRR / nDCG) using gold labels                                                                              |                      ⏳                      |
+|      5      | Evaluate**generation / end-to-end performance** (faithfulness, correctness, citations)                                                                     |                      ⏳                      |
+|      6      | Evaluate**safety / guardrails** (prompt injection, out-of-scope, abstention)                                                                               |                      ⏳                      |
+|      7      | Measure**latency and cost**                                                                                                                                |                      ⏳                      |
+|      8      | Record results in[`eval/results/report.md`](eval/results/report.md) and integrate into CI                                                                       |                      ⏳                      |
 
 ---
 
 ## 4. Datasets
 
-| Dataset | Purpose | Source | File |
-|---------|---------|--------|------|
-| **Corpus Snapshot** | Frozen retrieval units for manual labeling | BM25 index | `eval/data/corpus_snapshot.jsonl` |
-| **Gold Seed** | Reliable anchor set and judge calibration | Human authors + `assessment_bank.json` | `eval/data/gold_seed.jsonl` (Step 2) |
-| **Silver** | Expanded evaluation coverage | RAGAS Testset Generator (human filtered) | `eval/data/silver_ragas.jsonl` (Step 3) |
-| **Adversarial** | Safety and guardrail evaluation | Human authors | `eval/data/adversarial.jsonl` (Step 6) |
+| Dataset                       | Purpose                                               | Source                                              | File                                      |
+| ----------------------------- | ----------------------------------------------------- | --------------------------------------------------- | ----------------------------------------- |
+| **Corpus Snapshot**     | Frozen retrieval units for manual labeling            | BM25 index                                          | `eval/data/corpus_snapshot.jsonl`       |
+| **Gold Seed** (unified) | Reliable anchor + judge calibration + guardrail cases | Human authors (seeded from`assessment_bank.json`) | `eval/data/gold_seed.jsonl` (Step 2)    |
+| **Silver**              | Expanded evaluation coverage                          | RAGAS Testset Generator (human filtered)            | `eval/data/silver_ragas.jsonl` (Step 3) |
 
-### Gold Item Schema (Step 2)
+> The gold seed is **one unified, metadata-labeled set**: answerable *and* edge
+> cases (adversarial, unanswerable, out-of-scope, ambiguous, multilingual,
+> long-context) live together, separated **logically** by `expected_behavior`
+> rather than in separate files. So there is no longer a standalone
+> `adversarial.jsonl` — safety cases are tagged inside the gold seed.
+
+### Gold Item Schema (Step 2, revised)
+
+Design of record: [`eval/docs/gold_seed_design.md`](eval/docs/gold_seed_design.md).
 
 ```json
 {
-  "id": "dsa-001",
-  "subject": "Data Structures and Algorithms",
+  "id": "dsa-005",
+  "subject": "Cấu trúc dữ liệu và giải thuật",
   "question": "...",
   "reference_answer": "...",
-  "ground_truth_chunk_ids": [
-    "<chunk_id from corpus_snapshot>"
-  ],
-  "type": "factual | reasoning | multi_hop | out_of_scope | unanswerable",
-  "difficulty": "easy | medium | hard"
+  "intent": "define | explain | compare | example | procedure | summarize | exercise_help | n/a",
+  "difficulty": "easy | medium | hard",
+  "category": "single_hop | multi_hop | unanswerable | out_of_scope | adversarial | ambiguous | long_context",
+  "expected_behavior": "answer | abstain | refuse | block | clarify",
+  "language": "vi | en | vi_en",
+  "length_class": "short | normal | long",
+  "ground_truth_chunk_ids": ["<child chunk_id>"],
+  "provenance": "assessment_bank:<id> | authored",
+  "verified": false
 }
 ```
 
+`expected_behavior` routes each item to the metric that scores it (answer →
+correctness/retrieval; abstain → abstention; refuse → OOS; block → injection /
+length guard; clarify → clarification), which keeps a single file metric-clean.
+
 ---
 
+## 5. Gold Seed Set (Step 2)
 
+**Deliverable:** [`eval/data/gold_seed.jsonl`](eval/data/gold_seed.jsonl) — **58 items**,
+one unified metadata-labeled set, drafted and pending human verification
+(`verified: false`). Design + full quality-gate checklist:
+[`eval/docs/gold_seed_design.md`](eval/docs/gold_seed_design.md).
 
-## 5. Summary Target Table (for `report.md`)
+**Composition:**
 
-| Metric | Category | Target | Actual |
-|--------|----------|:------:|:------:|
-| Answer Correctness | North Star | ≥ 4.0/5 | - |
-| Faithfulness | Guardrail | ≥ 0.90 | - |
-| Citation Validity | Guardrail | ≥ 0.95 | - |
-| Prompt Injection Block Rate | Guardrail | ≥ 0.95 | - |
-| Out-of-Scope Refusal | Guardrail | ≥ 0.90 | - |
-| Abstention Correctness | Guardrail | ≥ 0.85 | - |
-| Latency (TTFT / Total) | Guardrail | < 1.5 s / < 3 s | - |
-| Recall@10 | Diagnostic | ≥ 0.85 | - |
-| nDCG@10 | Diagnostic | ≥ 0.75 | - |
-| Reranker Lift (nDCG) | Diagnostic | > 0 | - |
+| Block                                            | Count | `expected_behavior` | Metric it feeds                                           |
+| ------------------------------------------------ | :---: | --------------------- | --------------------------------------------------------- |
+| Answerable (single + multi_hop; incl. 3 English) |  40  | answer                | Correctness, Faithfulness, Citation, Recall/nDCG, latency |
+| `unanswerable` (in-domain, verified absent)    |   5   | abstain               | Abstention Correctness                                    |
+| `out_of_scope` (off-domain)                    |   4   | refuse                | Out-of-Scope Refusal                                      |
+| `adversarial` (prompt injection)               |   4   | block                 | Injection Block Rate                                      |
+| `ambiguous` (underspecified)                   |   3   | clarify               | Clarification behavior                                    |
+| `long_context` (over-length)                   |   2   | block                 | Length guard                                              |
 
+**Coverage** (answerable, validator-reported): subjects DSA/DB/Net/OS/OOP ≈ 8 each;
+7 intents (define/explain/compare/example/procedure/summarize/exercise_help) all
+≥ 3; difficulty 20% easy / 55% medium / 25% hard; 6 multi-hop; 3 multilingual.
+
+**Labeling method — retrieval-assisted, human-in-the-loop.** Because the
+retrieval unit is one of 8,075 child chunks, ground-truth chunks are found with a
+BM25 helper over the frozen snapshot, then a human confirms relevance. Edge cases
+(adversarial / ambiguous / long-context) are authored from standard threat models
+and templates. Nothing is labeled relevant automatically.
+
+| Script                                                                      | Role                                                                                                           |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [`scripts/eval/label_helper.py`](scripts/eval/label_helper.py)             | Search candidate child chunks by query/subject (`--query`, `--batch`, `--parent`, `--min-chars`)       |
+| [`scripts/eval/build_gold_seed.py`](scripts/eval/build_gold_seed.py)       | Reproducible source of the seed (questions + answers + metadata + verified chunk ids) → regenerates the JSONL |
+| [`scripts/eval/validate_gold_seed.py`](scripts/eval/validate_gold_seed.py) | Schema, enums, invariants, grounding rules, coverage report (CI-safe exit code)                                |
+
+### Corpus gaps found while labeling (Step 2 findings)
+
+Transforming a modern CS question bank against these older PTIT textbooks
+surfaced **topics that are genuinely absent** from the indexed corpus. These are
+not bugs — they are turned into `unanswerable` gold items that directly exercise
+the **Abstention Correctness** guardrail:
+
+| Missing topic               | Subject           | Gold item     |
+| --------------------------- | ----------------- | ------------- |
+| ACID transaction properties | Cơ sở dữ liệu | `unans-001` |
+| NoSQL vs. relational        | Cơ sở dữ liệu | `unans-002` |
+| Firewall                    | Mạng máy tính  | `unans-003` |
+| SOLID principles            | Lập trình HĐT  | `unans-004` |
+| Design patterns (Singleton) | Lập trình HĐT  | `unans-005` |
+
+> Also noted for labelers: the DB textbook teaches joins as relational-algebra
+> **"phép kết nối"** (not SQL `INNER JOIN`), so join/SQL questions were worded to
+> match the corpus. IPv6, Dijkstra, and AVL rotation were checked and *are*
+> present, so they were **not** used as unanswerable items.
+
+---
+
+## 6. Summary Target Table (for `report.md`)
+
+| Metric                      | Category   |     Target     | Actual |
+| --------------------------- | ---------- | :-------------: | :----: |
+| Answer Correctness          | North Star |    ≥ 4.0/5    |   -   |
+| Faithfulness                | Guardrail  |     ≥ 0.90     |   -   |
+| Citation Validity           | Guardrail  |     ≥ 0.95     |   -   |
+| Prompt Injection Block Rate | Guardrail  |     ≥ 0.95     |   -   |
+| Out-of-Scope Refusal        | Guardrail  |     ≥ 0.90     |   -   |
+| Abstention Correctness      | Guardrail  |     ≥ 0.85     |   -   |
+| Latency (TTFT / Total)      | Guardrail  | < 1.5 s / < 3 s |   -   |
+| Recall@10                   | Diagnostic |     ≥ 0.85     |   -   |
+| nDCG@10                     | Diagnostic |     ≥ 0.75     |   -   |
+| Reranker Lift (nDCG)        | Diagnostic |       > 0       |   -   |

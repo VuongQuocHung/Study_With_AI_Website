@@ -12,7 +12,7 @@ This script loads that index and exports:
   - ``corpus_snapshot.manifest.json``  provenance + stats for reproducibility
 
 Usage:
-    python eval/scripts/export_corpus_snapshot.py \
+    python scripts/eval/export_corpus_snapshot.py \
         --index-path ai-service/data/bm25_index \
         --out-dir eval/data
 """
@@ -28,7 +28,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-# Repo root = two levels up from this file (eval/scripts/ -> repo root).
+# Repo root = two levels up from this file (scripts/eval/ -> repo root).
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _AI_SERVICE = _REPO_ROOT / "ai-service"
 
