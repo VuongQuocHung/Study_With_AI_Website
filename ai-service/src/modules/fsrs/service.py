@@ -407,7 +407,7 @@ class FSRSService:
         cooldown_until = _cooldown_until(topic_stats.get("last_completed_at"))
         if cooldown_until is not None and cooldown_until > completed_at:
             raise PermissionError(
-                "Topic này vừa được ôn; vui lòng chờ đủ 1 tiếng trước khi ôn lại."
+                f"Topic này vừa được ôn; vui lòng chờ đủ {settings.FSRS_TOPIC_REVIEW_COOLDOWN_MINUTES} phút trước khi ôn lại."
             )
 
         item["status"] = "completed"
@@ -543,6 +543,8 @@ class FSRSService:
                 self.repository,
                 now,
                 completion_stats,
+                daily_limit=daily_limit,
+                optional_limit=optional_limit,
             )
         _refresh_items_availability(items, now)
         for order, item in enumerate(items, start=1):
@@ -989,6 +991,9 @@ def _append_missing_completed_items(
     repository: FSRSRepository,
     now: datetime,
     completion_stats: dict[str, dict],
+    *,
+    daily_limit: int,
+    optional_limit: int,
 ) -> None:
     """Giữ topic đã làm trong session dù replan không còn chọn topic đó."""
     selected_topic_ids = {item.get("topic_id") for item in items}
@@ -1040,8 +1045,60 @@ def _append_missing_completed_items(
         if "next_due_at" in previous:
             item["next_due_at"] = previous["next_due_at"]
 
+        _reserve_slot_for_completed_item(
+            items,
+            completed_item=item,
+            daily_limit=daily_limit,
+            optional_limit=optional_limit,
+        )
         items.append(item)
         selected_topic_ids.add(topic_id)
+
+
+def _reserve_slot_for_completed_item(
+    items: list[dict],
+    *,
+    completed_item: dict,
+    daily_limit: int,
+    optional_limit: int,
+) -> None:
+    """Keep a completed topic visible without expanding the session plan."""
+    if completed_item.get("is_optional", False):
+        limit = optional_limit
+
+        def same_bucket(item: dict) -> bool:
+            return item.get("is_optional", False)
+    else:
+        limit = daily_limit
+
+        def same_bucket(item: dict) -> bool:
+            return not item.get("is_optional", False)
+
+    if limit <= 0:
+        return
+
+    bucket_indexes = [
+        index for index, item in enumerate(items)
+        if same_bucket(item)
+    ]
+    if len(bucket_indexes) < limit:
+        return
+
+    removable_indexes = [
+        index for index in bucket_indexes
+        if items[index].get("status") != "completed"
+    ]
+    if not removable_indexes:
+        return
+
+    def removal_rank(index: int) -> tuple[int, float, int]:
+        item = items[index]
+        status_rank = 0 if item.get("status") == "locked" else 1
+        priority = float(item.get("priority_score", 0.0))
+        return (status_rank, priority, index)
+
+    remove_index = min(removable_indexes, key=removal_rank)
+    del items[remove_index]
 
 
 def _priority_score(

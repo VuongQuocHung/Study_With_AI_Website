@@ -120,8 +120,11 @@ function getActionButton(topic: StudyTopic, onStart: () => void, isOpen: boolean
   );
 }
 
-function filterTopics(topics: StudyTopic[], filter: FilterTab): StudyTopic[] {
+function filterTopics(topics: StudyTopic[], filter: FilterTab, nowMs: number): StudyTopic[] {
   if (filter === 'all') return topics;
+  if (filter === 'available') {
+    return topics.filter((t) => t.status === 'available' || Boolean(getActiveQuizCooldownUntil(t, nowMs)));
+  }
   return topics.filter((t) => t.status === filter);
 }
 
@@ -464,7 +467,7 @@ export default function StudyPlanPage() {
   // ── Process topics (filter + sort + group) ──
   const groupedTopics = useMemo(() => {
     if (!plan) return {};
-    const filtered = filterTopics(plan.topics, activeFilter);
+    const filtered = filterTopics(plan.topics, activeFilter, nowMs);
     const sorted = sortTopics(filtered, sortBy);
     
     const groups: Record<string, StudyTopic[]> = {};
@@ -474,7 +477,7 @@ export default function StudyPlanPage() {
       groups[courseName].push(topic);
     });
     return groups;
-  }, [plan, activeFilter, sortBy]);
+  }, [plan, activeFilter, sortBy, nowMs]);
 
   const courseList = useMemo(() => {
     return Object.keys(groupedTopics).map(name => {

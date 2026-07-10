@@ -355,6 +355,60 @@ def test_existing_study_session_replans_when_bkt_state_is_newer(monkeypatch):
     assert refreshed.generated_at == clock["now"]
 
 
+def test_replan_keeps_completed_topic_without_exceeding_daily_limit(monkeypatch):
+    """Replan after a quiz must not replace the completed topic with a 16th daily topic."""
+    now = datetime(2026, 7, 10, 5, 40, tzinfo=timezone.utc)
+    clock = {"now": now}
+    docs = [
+        _topic_doc(
+            f"weak-{i}",
+            p_know=0.05 + i * 0.001,
+            mastery_level="weak",
+            due_at=now,
+            updated_at=now - timedelta(minutes=10),
+        )
+        for i in range(16)
+    ]
+    repository = FakeFSRSRepository(docs)
+    service = FSRSService(repository=repository)
+    monkeypatch.setattr(fsrs_service, "_now_utc", lambda: clock["now"])
+
+    first = service.get_or_create_study_session(
+        user_id="student-1",
+        course_id="course-1",
+        daily_limit=15,
+        preview_limit=0,
+        optional_limit=0,
+    )
+    assert len(first.items) == 15
+    assert first.items[0].topic_id == "weak-0"
+
+    completed = service.complete_study_session_item(
+        session_id=first.session_id,
+        topic_id="weak-0",
+        reviewed_at=now,
+    )
+    assert next(item for item in completed.items if item.topic_id == "weak-0").status == "completed"
+
+    repository.docs[0]["fsrs"]["due_at"] = now + timedelta(days=3)
+    repository.docs[0]["updated_at"] = now + timedelta(minutes=1)
+    clock["now"] = now + timedelta(minutes=2)
+
+    refreshed = service.get_or_create_study_session(
+        user_id="student-1",
+        course_id="course-1",
+        daily_limit=15,
+        preview_limit=0,
+        optional_limit=0,
+    )
+
+    topic_ids = [item.topic_id for item in refreshed.items]
+    assert len(refreshed.items) == 15
+    assert "weak-0" in topic_ids
+    assert "weak-15" not in topic_ids
+    assert next(item for item in refreshed.items if item.topic_id == "weak-0").status == "completed"
+
+
 def test_mastered_optional_topics_unlock_after_required_round(monkeypatch):
     """Topic mastered nằm ở slot phụ và chỉ mở sau khi xong các slot chính."""
     now = datetime(2026, 1, 4, 9, tzinfo=timezone.utc)
@@ -649,9 +703,9 @@ def test_existing_session_replans_when_topic_reaches_daily_attempt_limit(monkeyp
 
 
 def test_topic_in_cooldown_is_planned_as_locked(monkeypatch):
-    """Topic vừa ôn trong vòng 1 tiếng được preview locked thay vì làm ngay."""
+    """Topic vừa ôn trong vòng cooldown được preview locked thay vì làm ngay."""
     last_completed = datetime(2026, 1, 3, 9, tzinfo=timezone.utc)
-    now = last_completed + timedelta(minutes=30)
+    now = last_completed + timedelta(minutes=15)
     repository = FakeFSRSRepository([
         _topic_doc("weak-cooling", p_know=0.1, mastery_level="weak", due_at=last_completed),
     ])
@@ -683,12 +737,12 @@ def test_topic_in_cooldown_is_planned_as_locked(monkeypatch):
     assert session.locked_count == 1
     assert session.items[0].topic_id == "weak-cooling"
     assert session.items[0].reason == "cooldown"
-    assert session.items[0].locked_until == last_completed + timedelta(hours=1)
+    assert session.items[0].locked_until == last_completed + timedelta(minutes=30)
     assert not session.items[0].is_available
 
 
-def test_complete_session_item_rejects_review_before_one_hour_gap(monkeypatch):
-    """Backend chặn ôn lại cùng topic nếu chưa đủ 1 tiếng."""
+def test_complete_session_item_rejects_review_before_cooldown_gap(monkeypatch):
+    """Backend chặn ôn lại cùng topic nếu chưa hết cooldown."""
     now = datetime(2026, 1, 3, 9, tzinfo=timezone.utc)
     repository = FakeFSRSRepository([
         _topic_doc("weak-1", p_know=0.1, mastery_level="weak", due_at=now),
@@ -712,7 +766,7 @@ def test_complete_session_item_rejects_review_before_one_hour_gap(monkeypatch):
             "topic_id": "weak-1",
             "status": "completed",
             "is_available": True,
-            "completed_at": now - timedelta(minutes=30),
+            "completed_at": now - timedelta(minutes=15),
         }],
     })
 
@@ -724,7 +778,7 @@ def test_complete_session_item_rejects_review_before_one_hour_gap(monkeypatch):
             reviewed_at=now,
         )
     except PermissionError as exc:
-        assert "đủ 1 tiếng" in str(exc)
+        assert "30 phút" in str(exc)
     else:
         raise AssertionError("Expected PermissionError for cooldown")
 
