@@ -53,7 +53,9 @@ MASTERY_LEVEL_CAPS = {
     "very_good": 0.899999,
     "excellent": 1.0,
 }
+MASTERY_LEVEL_BY_RANK = {rank: level for level, rank in MASTERY_RANK.items()}
 
+MAX_MASTERY_LEVEL_GAIN_PER_ATTEMPT = 1
 NO_INCREASE_ACCURACY_THRESHOLD = 0.2
 NO_LEVEL_UP_ACCURACY_THRESHOLD = 0.4
 
@@ -287,17 +289,30 @@ class BKTAttemptProcessor:
 
         - Dưới 20%: không cho tăng `p_know`.
         - Dưới 40%: không cho nhảy sang mastery level cao hơn.
+        - Mỗi attempt chỉ được tăng tối đa 1 mastery level.
         """
         if attempt_accuracy < NO_INCREASE_ACCURACY_THRESHOLD:
             return min(candidate_p_know, previous_p_know), candidate_p_know > previous_p_know
 
         previous_level = mastery_level_for(previous_p_know)
         candidate_level = mastery_level_for(candidate_p_know)
+        previous_rank = MASTERY_RANK[previous_level]
+        candidate_rank = MASTERY_RANK[candidate_level]
+
         if (
             attempt_accuracy < NO_LEVEL_UP_ACCURACY_THRESHOLD
-            and MASTERY_RANK[candidate_level] > MASTERY_RANK[previous_level]
+            and candidate_rank > previous_rank
         ):
             capped = min(candidate_p_know, MASTERY_LEVEL_CAPS[previous_level])
+            return capped, capped != candidate_p_know
+
+        max_allowed_rank = min(
+            previous_rank + MAX_MASTERY_LEVEL_GAIN_PER_ATTEMPT,
+            MASTERY_RANK["excellent"],
+        )
+        if candidate_rank > max_allowed_rank:
+            max_allowed_level = MASTERY_LEVEL_BY_RANK[max_allowed_rank]
+            capped = min(candidate_p_know, MASTERY_LEVEL_CAPS[max_allowed_level])
             return capped, capped != candidate_p_know
 
         return candidate_p_know, False

@@ -117,7 +117,8 @@ Học thêm (transition) một lần sau batch:
 ```
 
 Guardrail: attempt accuracy `< 20%` không được tăng `p_know`; accuracy `< 40%`
-không được tăng `mastery_level`.
+không được tăng `mastery_level`; mỗi attempt chỉ được tăng tối đa 1 level
+(`weak` → tối đa `average`, `average` → tối đa `good`, ...).
 
 Ngưỡng `mastery_level` (`mastery_level_for`):
 

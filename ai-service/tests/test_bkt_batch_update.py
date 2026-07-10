@@ -1,4 +1,9 @@
-from src.modules.bkt.model import BKTParams, update_p_know, update_p_know_batch
+from src.modules.bkt.model import (
+    BKTParams,
+    mastery_level_for,
+    update_p_know,
+    update_p_know_batch,
+)
 from src.modules.bkt.tracker import BKTAttemptProcessor
 
 
@@ -26,6 +31,38 @@ def test_low_accuracy_guardrail_blocks_one_of_fifteen_mastery_jump() -> None:
 
     assert candidate > 0.15
     assert adjusted == 0.15
+    assert guardrail_applied is True
+
+
+def test_guardrail_allows_only_one_mastery_level_gain_per_attempt() -> None:
+    params = BKTParams(p_init=0.15, p_transit=0.2, p_slip=0.1, p_guess=0.25)
+    candidate = update_p_know_batch(0.15, [True] * 11 + [False] * 4, params)
+
+    adjusted, guardrail_applied = BKTAttemptProcessor._apply_attempt_guardrails(
+        previous_p_know=0.15,
+        candidate_p_know=candidate,
+        attempt_accuracy=11 / 15,
+    )
+
+    assert mastery_level_for(candidate) == "excellent"
+    assert mastery_level_for(adjusted) == "average"
+    assert adjusted < 0.6
+    assert guardrail_applied is True
+
+
+def test_one_level_gain_cap_moves_average_to_good_at_most() -> None:
+    params = BKTParams(p_init=0.5, p_transit=0.2, p_slip=0.1, p_guess=0.25)
+    candidate = update_p_know_batch(0.5, [True] * 11 + [False] * 4, params)
+
+    adjusted, guardrail_applied = BKTAttemptProcessor._apply_attempt_guardrails(
+        previous_p_know=0.5,
+        candidate_p_know=candidate,
+        attempt_accuracy=11 / 15,
+    )
+
+    assert mastery_level_for(candidate) == "excellent"
+    assert mastery_level_for(adjusted) == "good"
+    assert adjusted < 0.75
     assert guardrail_applied is True
 
 

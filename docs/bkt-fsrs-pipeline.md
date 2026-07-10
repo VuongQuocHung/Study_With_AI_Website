@@ -99,6 +99,8 @@ Guardrail sau batch:
 
 - accuracy `< 20%`: không cho `p_know` tăng.
 - accuracy `< 40%`: không cho nhảy sang `mastery_level` cao hơn.
+- mỗi attempt chỉ được tăng tối đa **1** `mastery_level` (ví dụ `weak` → tối đa
+  `average`, không được vọt thẳng `excellent`).
 
 **Tham số** lấy theo thứ tự ưu tiên (`_resolve_params`): state cũ trong Mongo →
 `topics.bkt_default_params` → mặc định (`p_init=0.2, p_transit=0.25, p_slip=0.08,
