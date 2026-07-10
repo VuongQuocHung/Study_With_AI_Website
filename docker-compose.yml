@@ -6,6 +6,8 @@ services:
     environment:
       VITE_API_BASE_URL: /ai
       VITE_BACKEND_URL: /backend
+      NGINX_AI_PROXY_PASS: http://ai-service:8000
+      NGINX_BACKEND_PROXY_PASS: http://backend:8000
     container_name: c2-frontend
     ports:
       - "5173:80"

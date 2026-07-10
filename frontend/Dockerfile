@@ -18,7 +18,9 @@ RUN yarn build
 FROM nginx:1.27-alpine AS runtime
 
 ENV VITE_API_BASE_URL=/ai \
-    VITE_BACKEND_URL=/backend
+    VITE_BACKEND_URL=/backend \
+    NGINX_AI_PROXY_PASS= \
+    NGINX_BACKEND_PROXY_PASS=
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker-entrypoint.d/ /docker-entrypoint.d/
