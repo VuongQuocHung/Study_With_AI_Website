@@ -711,6 +711,7 @@ module.exports.submitTopicQuiz = async (req, res) => {
 
     const {
       courseId,
+      sessionId,
       answers, // { question_id, topic_ids, correct_option_ids, selected_option_ids, is_correct, response_time_ms }
       startedAt,
       durationMs
@@ -869,7 +870,8 @@ module.exports.submitTopicQuiz = async (req, res) => {
     const aiSync = {
       bkt: false,
       fsrs: false,
-      enrollment: false
+      enrollment: false,
+      session: false
     };
 
     if (result.course_id !== 'unknown') {
@@ -879,6 +881,25 @@ module.exports.submitTopicQuiz = async (req, res) => {
         const syncSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
           ? AbortSignal.timeout(15000)
           : undefined;
+
+        if (sessionId) {
+          try {
+            const completeResponse = await fetch(
+              `${AI_SERVICE}/api/v1/fsrs/study-session/${sessionId}/items/${topicId}/complete`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reviewed_at: new Date().toISOString() }),
+                signal: syncSignal
+              }
+            );
+            if (!completeResponse.ok) throw new Error(`Study session HTTP ${completeResponse.status}`);
+            aiSync.session = true;
+          } catch (error) {
+            console.error('[AI] Topic quiz study-session completion failed:', error.message);
+          }
+        }
+
         const bktResponse = await fetch(
           `${AI_SERVICE}/api/v1/bkt/exam-attempts/${result._attemptId}/process`,
           { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: syncSignal }
