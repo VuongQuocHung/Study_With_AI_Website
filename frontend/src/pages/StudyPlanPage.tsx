@@ -54,9 +54,24 @@ const statusConfig: Record<TopicStatus, { label: string; icon: React.ReactNode; 
   },
 };
 
-function getProgressBarColor(status: TopicStatus): string {
-  if (status === 'locked') return 'bg-gray-300';
-  return status === 'completed' ? 'bg-success' : 'bg-primary';
+const MASTERY_GREEN_THRESHOLD = 80;
+
+function isHighMastery(progress: number): boolean {
+  return progress >= MASTERY_GREEN_THRESHOLD;
+}
+
+function getMasteryTextColor(progress: number): string {
+  return isHighMastery(progress) ? 'text-success' : 'text-danger';
+}
+
+function getMasteryBarColor(progress: number): string {
+  return isHighMastery(progress) ? 'bg-success' : 'bg-danger';
+}
+
+function getMasteryCardClass(progress: number): string {
+  return isHighMastery(progress)
+    ? 'border-success/20 bg-success/[0.02]'
+    : 'border-danger/20 bg-danger/[0.02]';
 }
 
 function getActionButton(topic: StudyTopic, onStart: () => void, isOpen: boolean) {
@@ -288,13 +303,7 @@ function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, 
       <div className="flex-1 pb-8">
         <Card
           padding="md"
-          className={`transition-all duration-200 hover:shadow-md ${
-            topic.status === 'completed' && !topic.isStale
-              ? 'border-success/20 bg-success/[0.02]'
-              : topic.status === 'locked'
-                ? 'border-gray-200 bg-gray-50/70'
-              : ''
-          }`}
+          className={`transition-all duration-200 hover:shadow-md ${getMasteryCardClass(topic.progress)}`}
         >
           {/* Header row: Title + Level tag + Status */}
           <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
@@ -333,13 +342,11 @@ function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, 
           <div className="mb-3">
             <div className="flex items-center justify-between mb-1">
               <span className="text-xs text-text-secondary font-medium">P(L) — mức thành thạo</span>
-              <span className={`text-xs font-bold ${
-                topic.progress >= 70 ? 'text-success' : topic.progress >= 40 ? 'text-warning' : 'text-danger'
-              }`}>
+              <span className={`text-xs font-bold ${getMasteryTextColor(topic.progress)}`}>
                 {topic.progress}%
               </span>
             </div>
-            <ProgressBar value={topic.progress} color={getProgressBarColor(topic.status)} size="sm" />
+            <ProgressBar value={topic.progress} color={getMasteryBarColor(topic.progress)} size="sm" />
           </div>
 
           <div className="flex justify-end">
