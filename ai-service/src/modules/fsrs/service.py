@@ -285,6 +285,7 @@ class FSRSService:
                 user_id=user_id,
                 date=date,
             )
+            candidates: list[dict] | None = None
             if (
                 _session_needs_replan(
                     refreshed,
@@ -311,6 +312,26 @@ class FSRSService:
                     previous_session=refreshed,
                 )
                 refreshed["_id"] = existing["_id"]
+
+            else:
+                candidates = self.repository.find_session_candidates(
+                    user_id=user_id,
+                    course_id=course_id,
+                )
+                if _session_is_stale_for_candidates(refreshed, candidates):
+                    refreshed = self._build_session_payload(
+                        user_id=user_id,
+                        course_id=course_id,
+                        date=date,
+                        candidates=candidates,
+                        now=now,
+                        daily_limit=daily_limit,
+                        preview_limit=preview_limit,
+                        optional_limit=optional_limit,
+                        completion_stats=completion_stats,
+                        previous_session=refreshed,
+                    )
+                    refreshed["_id"] = existing["_id"]
 
             if refreshed != existing:
                 updated = self.repository.update_study_session(
@@ -539,7 +560,7 @@ class FSRSService:
             "total_backlog": len(candidates),
             "items": items,
             "topic_ids_covered": [item["topic_id"] for item in items],
-            "generated_at": previous_session.get("generated_at", now) if previous_session else now,
+            "generated_at": now,
             "started_at": previous_session.get("started_at", now) if previous_session else now,
             "completed_at": completed_at,
             "ended_at": completed_at,
@@ -805,6 +826,7 @@ def _session_update_payload(session: dict) -> dict:
         "total_backlog": session.get("total_backlog", 0),
         "items": session.get("items", []),
         "topic_ids_covered": session.get("topic_ids_covered", []),
+        "generated_at": session.get("generated_at"),
         "completed_at": session.get("completed_at"),
         "ended_at": session.get("ended_at"),
     }
@@ -902,6 +924,19 @@ def _session_has_blocked_topic(
             return True
         cooldown_until = _cooldown_until(stats.get("last_completed_at"))
         if cooldown_until is not None and cooldown_until > now:
+            return True
+    return False
+
+
+def _session_is_stale_for_candidates(session: dict, candidates: list[dict]) -> bool:
+    """True nếu BKT/FSRS state mới hơn study session đã materialize."""
+    generated_at = _parse_datetime(session.get("generated_at"))
+    if generated_at is None:
+        return bool(candidates)
+
+    for candidate in candidates:
+        updated_at = _parse_datetime(candidate.get("updated_at"))
+        if updated_at is not None and updated_at > generated_at:
             return True
     return False
 

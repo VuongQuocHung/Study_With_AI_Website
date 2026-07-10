@@ -201,6 +201,7 @@ def _topic_doc(
     p_know: float,
     mastery_level: str,
     due_at: datetime | None,
+    updated_at: datetime | None = None,
 ) -> dict:
     return {
         "user_id": "student-1",
@@ -219,6 +220,7 @@ def _topic_doc(
             "last_review_at": None,
             "due_at": due_at,
         },
+        "updated_at": updated_at,
     }
 
 
@@ -297,6 +299,42 @@ def test_study_session_default_limits_are_15_primary_and_5_optional():
     assert sum(1 for item in session.items if item.is_required) == 15
     assert sum(1 for item in session.items if item.is_optional) == 5
     assert all(item.reason == "optional_waiting" for item in session.items if item.is_optional)
+
+
+def test_existing_study_session_replans_when_bkt_state_is_newer(monkeypatch):
+    """Session đã materialize phải refresh P(L) khi BKT cập nhật user_topic_states."""
+    now = datetime(2026, 7, 10, 5, 40, tzinfo=timezone.utc)
+    clock = {"now": now}
+    docs = [
+        _topic_doc(
+            "designpatterns",
+            p_know=0.12,
+            mastery_level="weak",
+            due_at=now,
+            updated_at=now - timedelta(minutes=10),
+        )
+    ]
+    repository = FakeFSRSRepository(docs)
+    service = FSRSService(repository=repository)
+    monkeypatch.setattr(fsrs_service, "_now_utc", lambda: clock["now"])
+
+    first = service.get_or_create_study_session(user_id="student-1", course_id="course-1")
+    assert first.items[0].topic_id == "designpatterns"
+    assert first.items[0].p_mastery == 0.12
+
+    repository.docs[0]["bkt"] = {
+        "p_know": 0.999779,
+        "mastery_level": "excellent",
+    }
+    repository.docs[0]["updated_at"] = now + timedelta(minutes=1)
+    clock["now"] = now + timedelta(minutes=2)
+
+    refreshed = service.get_or_create_study_session(user_id="student-1", course_id="course-1")
+
+    item = next(item for item in refreshed.items if item.topic_id == "designpatterns")
+    assert item.p_mastery == 0.9998
+    assert item.mastery_level == "excellent"
+    assert refreshed.generated_at == clock["now"]
 
 
 def test_mastered_optional_topics_unlock_after_required_round(monkeypatch):

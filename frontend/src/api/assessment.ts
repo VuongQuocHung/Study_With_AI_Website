@@ -595,9 +595,10 @@ export interface TopicQuizResponse {
 }
 
 /**
- * Lấy 50 câu quiz cho một topic, được điều chỉnh theo năng lực BKT của học sinh.
+ * Lấy tối đa 15 câu quiz cho một topic, được điều chỉnh theo năng lực BKT của học sinh.
  * Backend tự tra bảng user_topic_states để xác định mastery_level,
- * sau đó phân phối câu theo quy tắc: ~45 câu đúng bậc + 2–5 câu cao hơn.
+ * sau đó phân phối câu theo quy tắc: weak 12 easy + 3 medium,
+ * average 12 medium + 3 hard, good trở lên 15 hard.
  */
 export async function fetchTopicQuizQuestions(topicId: string): Promise<TopicQuizResponse> {
   const res = await fetch(`${BACKEND_URL}/courses/topics/${topicId}/quiz-questions`, {

@@ -13,7 +13,7 @@ router.post('/exams/:examId/submit', requireAuth, controller.submitExam);
 // FIXME: Route này bị lỗi do controller.recommendTopicToReview chưa được định nghĩa
 // router.get('/:id/recommend-topic', requireAuth, controller.recommendTopicToReview);
 
-// Lấy 50 câu quiz cho một topic theo năng lực BKT
+// Lấy tối đa 15 câu quiz cho một topic theo năng lực BKT
 router.get('/topics/:topicId/quiz-questions', requireAuth, controller.getTopicQuizQuestions);
 // Nộp bài quiz topic
 router.post('/topics/:topicId/quiz-submit', requireAuth, controller.submitTopicQuiz);

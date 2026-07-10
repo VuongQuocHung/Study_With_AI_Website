@@ -595,13 +595,13 @@ module.exports.getExamAttemptDetails = async (req, res) => {
 };
 
 // --- QUIZ THEO NĂNG LỰC ---
-const QUIZ_TOTAL = 50;
+const QUIZ_TOTAL = 15;
 const QUIZ_DISTRIBUTION = {
-  weak:      { easy: 45, medium: 3,  hard: 2 },
-  average:   { easy: 0,  medium: 45, hard: 5 },
-  good:      { easy: 0,  medium: 0,  hard: 50 },
-  very_good: { easy: 0,  medium: 0,  hard: 50 },
-  excellent: { easy: 0,  medium: 0,  hard: 50 },
+  weak:      { easy: 12, medium: 3,  hard: 0 },
+  average:   { easy: 0,  medium: 12, hard: 3 },
+  good:      { easy: 0,  medium: 0,  hard: 15 },
+  very_good: { easy: 0,  medium: 0,  hard: 15 },
+  excellent: { easy: 0,  medium: 0,  hard: 15 },
 };
 
 function sampleN(arr, n) {
@@ -637,7 +637,7 @@ module.exports.getTopicQuizQuestions = async (req, res) => {
 
     const dist = QUIZ_DISTRIBUTION[masteryLevel] || QUIZ_DISTRIBUTION.weak;
 
-    // Sử dụng RAW query để lấy 50 câu (tránh lỗi Mongoose filter)
+    // Sử dụng RAW query để lấy pool câu hỏi theo topic (tránh lỗi Mongoose filter)
     const topicQuestions = await QuizQuestion.collection
       .find({ 
         primary_topic_id: topicId 
@@ -655,24 +655,16 @@ module.exports.getTopicQuizQuestions = async (req, res) => {
     }
 
     let selected = [];
-    const selectedIds = new Set();
 
     for (const diff of ['easy', 'medium', 'hard']) {
       const want = dist[diff] || 0;
       if (want <= 0) continue;
       const sampled = sampleN(topicPool[diff], want);
-      sampled.forEach(q => { selectedIds.add(String(q._id)); selected.push(q); });
+      selected.push(...sampled);
     }
 
-    // Lấy nốt câu thừa trong topic nếu chưa đủ 50 (vd DB phân bố ko đủ)
-    for (const q of topicQuestions) {
-      if (selected.length >= QUIZ_TOTAL) break;
-      if (!selectedIds.has(String(q._id))) {
-        selectedIds.add(String(q._id));
-        selected.push(q);
-      }
-    }
-
+    // Nếu ngân hàng câu hỏi thiếu một mức độ khó, không bù bằng mức khác để giữ đúng phân bổ.
+    selected = selected.slice(0, QUIZ_TOTAL);
     shuffleInPlace(selected);
 
     const formattedQuestions = selected.map((q) => {
@@ -875,7 +867,9 @@ module.exports.submitTopicQuiz = async (req, res) => {
     });
 
     const aiSync = {
-      bkt: false
+      bkt: false,
+      fsrs: false,
+      enrollment: false
     };
 
     if (result.course_id !== 'unknown') {
@@ -891,6 +885,29 @@ module.exports.submitTopicQuiz = async (req, res) => {
         );
         if (!bktResponse.ok) throw new Error(`BKT HTTP ${bktResponse.status}`);
         aiSync.bkt = true;
+
+        try {
+          const fsrsResponse = await fetch(`${AI_SERVICE}/api/v1/fsrs/initialize-from-bkt`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              user_id: result.student_id,
+              course_id: result.course_id
+            }),
+            signal: syncSignal
+          });
+          if (!fsrsResponse.ok) throw new Error(`FSRS HTTP ${fsrsResponse.status}`);
+          aiSync.fsrs = true;
+        } catch (error) {
+          console.error('[AI] Topic quiz FSRS sync failed:', error.message);
+        }
+
+        try {
+          await syncEnrollmentSnapshot(result.student_id, result.course_id);
+          aiSync.enrollment = true;
+        } catch (error) {
+          console.error('[Enrollment] Topic quiz snapshot sync failed:', error.message);
+        }
       } catch (error) {
         console.error('[AI] Topic quiz BKT sync failed:', error.message);
       }

@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 
 // ── Constants ──────────────────────────────────────────────
-const QUIZ_DURATION_SECONDS = 60 * 60; // 60 phút cho 50 câu
+const QUIZ_DURATION_SECONDS = 60 * 60; // 60 phút cho phiên quiz ôn tập
 
 // ── Helpers ────────────────────────────────────────────────
 function formatTime(seconds: number): string {
@@ -373,7 +373,7 @@ export default function StudyQuizPage() {
       <div className="flex flex-col items-center justify-center py-24 text-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
         <p className="text-sm font-semibold text-text-primary">Đang tải câu hỏi quiz...</p>
-        <p className="text-xs text-text-secondary mt-1">Hệ thống đang chọn 50 câu phù hợp với năng lực của bạn</p>
+        <p className="text-xs text-text-secondary mt-1">Hệ thống đang chọn tối đa 15 câu phù hợp với năng lực của bạn</p>
       </div>
     );
   }
