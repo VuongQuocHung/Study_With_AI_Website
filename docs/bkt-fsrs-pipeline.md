@@ -78,17 +78,27 @@ Mỗi document = một cặp (user, topic), khóa duy nhất `{user_id, topic_id
    topic nhận **một observation riêng**.
 3. Câu **bỏ trống** (`selected_option_ids` rỗng) tính như **sai**, nhưng đếm riêng ở
    `skipped_observations`.
-4. Với mỗi topic: nạp state cũ từ `user_topic_states`, cập nhật `p_know`, upsert lại.
+4. Với mỗi topic: nạp state cũ từ `user_topic_states`, cập nhật `p_know` theo batch
+   của attempt hiện tại, upsert lại.
 
-### 3.2. Công thức (`model.py::update_p_know`)
+### 3.2. Công thức (`model.py::update_p_know_batch`)
 
 ```
-Bayes sau một quan sát:
-  ĐÚNG:  posterior = p·(1 − p_slip) / [ p·(1 − p_slip) + (1 − p)·p_guess ]
-  SAI:   posterior = p·p_slip       / [ p·p_slip       + (1 − p)·(1 − p_guess) ]
-Học thêm (transition):
+Likelihood theo toàn bộ batch của topic trong một attempt:
+  P(batch|know)    = tích các P(observation_i|know)
+  P(batch|unknown) = tích các P(observation_i|unknown)
+
+Bayes sau batch:
+  posterior = p·P(batch|know) / [p·P(batch|know) + (1 − p)·P(batch|unknown)]
+
+Học thêm (transition) chỉ áp dụng một lần sau batch:
   p_know_mới = posterior + (1 − posterior)·p_transit
 ```
+
+Guardrail sau batch:
+
+- accuracy `< 20%`: không cho `p_know` tăng.
+- accuracy `< 40%`: không cho nhảy sang `mastery_level` cao hơn.
 
 **Tham số** lấy theo thứ tự ưu tiên (`_resolve_params`): state cũ trong Mongo →
 `topics.bkt_default_params` → mặc định (`p_init=0.2, p_transit=0.25, p_slip=0.08,

@@ -24,7 +24,7 @@ from src.modules.bkt.model import (
     BKTParams,
     is_review_optional_for,
     mastery_level_for,
-    update_p_know,
+    update_p_know_batch,
 )
 from src.modules.bkt.repository import BKTRepository, to_public_id
 from src.modules.bkt.schemas import BKTAttemptResult, BKTTopicUpdate
@@ -36,6 +36,26 @@ class TopicObservation:
 
     is_correct: bool
     is_skipped: bool
+
+
+MASTERY_RANK = {
+    "weak": 0,
+    "average": 1,
+    "good": 2,
+    "very_good": 3,
+    "excellent": 4,
+}
+
+MASTERY_LEVEL_CAPS = {
+    "weak": 0.399999,
+    "average": 0.599999,
+    "good": 0.749999,
+    "very_good": 0.899999,
+    "excellent": 1.0,
+}
+
+NO_INCREASE_ACCURACY_THRESHOLD = 0.2
+NO_LEVEL_UP_ACCURACY_THRESHOLD = 0.4
 
 
 class BKTAttemptProcessor:
@@ -175,14 +195,32 @@ class BKTAttemptProcessor:
         incorrect_count = int(bkt_state.get("incorrect_observations", 0))
         skipped_count = int(bkt_state.get("skipped_observations", 0))
 
+        attempt_correct_count = 0
+        attempt_incorrect_count = 0
+        attempt_skipped_count = 0
         for observation in observations:
-            p_know = update_p_know(p_know, observation.is_correct, params)
             if observation.is_skipped:
                 skipped_count += 1
+                attempt_skipped_count += 1
             elif observation.is_correct:
                 correct_count += 1
+                attempt_correct_count += 1
             else:
                 incorrect_count += 1
+                attempt_incorrect_count += 1
+
+        attempt_total = len(observations)
+        attempt_accuracy = attempt_correct_count / attempt_total if attempt_total else 0.0
+        candidate_p_know = update_p_know_batch(
+            previous_p_know,
+            [observation.is_correct for observation in observations],
+            params,
+        )
+        p_know, guardrail_applied = self._apply_attempt_guardrails(
+            previous_p_know=previous_p_know,
+            candidate_p_know=candidate_p_know,
+            attempt_accuracy=attempt_accuracy,
+        )
 
         num_observations = correct_count + incorrect_count + skipped_count
         mastery_level = mastery_level_for(p_know)
@@ -200,6 +238,14 @@ class BKTAttemptProcessor:
             "correct_observations": correct_count,
             "incorrect_observations": incorrect_count,
             "skipped_observations": skipped_count,
+            "last_attempt_observations": attempt_total,
+            "last_attempt_correct_observations": attempt_correct_count,
+            "last_attempt_incorrect_observations": attempt_incorrect_count,
+            "last_attempt_skipped_observations": attempt_skipped_count,
+            "last_attempt_accuracy": round(attempt_accuracy, 6),
+            "candidate_p_know": round(candidate_p_know, 6),
+            "guardrail_applied": guardrail_applied,
+            "update_mode": "batch_attempt",
         }
 
         self.repository.upsert_user_topic_state(
@@ -229,6 +275,32 @@ class BKTAttemptProcessor:
             is_review_optional=is_review_optional,
             updated_at=updated_at,
         )
+
+    @staticmethod
+    def _apply_attempt_guardrails(
+        *,
+        previous_p_know: float,
+        candidate_p_know: float,
+        attempt_accuracy: float,
+    ) -> tuple[float, bool]:
+        """Chặn mastery tăng bất hợp lý khi attempt hiện tại có accuracy thấp.
+
+        - Dưới 20%: không cho tăng `p_know`.
+        - Dưới 40%: không cho nhảy sang mastery level cao hơn.
+        """
+        if attempt_accuracy < NO_INCREASE_ACCURACY_THRESHOLD:
+            return min(candidate_p_know, previous_p_know), candidate_p_know > previous_p_know
+
+        previous_level = mastery_level_for(previous_p_know)
+        candidate_level = mastery_level_for(candidate_p_know)
+        if (
+            attempt_accuracy < NO_LEVEL_UP_ACCURACY_THRESHOLD
+            and MASTERY_RANK[candidate_level] > MASTERY_RANK[previous_level]
+        ):
+            capped = min(candidate_p_know, MASTERY_LEVEL_CAPS[previous_level])
+            return capped, capped != candidate_p_know
+
+        return candidate_p_know, False
 
     def _resolve_params(self, topic_id: Any, current_state: dict | None) -> BKTParams:
         """Lấy tham số BKT theo thứ tự ưu tiên state cũ → topic (MongoDB) → default."""

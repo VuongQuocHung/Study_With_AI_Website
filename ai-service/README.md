@@ -101,19 +101,23 @@ test độc lập. Mọi thao tác DB gom trong `repository.py`.
 
 ### 1. 🧠 BKT — Bayesian Knowledge Tracing (`modules/bkt`)
 
-Ước lượng xác suất sinh viên đã nắm một topic, `p_know ∈ [0,1]`, cập nhật sau
-*mỗi* câu trả lời bằng 4 tham số của topic (`p_init`, `p_transit`, `p_slip`,
-`p_guess` — lấy từ `topics.bkt_default_params`, fallback về mặc định).
+Ước lượng xác suất sinh viên đã nắm một topic, `p_know ∈ [0,1]`, cập nhật theo
+batch câu trả lời của topic trong một attempt bằng 4 tham số (`p_init`, `p_transit`,
+`p_slip`, `p_guess` — lấy từ `topics.bkt_default_params`, fallback về mặc định).
 
 Công thức (`bkt/model.py`):
 
 ```
-Bayes sau một quan sát:
-  ĐÚNG:  posterior = p·(1-slip) / [ p·(1-slip) + (1-p)·guess ]
-  SAI:   posterior = p·slip     / [ p·slip     + (1-p)·(1-guess) ]
-Học thêm (transition):
+Likelihood theo toàn bộ batch:
+  P(batch|know), P(batch|unknown)
+Bayes sau batch:
+  posterior = p·P(batch|know) / [p·P(batch|know) + (1-p)·P(batch|unknown)]
+Học thêm (transition) một lần sau batch:
   p_know_mới = posterior + (1 - posterior)·transit
 ```
+
+Guardrail: attempt accuracy `< 20%` không được tăng `p_know`; accuracy `< 40%`
+không được tăng `mastery_level`.
 
 Ngưỡng `mastery_level` (`mastery_level_for`):
 
