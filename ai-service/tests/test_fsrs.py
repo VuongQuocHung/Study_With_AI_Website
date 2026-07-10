@@ -322,11 +322,28 @@ def test_existing_study_session_replans_when_bkt_state_is_newer(monkeypatch):
     assert first.items[0].topic_id == "designpatterns"
     assert first.items[0].p_mastery == 0.12
 
+    completed = service.complete_study_session_item(
+        session_id=first.session_id,
+        topic_id="designpatterns",
+        reviewed_at=now,
+    )
+    assert completed.items[0].status == "completed"
+
     repository.docs[0]["bkt"] = {
         "p_know": 0.999779,
         "mastery_level": "excellent",
     }
     repository.docs[0]["updated_at"] = now + timedelta(minutes=1)
+    repository.docs.extend(
+        _topic_doc(
+            f"other-excellent-{i}",
+            p_know=0.95 - i * 0.001,
+            mastery_level="excellent",
+            due_at=None,
+            updated_at=now + timedelta(minutes=1),
+        )
+        for i in range(6)
+    )
     clock["now"] = now + timedelta(minutes=2)
 
     refreshed = service.get_or_create_study_session(user_id="student-1", course_id="course-1")
@@ -334,6 +351,7 @@ def test_existing_study_session_replans_when_bkt_state_is_newer(monkeypatch):
     item = next(item for item in refreshed.items if item.topic_id == "designpatterns")
     assert item.p_mastery == 0.9998
     assert item.mastery_level == "excellent"
+    assert item.status == "completed"
     assert refreshed.generated_at == clock["now"]
 
 

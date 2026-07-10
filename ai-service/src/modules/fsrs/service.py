@@ -534,8 +534,19 @@ class FSRSService:
             completion_stats=completion_stats,
         )
         if previous_session:
-            _carry_completed_items(items, previous_session.get("items", []))
+            previous_items = previous_session.get("items", [])
+            _carry_completed_items(items, previous_items)
+            _append_missing_completed_items(
+                items,
+                previous_items,
+                candidates,
+                self.repository,
+                now,
+                completion_stats,
+            )
         _refresh_items_availability(items, now)
+        for order, item in enumerate(items, start=1):
+            item["order"] = order
 
         available_count = sum(
             1
@@ -967,6 +978,68 @@ def _carry_completed_items(items: list[dict], previous_items: list[dict]) -> Non
         )
         if "next_due_at" in previous:
             item["next_due_at"] = previous["next_due_at"]
+
+
+def _append_missing_completed_items(
+    items: list[dict],
+    previous_items: list[dict],
+    candidates: list[dict],
+    repository: FSRSRepository,
+    now: datetime,
+    completion_stats: dict[str, dict],
+) -> None:
+    """Giữ topic đã làm trong session dù replan không còn chọn topic đó."""
+    selected_topic_ids = {item.get("topic_id") for item in items}
+    candidate_by_topic = {
+        to_public_id(candidate.get("topic_id", "")): candidate
+        for candidate in candidates
+    }
+    course_infos: dict[str, dict] = {}
+    topic_names: dict[str, str] = {}
+
+    for previous in previous_items:
+        topic_id = previous.get("topic_id")
+        if not topic_id or topic_id in selected_topic_ids:
+            continue
+        if previous.get("status") != "completed":
+            continue
+
+        candidate = candidate_by_topic.get(topic_id)
+        if candidate:
+            item = _session_candidate_from_doc(
+                candidate,
+                repository,
+                now,
+                course_infos,
+                topic_names,
+                completion_stats.get(topic_id, {}),
+                settings.FSRS_TOPIC_DAILY_REVIEW_LIMIT,
+            )
+        else:
+            item = dict(previous)
+
+        item["status"] = "completed"
+        item["is_available"] = True
+        item["is_required"] = False
+        item["slot_type"] = previous.get("slot_type", "completed_history")
+        item["completed_at"] = previous.get("completed_at")
+        item["rating"] = previous.get("rating")
+        item["daily_attempts"] = previous.get("daily_attempts", item.get("daily_attempts", 0))
+        item["max_daily_attempts"] = previous.get(
+            "max_daily_attempts",
+            item.get("max_daily_attempts", settings.FSRS_TOPIC_DAILY_REVIEW_LIMIT),
+        )
+        item["daily_limit_reached"] = previous.get(
+            "daily_limit_reached",
+            item["daily_attempts"] >= item["max_daily_attempts"],
+        )
+        if previous.get("cooldown_until") is not None:
+            item["cooldown_until"] = previous.get("cooldown_until")
+        if "next_due_at" in previous:
+            item["next_due_at"] = previous["next_due_at"]
+
+        items.append(item)
+        selected_topic_ids.add(topic_id)
 
 
 def _priority_score(

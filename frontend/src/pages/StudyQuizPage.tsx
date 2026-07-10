@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, ProgressBar } from '../components/ui';
 import { fetchTopicQuizQuestions, submitTopicQuiz } from '../api/assessment';
 import type { TopicQuizResponse } from '../api/assessment';
@@ -254,6 +254,8 @@ function ResultScreen({ quiz, answers, timeTaken, onRetry, onBack }: ResultScree
 export default function StudyQuizPage() {
   const { topicId } = useParams<{ topicId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const sessionId = searchParams.get('session_id');
 
   const [quizData, setQuizData] = useState<TopicQuizResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -343,6 +345,7 @@ export default function StudyQuizPage() {
         score: (correctCount / quizData.questions.length) * 10,
         totalQuestions: quizData.questions.length,
         correctCount,
+        sessionId: sessionId || undefined,
         answers: formattedAnswers,
         startedAt: new Date(startTimeRef.current).toISOString(),
         durationMs: elapsed * 1000

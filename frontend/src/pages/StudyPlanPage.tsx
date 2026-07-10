@@ -63,26 +63,24 @@ function getActionButton(topic: StudyTopic, onStart: () => void, isOpen: boolean
   if (topic.status === 'completed') {
     return (
       <Button
-        variant="ghost"
+        variant="outline"
         size="sm"
-        disabled
-        className="!text-success !bg-success/10 !cursor-default !opacity-100"
+        icon={<CheckCircle2 className="h-4 w-4" />}
+        onClick={onStart}
       >
-        <CheckCircle2 className="h-4 w-4" />
-        Đã chắc
+        {isOpen ? 'Ẩn lựa chọn' : 'Ôn thêm / Quiz'}
       </Button>
     );
   }
   if (topic.status === 'locked') {
     return (
       <Button
-        variant="ghost"
+        variant="outline"
         size="sm"
-        disabled
-        className="!text-text-secondary !bg-gray-100 !cursor-not-allowed !opacity-100"
+        icon={<Lock className="h-4 w-4" />}
+        onClick={onStart}
       >
-        <Lock className="h-4 w-4" />
-        Chưa tới hạn
+        {isOpen ? 'Ẩn lựa chọn' : 'Làm quiz'}
       </Button>
     );
   }
@@ -182,14 +180,30 @@ interface TimelineNodeProps {
   onOpenActivity: (mode: ActivityMode) => void;
 }
 
-function ActivityChoices({ onOpenActivity, topicId }: { onOpenActivity: (mode: ActivityMode) => void; topicId: string }) {
+function ActivityChoices({
+  onOpenActivity,
+  topicId,
+  sessionId,
+  isLocked,
+}: {
+  onOpenActivity: (mode: ActivityMode) => void;
+  topicId: string;
+  sessionId?: string | null;
+  isLocked?: boolean;
+}) {
   const navigate = useNavigate();
+  const quizSessionId = isLocked ? null : sessionId;
+  const quizPath = quizSessionId
+    ? `/study-quiz/${topicId}?session_id=${encodeURIComponent(quizSessionId)}`
+    : `/study-quiz/${topicId}`;
+  const lockedChoiceClass = isLocked ? 'opacity-50 cursor-not-allowed hover:translate-y-0 hover:shadow-none' : '';
   return (
     <div className="mt-4 grid gap-3 md:grid-cols-3">
       <button
         type="button"
+        disabled={isLocked}
         onClick={() => onOpenActivity('theory')}
-        className="group flex min-h-[104px] flex-col justify-between rounded-xl border border-primary/15 bg-primary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        className={`group flex min-h-[104px] flex-col justify-between rounded-xl border border-primary/15 bg-primary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${lockedChoiceClass}`}
       >
         <span className="flex items-center justify-between gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-primary shadow-sm">
@@ -205,8 +219,9 @@ function ActivityChoices({ onOpenActivity, topicId }: { onOpenActivity: (mode: A
 
       <button
         type="button"
+        disabled={isLocked}
         onClick={() => onOpenActivity('flashcard')}
-        className="group flex min-h-[104px] flex-col justify-between rounded-xl border border-secondary/15 bg-secondary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-secondary/40 hover:bg-secondary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30"
+        className={`group flex min-h-[104px] flex-col justify-between rounded-xl border border-secondary/15 bg-secondary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-secondary/40 hover:bg-secondary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30 ${lockedChoiceClass}`}
       >
         <span className="flex items-center justify-between gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-secondary shadow-sm">
@@ -222,7 +237,7 @@ function ActivityChoices({ onOpenActivity, topicId }: { onOpenActivity: (mode: A
 
       <button
         type="button"
-        onClick={() => navigate(`/study-quiz/${topicId}`)}
+        onClick={() => navigate(quizPath)}
         className="group flex min-h-[104px] flex-col justify-between rounded-xl border border-success/15 bg-success/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-success/40 hover:bg-success/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success/30"
       >
         <span className="flex items-center justify-between gap-3">
@@ -331,7 +346,14 @@ function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, 
             {getActionButton(topic, onStart, isActivityOpen)}
           </div>
 
-          {isActivityOpen && <ActivityChoices onOpenActivity={onOpenActivity} topicId={topic.id} />}
+          {isActivityOpen && (
+            <ActivityChoices
+              onOpenActivity={onOpenActivity}
+              topicId={topic.id}
+              sessionId={topic.sessionId}
+              isLocked={topic.status === 'locked'}
+            />
+          )}
         </Card>
       </div>
     </div>
