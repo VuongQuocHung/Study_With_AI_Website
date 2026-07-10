@@ -1,5 +1,6 @@
 # AI Learning Platform - Evaluation Plan & Metrics (RAG Chatbot)
 
+> One-sentence summary: Unreliable RAG answers → a measurable evaluation harness (quality, safety, cost targets) for the student "Review & Revise" assistant.
 
 ## 1. Evaluation Scope
 
@@ -47,8 +48,30 @@ A snapshot has been exported to
 | Total chunks | 10,610 |
 | Parent chunks (LLM context) | 2,535 |
 | Child chunks (retrieval units) | 8,075 |
-| Indexed documents | 6 files / 5 subjects (DSA has 2 textbooks) |
+| Indexed documents | 6 files / 5 subjects (DSA has 2 textbooks) ⚠️ |
 | Chunking configuration | parent=2000, child=500, overlap=100 characters |
+
+> ⚠️ The indexed count reflects **what is actually in the index**, which is
+> narrower than the raw `data/` directory. See **Known Data Issues** below.
+
+### Known Data Issues (Stage 1 Findings)
+
+Freezing the corpus surfaced two data-quality gaps. They are **blindspots, not
+blockers** — later stages remain valid as long as every retrieval, abstention,
+and per-subject metric is interpreted knowing the corpus is *incomplete* and
+*partially mislabeled*.
+
+| # | Issue | Impact on evaluation |
+|:-:|-------|----------------------|
+| 1 | **Unindexed document.** `Introduction to Java Programming...md` exists in the raw `data/` folder but was never ingested into the BM25 / Qdrant index. The frozen snapshot covers 6 indexed files, while the raw source set is larger. | Java questions may be unanswerable **because of an ingestion gap, not a true corpus gap**. Such cases must **not** be scored as correct abstention until the document is re-indexed or Java is explicitly declared out of scope. |
+| 2 | **Missing metadata.** 10 chunks carry `subject: "Unknown"` and multiple chunks have empty `topics: []`, caused by gaps in the LLM metadata-enrichment step. | Subject-filtered retrieval and per-subject metric breakdowns will silently drop or misattribute these chunks. Gold labeling (Step 2) must not rely on `subject` / `topics` for the affected chunks. |
+
+**Action items before Step 2 (gold seed):**
+
+- Decide to either (a) re-index the Java textbook or (b) mark Java as
+  out-of-scope, then update the corpus counts in the table above accordingly.
+- Backfill or explicitly flag the 10 `Unknown`-subject chunks and the
+  empty-`topics` chunks so per-subject slicing is trustworthy.
 
 
 ## 2. Evaluation Framework - Three Metric Categories
@@ -121,7 +144,7 @@ The **Reference** column:
 | Step | Description | Status |
 |:----:|-------------|:------:|
 | **0** | Define scope, metrics, and targets  | ✅ |
-| **1** | **Freeze the corpus/chunk snapshot** for retrieval labeling | ✅ (`eval/data/corpus_snapshot.jsonl`) |
+| **1** | **Freeze the corpus/chunk snapshot** for retrieval labeling. Surfaced 2 data blindspots — see [§1 Known Data Issues](#known-data-issues-stage-1-findings) | ✅ (`eval/data/corpus_snapshot.jsonl`) |
 | 2 | Build a manual **gold seed set** (~30–60 questions covering all five subjects and edge cases) | ⏳ |
 | 3 | Expand coverage using **RAGAS Testset Generator** (silver data) followed by human filtering | ⏳ |
 | 4 | Evaluate **retrieval only** (Hit Rate / Recall / MRR / nDCG) using gold labels | ⏳ |
