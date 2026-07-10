@@ -2,6 +2,9 @@ FROM python:3.12-slim AS runtime
 
 WORKDIR /app
 
+ARG APP_UID=1000
+ARG APP_GID=1000
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -18,8 +21,8 @@ RUN pip install --upgrade pip \
 # container khởi động. Tải sẵn vào image để không phụ thuộc mạng lúc start.
 RUN python -m nltk.downloader -d "$NLTK_DATA" punkt punkt_tab
 
-RUN groupadd --system app \
-    && useradd --system --gid app --create-home app
+RUN groupadd --gid "$APP_GID" app \
+    && useradd --uid "$APP_UID" --gid app --create-home app
 
 COPY --chown=app:app . .
 

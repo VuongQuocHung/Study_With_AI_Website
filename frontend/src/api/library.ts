@@ -1,4 +1,5 @@
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
+import { BACKEND_URL } from '../config';
+
 const DOCUMENT_CACHE_PREFIX = 'library_documents:';
 const COURSES_CACHE_KEY = 'library_courses';
 const LIBRARY_CACHE_TTL_MS = 15 * 60 * 1000;

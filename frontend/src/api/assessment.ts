@@ -1,9 +1,10 @@
+import { API_BASE_URL, BACKEND_URL } from '../config';
+
 // ============================================================
 // API Client — Assessment & BKT (ai-service backend)
 // ============================================================
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001';
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
+const API_BASE = API_BASE_URL;
 const STUDENT_ID_KEY = 'student_id';
 const STUDY_PLAN_CACHE_PREFIX = 'study_plan:';
 const STUDY_PLAN_CACHE_TTL_MS = 15 * 60 * 1000;

@@ -1,10 +1,11 @@
 import { getOrCreateStudentId } from './assessment';
+import { API_BASE_URL } from '../config';
 
 // ============================================================
 // API Client — Content generation (RAGEngine.create_study_package)
 // ============================================================
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE = API_BASE_URL;
 
 // ── Khớp StudyPackage / Quiz / Question / Flashcard / ReviewSession
 //    trong ai-service/src/modules/content/models/schemas.py ──

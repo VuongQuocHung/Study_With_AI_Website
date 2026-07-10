@@ -3,15 +3,15 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-      args:
-        VITE_API_BASE_URL: http://localhost:8001
-        VITE_BACKEND_URL: http://localhost:8000
+    environment:
+      VITE_API_BASE_URL: /ai
+      VITE_BACKEND_URL: /backend
     container_name: c2-frontend
     ports:
       - "5173:80"
     depends_on:
       backend:
-        condition: service_started
+        condition: service_healthy
       ai-service:
         condition: service_healthy
     restart: unless-stopped

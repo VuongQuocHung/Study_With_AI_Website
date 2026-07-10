@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Badge, Button, Tag } from '../components/ui';
 import { SUBJECTS } from '../data/quizData';
+import { BACKEND_URL } from '../config';
 import {
   Clock,
   FileQuestion,
@@ -10,7 +11,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 const COURSE_LIST_CACHE_KEY = 'subject_courses:list';
 const COURSE_LIST_CACHE_TTL_MS = 15 * 60 * 1000;
 

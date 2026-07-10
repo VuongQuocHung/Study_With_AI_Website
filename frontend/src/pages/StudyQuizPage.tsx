@@ -300,10 +300,13 @@ export default function StudyQuizPage() {
   const [timeLeft, setTimeLeft] = useState(QUIZ_DURATION_SECONDS);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submittingQuiz, setSubmittingQuiz] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [timeTaken, setTimeTaken] = useState(0);
   const [retryAvailableAt, setRetryAvailableAt] = useState<string | null>(null);
 
   const startTimeRef = useRef<number>(Date.now());
+  const submittingRef = useRef(false);
 
   function handleQuizError(err: Error) {
     if (err instanceof TopicQuizCooldownError) {
@@ -337,14 +340,14 @@ export default function StudyQuizPage() {
   }, [topicId]);
 
   useEffect(() => {
-    if (submitted || loading || !quizData) return;
+    if (submitted || submittingQuiz || submitError || loading || !quizData) return;
     if (timeLeft <= 0) {
       handleSubmitInternal();
       return;
     }
     const timer = setInterval(() => setTimeLeft((t) => Math.max(0, t - 1)), 1000);
     return () => clearInterval(timer);
-  }, [timeLeft, submitted, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [timeLeft, submitted, submittingQuiz, submitError, loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectAnswer = useCallback((label: string) => {
     setAnswers((prev) => ({ ...prev, [currentQuestion]: label }));
@@ -359,16 +362,18 @@ export default function StudyQuizPage() {
     });
   }, [currentQuestion]);
 
-  function handleSubmitInternal() {
+  async function handleSubmitInternal() {
+    if (submittingRef.current || !quizData || !topicId) return;
+    submittingRef.current = true;
+
     const elapsed = Math.round((Date.now() - startTimeRef.current) / 1000);
     setTimeTaken(elapsed);
     setShowSubmitModal(false);
-    setSubmitted(true);
+    setSubmitError(null);
+    setSubmittingQuiz(true);
     setRetryAvailableAt(new Date(Date.now() + QUIZ_RETRY_COOLDOWN_MINUTES * 60 * 1000).toISOString());
-    window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    // API Submit
-    if (quizData && topicId) {
+    try {
       let correctCount = 0;
       const formattedAnswers = quizData.questions.map((q, i) => {
         const selected = answers[i];
@@ -384,7 +389,7 @@ export default function StudyQuizPage() {
         };
       });
 
-      submitTopicQuiz(topicId, {
+      const data = await submitTopicQuiz(topicId, {
         courseId: 'dsa', // Fallback, would be better to fetch this from somewhere
         score: (correctCount / quizData.questions.length) * 10,
         totalQuestions: quizData.questions.length,
@@ -393,16 +398,20 @@ export default function StudyQuizPage() {
         answers: formattedAnswers,
         startedAt: new Date(startTimeRef.current).toISOString(),
         durationMs: elapsed * 1000
-      })
-        .then((data) => {
-          if (data?.quiz_cooldown_until) setRetryAvailableAt(data.quiz_cooldown_until);
-        })
-        .catch((err) => {
-          if (err instanceof TopicQuizCooldownError) {
-            setRetryAvailableAt(err.cooldownUntil);
-          }
-          console.error("Lỗi khi lưu bài quiz:", err);
-        });
+      });
+
+      if (data?.quiz_cooldown_until) setRetryAvailableAt(data.quiz_cooldown_until);
+      setSubmitted(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      if (err instanceof TopicQuizCooldownError) {
+        setRetryAvailableAt(err.cooldownUntil);
+      }
+      console.error("Lỗi khi lưu bài quiz:", err);
+      setSubmitError(err instanceof Error ? err.message : 'Không lưu được kết quả quiz');
+    } finally {
+      setSubmittingQuiz(false);
+      submittingRef.current = false;
     }
   }
 
@@ -416,6 +425,7 @@ export default function StudyQuizPage() {
     setTimeLeft(QUIZ_DURATION_SECONDS);
     setSubmitted(false);
     setTimeTaken(0);
+    setSubmitError(null);
     setLoading(true);
     setLoadError(null);
     setRetryAvailableAt(null);
@@ -502,6 +512,18 @@ export default function StudyQuizPage() {
 
   return (
     <div className="mx-auto max-w-3xl pb-8">
+      {submittingQuiz && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6 text-center shadow-2xl">
+            <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-primary" />
+            <h2 className="text-base font-bold text-text-primary">Đang lưu kết quả</h2>
+            <p className="mt-1 text-sm text-text-secondary">
+              Hệ thống đang cập nhật BKT và làm mới dữ liệu lộ trình.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* ── STICKY HEADER ── */}
       <div className="sticky top-0 z-20 -mx-6 -mt-6 mb-6 border-b border-border bg-surface/95 px-6 py-4 shadow-sm backdrop-blur-sm">
         <div className="flex flex-wrap items-center gap-4">
@@ -621,6 +643,22 @@ export default function StudyQuizPage() {
         )}
       </div>
 
+      {submitError && (
+        <div className="mt-4 rounded-xl border border-danger/20 bg-danger/5 p-4 text-sm text-danger">
+          <p className="font-semibold">Chưa lưu được kết quả quiz.</p>
+          <p className="mt-1 text-xs text-text-secondary">{submitError}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            icon={<Send className="h-3.5 w-3.5" />}
+            onClick={handleSubmitInternal}
+          >
+            Thử nộp lại
+          </Button>
+        </div>
+      )}
+
       {/* ── QUESTION GRID ── */}
       <div className="mt-8 rounded-2xl border border-border bg-surface p-5 shadow-sm">
         <div className="mb-3 flex items-center justify-between">
@@ -720,8 +758,8 @@ export default function StudyQuizPage() {
             )}
 
             <div className="flex items-center justify-end gap-3">
-              <Button variant="ghost" onClick={() => setShowSubmitModal(false)}>Tiếp tục làm bài</Button>
-              <Button variant="primary" icon={<Send className="h-4 w-4" />} onClick={handleSubmitInternal}>Nộp bài ngay</Button>
+              <Button variant="ghost" onClick={() => setShowSubmitModal(false)} disabled={submittingQuiz}>Tiếp tục làm bài</Button>
+              <Button variant="primary" icon={<Send className="h-4 w-4" />} onClick={handleSubmitInternal} disabled={submittingQuiz}>Nộp bài ngay</Button>
             </div>
           </div>
         </div>
