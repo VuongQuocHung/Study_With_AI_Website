@@ -2,10 +2,11 @@
 // Lesson shapes — dựng từ StudyPackage thật do AI sinh
 // ============================================================
 // Trước đây là 1 bài học mock cố định ("SQL JOIN"); giờ LessonPage gọi
-// api/content.ts::generateStudyPackage(topicId) rồi adapt sang các shape
-// dưới đây cho TheoryStep/FlashcardStep/QuizStep hiển thị.
+// api/content.ts::generateStudyMaterials(topicId) rồi adapt sang các shape
+// dưới đây cho TheoryStep/FlashcardStep hiển thị. Adapter full StudyPackage
+// vẫn được giữ lại cho luồng quiz sau này.
 
-import type { StudyPackage } from '../api/content';
+import type { StudyMaterials, StudyPackage } from '../api/content';
 
 export interface Flashcard {
   id: string;
@@ -34,6 +35,11 @@ export interface AdaptedLesson {
   quizQuestions: QuizQuestion[];
 }
 
+export interface AdaptedStudyMaterials {
+  theoryContent: string;
+  flashcards: Flashcard[];
+}
+
 const ANSWER_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 /** Chuyển StudyPackage (backend) sang shape mà các Step component đang dùng. */
@@ -51,6 +57,17 @@ export function adaptStudyPackage(pkg: StudyPackage): AdaptedLesson {
       options: q.options.map((text, j) => ({ label: ANSWER_LABELS[j] ?? String(j), text })),
       correctAnswer: ANSWER_LABELS[q.correct_index] ?? 'A',
       explanation: q.explanation,
+    })),
+  };
+}
+
+export function adaptStudyMaterials(materials: StudyMaterials): AdaptedStudyMaterials {
+  return {
+    theoryContent: materials.study_notes,
+    flashcards: materials.flashcards.map((fc, i) => ({
+      id: `fc-${i}`,
+      front: fc.front,
+      back: fc.back,
     })),
   };
 }

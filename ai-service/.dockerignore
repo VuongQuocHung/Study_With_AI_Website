@@ -9,6 +9,8 @@ __pycache__
 .env.*
 !.env.example
 tests
+# PDF/DOCX nguồn (~46MB), chỉ dùng khi ingest thủ công, không đọc lúc chạy.
+raw_data
 .DS_Store
 Dockerfile
 .dockerignore

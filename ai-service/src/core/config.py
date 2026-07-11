@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     FSRS_REQUEST_RETENTION: float = 0.9
     FSRS_MAX_INTERVAL_DAYS: int = 365
     FSRS_AVERAGE_INIT_DELAY_HOURS: int = 4
+    FSRS_STUDY_SESSION_DAILY_LIMIT: int = 15
+    FSRS_STUDY_SESSION_PREVIEW_LIMIT: int = 15
+    FSRS_STUDY_SESSION_OPTIONAL_LIMIT: int = 5
+    FSRS_TOPIC_DAILY_REVIEW_LIMIT: int = 5
+    FSRS_TOPIC_REVIEW_COOLDOWN_MINUTES: int = 30
 
     model_config = {"env_file": ".env", "extra": "ignore"}
 

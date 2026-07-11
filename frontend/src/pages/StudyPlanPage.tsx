@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, ProgressBar, CollapsibleFolder } from '../components/ui';
-import { buildStudyPlanFromApi } from '../data/studyPlanData';
+import { buildStudyPlanFromApi, buildStudyPlanFromSession } from '../data/studyPlanData';
 import type { StudyTopic, TopicLevel, TopicStatus, StudyPlan } from '../data/studyPlanData';
-import { fetchStudyPlan } from '../api/assessment';
+import { fetchStudyPlan, fetchStudySession } from '../api/assessment';
 import {
   Sparkles, ArrowRight,
   CheckCircle2, BookOpen, Filter, ArrowUpDown,
-  Play, RotateCcw, Loader2, AlertCircle
+  Play, RotateCcw, Loader2, AlertCircle, Layers, Lock, Clock
 } from 'lucide-react';
 
 // ============================================================
@@ -15,6 +15,7 @@ import {
 // ============================================================
 type FilterTab = 'all' | 'available' | 'completed';
 type SortOption = 'priority' | 'alphabetical' | 'mastery';
+type ActivityMode = 'theory' | 'flashcard';
 
 const filterTabs: { key: FilterTab; label: string }[] = [
   { key: 'all', label: 'Tất cả' },
@@ -41,6 +42,11 @@ const statusConfig: Record<TopicStatus, { label: string; icon: React.ReactNode; 
     icon: <Play className="h-3.5 w-3.5" />,
     color: 'text-secondary',
   },
+  'locked': {
+    label: 'Chưa tới hạn',
+    icon: <Lock className="h-3.5 w-3.5" />,
+    color: 'text-text-secondary',
+  },
   'completed': {
     label: 'Đã chắc',
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
@@ -48,33 +54,77 @@ const statusConfig: Record<TopicStatus, { label: string; icon: React.ReactNode; 
   },
 };
 
-function getProgressBarColor(status: TopicStatus): string {
-  return status === 'completed' ? 'bg-success' : 'bg-primary';
+const MASTERY_GREEN_THRESHOLD = 80;
+
+function isHighMastery(progress: number): boolean {
+  return progress >= MASTERY_GREEN_THRESHOLD;
 }
 
-function getActionButton(topic: StudyTopic, onStart: () => void) {
+function getMasteryTextColor(progress: number): string {
+  return isHighMastery(progress) ? 'text-success' : 'text-danger';
+}
+
+function getMasteryBarColor(progress: number): string {
+  return isHighMastery(progress) ? 'bg-success' : 'bg-danger';
+}
+
+function getMasteryCardClass(progress: number): string {
+  return isHighMastery(progress)
+    ? 'border-success/20 bg-success/[0.02]'
+    : 'border-danger/20 bg-danger/[0.02]';
+}
+
+function getActiveQuizCooldownUntil(topic: StudyTopic, nowMs: number): string | null {
+  if (!topic.quizCooldownUntil) return null;
+  const cooldownMs = new Date(topic.quizCooldownUntil).getTime();
+  if (!Number.isFinite(cooldownMs) || cooldownMs <= nowMs) return null;
+  return topic.quizCooldownUntil;
+}
+
+function formatUnlockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getActionButton(topic: StudyTopic, onStart: () => void, isOpen: boolean) {
   if (topic.status === 'completed') {
     return (
       <Button
-        variant="ghost"
+        variant="outline"
         size="sm"
-        disabled
-        className="!text-success !bg-success/10 !cursor-default !opacity-100"
+        icon={<CheckCircle2 className="h-4 w-4" />}
+        onClick={onStart}
       >
-        <CheckCircle2 className="h-4 w-4" />
-        Đã chắc
+        {isOpen ? 'Ẩn lựa chọn' : 'Ôn thêm / Quiz'}
+      </Button>
+    );
+  }
+  if (topic.status === 'locked') {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        icon={<Lock className="h-4 w-4" />}
+        onClick={onStart}
+      >
+        {isOpen ? 'Ẩn lựa chọn' : 'Làm quiz'}
       </Button>
     );
   }
   return (
     <Button variant="primary" size="sm" icon={<BookOpen className="h-4 w-4" />} onClick={onStart}>
-      {topic.isStale ? 'Ôn lại →' : 'Bắt đầu ôn tập →'}
+      {isOpen ? 'Ẩn lựa chọn' : topic.isStale ? 'Ôn lại →' : 'Bắt đầu ôn tập →'}
     </Button>
   );
 }
 
-function filterTopics(topics: StudyTopic[], filter: FilterTab): StudyTopic[] {
+function filterTopics(topics: StudyTopic[], filter: FilterTab, nowMs: number): StudyTopic[] {
   if (filter === 'all') return topics;
+  if (filter === 'available') {
+    return topics.filter((t) => t.status === 'available' || Boolean(getActiveQuizCooldownUntil(t, nowMs)));
+  }
   return topics.filter((t) => t.status === filter);
 }
 
@@ -94,13 +144,14 @@ function sortTopics(topics: StudyTopic[], sort: SortOption): StudyTopic[] {
 // Sidebar TOC Component (Sticky, desktop only)
 // ============================================================
 interface SidebarTOCProps {
-  courses: { name: string; available: number; completed: number }[];
+  courses: { name: string; available: number; locked: number; completed: number }[];
   onCourseClick: (name: string) => void;
 }
 
 function SidebarTOC({ courses, onCourseClick }: SidebarTOCProps) {
   const statusDotColor: Record<TopicStatus, string> = {
     'available': 'bg-secondary',
+    'locked': 'bg-gray-300',
     'completed': 'bg-success',
   };
 
@@ -134,7 +185,7 @@ function SidebarTOC({ courses, onCourseClick }: SidebarTOCProps) {
               Trạng thái
             </p>
             <div className="space-y-1.5">
-              {(['completed', 'available'] as TopicStatus[]).map((s) => (
+              {(['available', 'locked', 'completed'] as TopicStatus[]).map((s) => (
                 <div key={s} className="flex items-center gap-2 text-xs text-text-secondary">
                   <span className={`h-2 w-2 rounded-full ${statusDotColor[s]}`} />
                   {statusConfig[s].label}
@@ -157,10 +208,104 @@ interface TimelineNodeProps {
   visible: boolean;
   index: number;
   onStart: () => void;
+  isActivityOpen: boolean;
+  onOpenActivity: (mode: ActivityMode) => void;
+  nowMs: number;
 }
 
-function TimelineNode({ topic, isLast, visible, index, onStart }: TimelineNodeProps) {
+function ActivityChoices({
+  onOpenActivity,
+  topicId,
+  sessionId,
+  isLocked,
+  quizCooldownUntil,
+  nowMs,
+}: {
+  onOpenActivity: (mode: ActivityMode) => void;
+  topicId: string;
+  sessionId?: string | null;
+  isLocked?: boolean;
+  quizCooldownUntil?: string | null;
+  nowMs: number;
+}) {
+  const navigate = useNavigate();
+  const quizSessionId = isLocked ? null : sessionId;
+  const quizPath = quizSessionId
+    ? `/study-quiz/${topicId}?session_id=${encodeURIComponent(quizSessionId)}`
+    : `/study-quiz/${topicId}`;
+  const lockedChoiceClass = isLocked ? 'opacity-50 cursor-not-allowed hover:translate-y-0 hover:shadow-none' : '';
+  const cooldownMs = quizCooldownUntil ? new Date(quizCooldownUntil).getTime() : NaN;
+  const isQuizCoolingDown = Number.isFinite(cooldownMs) && cooldownMs > nowMs;
+  const quizCooldownClass = isQuizCoolingDown ? 'opacity-60 cursor-not-allowed hover:translate-y-0 hover:shadow-none' : '';
+  return (
+    <div className="mt-4 grid gap-3 md:grid-cols-3">
+      <button
+        type="button"
+        disabled={isLocked}
+        onClick={() => onOpenActivity('theory')}
+        className={`group flex min-h-[104px] flex-col justify-between rounded-xl border border-primary/15 bg-primary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${lockedChoiceClass}`}
+      >
+        <span className="flex items-center justify-between gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-primary shadow-sm">
+            <BookOpen className="h-4.5 w-4.5" />
+          </span>
+          <ArrowRight className="h-4 w-4 text-primary opacity-60 transition-transform group-hover:translate-x-0.5" />
+        </span>
+        <span>
+          <span className="block text-sm font-bold text-text-primary">Ôn tập lý thuyết</span>
+          <span className="mt-1 block text-xs leading-relaxed text-text-secondary">Bài học trọng tâm</span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        disabled={isLocked}
+        onClick={() => onOpenActivity('flashcard')}
+        className={`group flex min-h-[104px] flex-col justify-between rounded-xl border border-secondary/15 bg-secondary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-secondary/40 hover:bg-secondary/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30 ${lockedChoiceClass}`}
+      >
+        <span className="flex items-center justify-between gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-secondary shadow-sm">
+            <Layers className="h-4.5 w-4.5" />
+          </span>
+          <ArrowRight className="h-4 w-4 text-secondary opacity-60 transition-transform group-hover:translate-x-0.5" />
+        </span>
+        <span>
+          <span className="block text-sm font-bold text-text-primary">Flashcard</span>
+          <span className="mt-1 block text-xs leading-relaxed text-text-secondary">Ghi nhớ nhanh</span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        disabled={isQuizCoolingDown}
+        onClick={() => navigate(quizPath)}
+        className={`group flex min-h-[104px] flex-col justify-between rounded-xl border border-success/15 bg-success/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-success/40 hover:bg-success/10 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success/30 ${quizCooldownClass}`}
+      >
+        <span className="flex items-center justify-between gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-success shadow-sm">
+            {isQuizCoolingDown ? <Clock className="h-4.5 w-4.5" /> : <AlertCircle className="h-4.5 w-4.5" />}
+          </span>
+          <ArrowRight className="h-4 w-4 text-success opacity-60 transition-transform group-hover:translate-x-0.5" />
+        </span>
+        <span>
+          <span className="block text-sm font-bold text-text-primary">
+            {isQuizCoolingDown ? 'Quiz đang chờ' : 'Quiz'}
+          </span>
+          <span className="mt-1 block text-xs leading-relaxed text-text-secondary">
+            {isQuizCoolingDown && quizCooldownUntil
+              ? `Mở lại ${formatUnlockTime(quizCooldownUntil)}`
+              : 'Kiểm tra nhanh'}
+          </span>
+        </span>
+      </button>
+
+    </div>
+  );
+}
+
+function TimelineNode({ topic, isLast, visible, index, onStart, isActivityOpen, onOpenActivity, nowMs }: TimelineNodeProps) {
   const statusInfo = statusConfig[topic.status];
+  const activeQuizCooldownUntil = getActiveQuizCooldownUntil(topic, nowMs);
 
   return (
     <div
@@ -191,11 +336,7 @@ function TimelineNode({ topic, isLast, visible, index, onStart }: TimelineNodePr
       <div className="flex-1 pb-8">
         <Card
           padding="md"
-          className={`transition-all duration-200 hover:shadow-md ${
-            topic.status === 'completed' && !topic.isStale
-              ? 'border-success/20 bg-success/[0.02]'
-              : ''
-          }`}
+          className={`transition-all duration-200 hover:shadow-md ${getMasteryCardClass(topic.progress)}`}
         >
           {/* Header row: Title + Level tag + Status */}
           <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
@@ -210,6 +351,11 @@ function TimelineNode({ topic, isLast, visible, index, onStart }: TimelineNodePr
               {topic.isStale && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-warning/20 bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning">
                   <AlertCircle className="h-3 w-3" /> Lâu chưa ôn
+                </span>
+              )}
+              {activeQuizCooldownUntil && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-warning/20 bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning">
+                  <Clock className="h-3 w-3" /> Quiz lại lúc {formatUnlockTime(activeQuizCooldownUntil)}
                 </span>
               )}
             </div>
@@ -227,25 +373,34 @@ function TimelineNode({ topic, isLast, visible, index, onStart }: TimelineNodePr
           {/* Info row */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary mb-3">
             <span>{topic.dateLabel}</span>
-            <span>📖 1 bài + 10 flashcard + 10 mini quiz (AI sinh khi bắt đầu)</span>
+            <span>📖 1 bài + 10 flashcard (AI sinh khi chọn)</span>
           </div>
 
           {/* Progress bar */}
           <div className="mb-3">
             <div className="flex items-center justify-between mb-1">
               <span className="text-xs text-text-secondary font-medium">P(L) — mức thành thạo</span>
-              <span className={`text-xs font-bold ${
-                topic.progress >= 70 ? 'text-success' : topic.progress >= 40 ? 'text-warning' : 'text-danger'
-              }`}>
+              <span className={`text-xs font-bold ${getMasteryTextColor(topic.progress)}`}>
                 {topic.progress}%
               </span>
             </div>
-            <ProgressBar value={topic.progress} color={getProgressBarColor(topic.status)} size="sm" />
+            <ProgressBar value={topic.progress} color={getMasteryBarColor(topic.progress)} size="sm" />
           </div>
 
           <div className="flex justify-end">
-            {getActionButton(topic, onStart)}
+            {getActionButton(topic, onStart, isActivityOpen)}
           </div>
+
+          {isActivityOpen && (
+            <ActivityChoices
+              onOpenActivity={onOpenActivity}
+              topicId={topic.id}
+              sessionId={topic.sessionId}
+              isLocked={topic.status === 'locked'}
+              quizCooldownUntil={activeQuizCooldownUntil}
+              nowMs={nowMs}
+            />
+          )}
         </Card>
       </div>
     </div>
@@ -264,6 +419,8 @@ export default function StudyPlanPage() {
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [sortBy, setSortBy] = useState<SortOption>('priority');
   const [showSortDropdown, setShowSortDropdown] = useState(false);
+  const [activityTopicId, setActivityTopicId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(Date.now());
   
   // State for accordion
   const [expandedCourses, setExpandedCourses] = useState<Set<string>>(new Set());
@@ -273,17 +430,44 @@ export default function StudyPlanPage() {
   // ── Tải lộ trình thật từ BKT + FSRS ──
   useEffect(() => {
     let cancelled = false;
-    fetchStudyPlan()
-      .then((res) => { if (!cancelled) setPlan(buildStudyPlanFromApi(res)); })
-      .catch((err: Error) => { if (!cancelled) setError(err.message); })
+
+    fetchStudySession()
+      .then((res) => {
+        if (cancelled) return;
+        setPlan(buildStudyPlanFromSession(res));
+        setError(null);
+      })
+      .catch(() => fetchStudyPlan()
+        .then((res) => {
+          if (cancelled) return;
+          setPlan(buildStudyPlanFromApi(res));
+          setError(null);
+        })
+      )
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message);
+      })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    const hasActiveCooldown = plan?.topics.some((topic) => {
+      const cooldownUntil = topic.quizCooldownUntil
+        ? new Date(topic.quizCooldownUntil).getTime()
+        : NaN;
+      return Number.isFinite(cooldownUntil) && cooldownUntil > Date.now();
+    });
+    if (!hasActiveCooldown) return;
+
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [plan, nowMs]);
+
   // ── Process topics (filter + sort + group) ──
   const groupedTopics = useMemo(() => {
     if (!plan) return {};
-    const filtered = filterTopics(plan.topics, activeFilter);
+    const filtered = filterTopics(plan.topics, activeFilter, nowMs);
     const sorted = sortTopics(filtered, sortBy);
     
     const groups: Record<string, StudyTopic[]> = {};
@@ -293,7 +477,7 @@ export default function StudyPlanPage() {
       groups[courseName].push(topic);
     });
     return groups;
-  }, [plan, activeFilter, sortBy]);
+  }, [plan, activeFilter, sortBy, nowMs]);
 
   const courseList = useMemo(() => {
     return Object.keys(groupedTopics).map(name => {
@@ -302,6 +486,7 @@ export default function StudyPlanPage() {
         name,
         total: topics.length,
         available: topics.filter(t => t.status === 'available').length,
+        locked: topics.filter(t => t.status === 'locked').length,
         completed: topics.filter(t => t.status === 'completed').length,
       };
     });
@@ -333,6 +518,17 @@ export default function StudyPlanPage() {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       setExpandedCourses(prev => new Set(prev).add(courseName));
     }
+  }
+
+  function toggleActivityChoices(topicId: string) {
+    setActivityTopicId((current) => (current === topicId ? null : topicId));
+  }
+
+  function openActivity(topic: StudyTopic, mode: ActivityMode) {
+    if (topic.status === 'locked') return;
+    const params = new URLSearchParams({ mode });
+    if (topic.sessionId) params.set('session_id', topic.sessionId);
+    navigate(`/lesson/${topic.id}?${params.toString()}`);
   }
 
   // ── Loading / Error / Empty guards ──
@@ -372,6 +568,7 @@ export default function StudyPlanPage() {
 
   const completedCount = plan.topics.filter((t) => t.status === 'completed').length;
   const availableCount = plan.topics.filter((t) => t.status === 'available').length;
+  const lockedCount = plan.topics.filter((t) => t.status === 'locked').length;
   const overallProgress = Math.round(
     plan.topics.reduce((acc, t) => acc + t.progress, 0) / plan.topics.length
   );
@@ -397,7 +594,7 @@ export default function StudyPlanPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <Card padding="sm" hover>
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary/10 text-secondary">
@@ -417,6 +614,17 @@ export default function StudyPlanPage() {
             <div>
               <p className="text-xl font-bold text-text-primary">{availableCount}</p>
               <p className="text-xs text-text-secondary">Cần ôn</p>
+            </div>
+          </div>
+        </Card>
+        <Card padding="sm" hover>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 text-text-secondary">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xl font-bold text-text-primary">{lockedCount}</p>
+              <p className="text-xs text-text-secondary">Sắp tới</p>
             </div>
           </div>
         </Card>
@@ -507,6 +715,9 @@ export default function StudyPlanPage() {
                           {course.available > 0 && (
                             <span className="text-secondary font-medium">{course.available} cần ôn</span>
                           )}
+                          {course.locked > 0 && (
+                            <span className="text-text-secondary font-medium">{course.locked} sắp tới</span>
+                          )}
                         </div>
                       }
                     >
@@ -518,7 +729,10 @@ export default function StudyPlanPage() {
                               isLast={idx === topics.length - 1}
                               visible={isExpanded}
                               index={idx}
-                              onStart={() => navigate(`/lesson/${topic.id}`)}
+                              onStart={() => toggleActivityChoices(topic.id)}
+                              isActivityOpen={activityTopicId === topic.id}
+                              onOpenActivity={(mode) => openActivity(topic, mode)}
+                              nowMs={nowMs}
                             />
                           </div>
                         ))}

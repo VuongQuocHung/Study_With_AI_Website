@@ -130,3 +130,74 @@ class CourseProgressResponse(BaseModel):
     student_id: str
     courses: list[CourseProgressItem]
 
+
+# ── Daily study session ──────────────────────────────────────────────
+
+SessionStatus = Literal["active", "completed"]
+SessionItemStatus = Literal["pending", "completed", "skipped", "locked"]
+
+
+class StudySessionItem(BaseModel):
+    """Một topic trong phiên ôn tập hằng ngày."""
+
+    topic_id: str
+    topic_name: str | None = None
+    course_id: str
+    course_name: str | None = None
+    course_icon: str | None = None
+    course_color: str | None = None
+
+    mastery_level: str
+    level: str
+    p_mastery: float
+    reason: str
+    priority_score: float
+
+    status: SessionItemStatus
+    is_available: bool
+    is_optional: bool = False
+    is_required: bool = False
+    locked_until: datetime | None = None
+    due_at: datetime | None = None
+
+    fsrs_state: StateValue | str = "new"
+    stability: float = 0.0
+    difficulty: float = 5.0
+    completed_at: datetime | None = None
+    rating: RatingValue | None = None
+    daily_attempts: int = 0
+    max_daily_attempts: int = 5
+    daily_limit_reached: bool = False
+    cooldown_until: datetime | None = None
+
+
+class StudySessionResponse(BaseModel):
+    """Phiên học/ôn tập được materialize trong collection `study_sessions`."""
+
+    session_id: str
+    user_id: str
+    course_id: str | None = None
+    date: str
+    mode: str
+    status: SessionStatus
+    daily_limit: int
+    preview_limit: int
+    optional_limit: int
+    available_count: int
+    locked_count: int
+    completed_count: int
+    total_backlog: int
+    items: list[StudySessionItem]
+    generated_at: datetime
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
+class StudySessionCompleteItemRequest(BaseModel):
+    """Đánh dấu một topic trong session là đã học xong.
+
+    Nếu có rating, service sẽ cập nhật FSRS như một review thật.
+    """
+
+    rating: RatingValue | None = None
+    reviewed_at: datetime | None = None

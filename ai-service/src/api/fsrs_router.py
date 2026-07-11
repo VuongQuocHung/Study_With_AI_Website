@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
 from src.modules.fsrs.models import Rating
@@ -14,6 +14,8 @@ from src.modules.fsrs.schemas import (
     FSRSDueTopicsResponse,
     StudyPlanResponse,
     CourseProgressResponse,
+    StudySessionCompleteItemRequest,
+    StudySessionResponse,
 )
 from src.modules.fsrs.service import FSRSService
 
@@ -76,6 +78,57 @@ async def get_study_plan(student_id: str) -> StudyPlanResponse:
     )
 
 
+@router.get("/study-session/{student_id}", response_model=StudySessionResponse)
+async def get_study_session(
+    student_id: str,
+    course_id: str | None = None,
+    daily_limit: int | None = None,
+    preview_limit: int | None = None,
+    optional_limit: int | None = None,
+) -> StudySessionResponse:
+    """Lấy hoặc tạo phiên ôn tập hôm nay.
+
+    Topic chưa tới hạn có thể xuất hiện trong response với `is_available=false`
+    và `status=locked`, nhưng không được complete.
+    """
+    return await run_in_threadpool(
+        lambda: FSRSService().get_or_create_study_session(
+            user_id=student_id,
+            course_id=course_id,
+            daily_limit=daily_limit,
+            preview_limit=preview_limit,
+            optional_limit=optional_limit,
+        )
+    )
+
+
+@router.post(
+    "/study-session/{session_id}/items/{topic_id}/complete",
+    response_model=StudySessionResponse,
+)
+async def complete_study_session_item(
+    session_id: str,
+    topic_id: str,
+    request: StudySessionCompleteItemRequest,
+) -> StudySessionResponse:
+    """Hoàn thành một topic trong session; chặn topic chưa tới hạn."""
+    try:
+        return await run_in_threadpool(
+            lambda: FSRSService().complete_study_session_item(
+                session_id=session_id,
+                topic_id=topic_id,
+                rating=Rating(request.rating) if request.rating else None,
+                reviewed_at=request.reviewed_at,
+            )
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/course-progress/{student_id}", response_model=CourseProgressResponse)
 async def get_course_progress(student_id: str) -> CourseProgressResponse:
     """Lấy tiến độ hoàn thành từng môn học cho dashboard.
@@ -86,4 +139,3 @@ async def get_course_progress(student_id: str) -> CourseProgressResponse:
     return await run_in_threadpool(
         lambda: FSRSService().get_course_progress(user_id=student_id)
     )
-

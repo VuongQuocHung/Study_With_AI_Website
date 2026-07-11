@@ -357,6 +357,8 @@ viết code ngắn nhất có thể và chỉ dùng khi nội dung ôn tập h�
 code hoặc quy trình nếu phù hợp với nội dung.
 7. Không đưa citation, markdown, heading hoặc giải thích ngoài JSON.
 8. Viết bằng tiếng Việt, trừ thuật ngữ kỹ thuật cần giữ nguyên tiếng Anh.
+9. Không dùng LaTeX/backslash trong chuỗi JSON. Nếu bắt buộc có dấu gạch \
+chéo ngược, phải escape đúng chuẩn JSON.
 
 ## Định dạng đầu ra:
 Chỉ trả về JSON array, KHÔNG kèm text giải thích, KHÔNG markdown.

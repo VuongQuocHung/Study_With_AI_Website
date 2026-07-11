@@ -1,21 +1,25 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Button, ProgressBar } from '../../components/ui';
 import type { Flashcard } from '../../data/lessonData';
-import { ArrowRight, SkipForward } from 'lucide-react';
+import type { FsrsRating } from '../../api/assessment';
+import { AlertCircle, CheckCircle2, Loader2, SkipForward } from 'lucide-react';
 
 type Rating = 'forgot' | 'fuzzy' | 'known';
 
 interface Props {
   flashcards: Flashcard[];
   onNext: () => void;
+  onComplete?: (rating: FsrsRating) => Promise<void> | void;
 }
 
-export default function FlashcardStep({ flashcards, onNext }: Props) {
+export default function FlashcardStep({ flashcards, onNext, onComplete }: Props) {
   const [queue, setQueue] = useState<Flashcard[]>([...flashcards]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [reviewed, setReviewed] = useState(0);
   const [ratings, setRatings] = useState<Record<string, Rating>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const total = flashcards.length;
   const card = queue[currentIdx] ?? null;
@@ -55,6 +59,32 @@ export default function FlashcardStep({ flashcards, onNext }: Props) {
 
   const isFinished = currentIdx >= queue.length && queue.length > 0;
 
+  function finalFsrsRating(): FsrsRating {
+    const finalRatings = Object.values(ratings);
+    const forgot = finalRatings.filter((r) => r === 'forgot').length;
+    const fuzzy = finalRatings.filter((r) => r === 'fuzzy').length;
+    const known = finalRatings.filter((r) => r === 'known').length;
+
+    if (forgot > 0) return 'again';
+    if (fuzzy > known) return 'hard';
+    if (known === total && total > 0) return 'easy';
+    return 'good';
+  }
+
+  async function finishReview() {
+    if (submitting) return;
+    setSubmitError(null);
+    setSubmitting(true);
+    try {
+      await onComplete?.(finalFsrsRating());
+      onNext();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Không cập nhật được phiên ôn tập');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   // ── Finished Screen ──
   if (isFinished) {
     const known = Object.values(ratings).filter((r) => r === 'known').length;
@@ -63,10 +93,21 @@ export default function FlashcardStep({ flashcards, onNext }: Props) {
         <span className="text-6xl block mb-4">🎯</span>
         <h2 className="text-2xl font-bold text-text-primary mb-2">Hoàn thành Flashcard!</h2>
         <p className="text-sm text-text-secondary mb-6">
-          Bạn đã nhớ {known}/{total} thẻ. Hãy chuyển sang Mini Quiz để kiểm tra kiến thức.
+          Bạn đã nhớ {known}/{total} thẻ. Quiz cho chủ đề này sẽ được bổ sung sau.
         </p>
-        <Button size="lg" onClick={onNext} icon={<ArrowRight className="h-5 w-5" />}>
-          Chuyển sang Mini Quiz →
+        {submitError && (
+          <div className="mb-4 flex items-center justify-center gap-2 rounded-lg border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger">
+            <AlertCircle className="h-4 w-4" />
+            {submitError}
+          </div>
+        )}
+        <Button
+          size="lg"
+          onClick={() => void finishReview()}
+          disabled={submitting}
+          icon={submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
+        >
+          {submitting ? 'Đang lưu...' : 'Hoàn tất ôn tập'}
         </Button>
       </div>
     );
@@ -152,7 +193,7 @@ export default function FlashcardStep({ flashcards, onNext }: Props) {
       {/* Skip */}
       <div className="mt-6 text-center">
         <Button variant="ghost" size="sm" onClick={onNext} icon={<SkipForward className="h-3.5 w-3.5" />}>
-          Bỏ qua tất cả → Làm Quiz ngay
+          Bỏ qua flashcard và quay lại lộ trình
         </Button>
       </div>
     </div>

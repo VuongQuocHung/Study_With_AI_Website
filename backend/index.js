@@ -5,6 +5,7 @@ const express = require('express')
 const path = require('path');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
+const mongoose = require('mongoose');
 const { connectDB } = require("./configs/database.config");
 const userRoutes = require('./routers/user.route');
 const courseRoutes = require('./routers/course.route');
@@ -29,6 +30,14 @@ app.get('/', (req, res) => {
   res.send('Trang chủ')
 })
 
+app.get('/health', (req, res) => {
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    status: dbReady ? 'ok' : 'degraded',
+    database: dbReady ? 'connected' : 'disconnected',
+  });
+});
+
 // Mount routers
 app.use('/users', userRoutes);
 app.use('/api/v1/users', userRoutes);
@@ -38,4 +47,3 @@ app.use('/api/v1/documents', documentRoutes);
 app.listen(port, () => {
   console.log(`Webiste đang chạy trên cổng ${port}`)
 })
-
