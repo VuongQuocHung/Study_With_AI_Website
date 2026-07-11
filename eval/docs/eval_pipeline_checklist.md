@@ -1,4 +1,4 @@
-# Eval Pipeline Checklist — Steps 4–7 (`run_eval.py`)
+# Eval Pipeline Checklist — Steps 4–8 (`run_eval.py` + CI)
 
 What the harness under [`scripts/eval/harness/`](../../scripts/eval/harness/) and
 the orchestrator [`scripts/eval/run_eval.py`](../../scripts/eval/run_eval.py) do,
@@ -67,7 +67,7 @@ and how to run / verify each part. This is the bridge from the datasets (Steps
 - [x] Emit `eval/results/step7_cost_latency.json`.
 - Targets: TTFT < 1.5 s, Total < 3 s.
 
-## Orchestration & CI (Step 8 hand-off)
+## Orchestration (used by Step 8)
 
 - [x] `run_eval.py --steps 4,5,6,7` runs everything and assembles
   `eval/results/report.md` (README §6 Summary Target Table, Actual column filled).
@@ -77,6 +77,32 @@ and how to run / verify each part. This is the bridge from the datasets (Steps
 - [x] **CI gate**: non-zero exit if a hard guardrail regresses (Faithfulness,
   Citation, Injection, OOS, Abstention). `--no-gate` disables.
 - [x] If `OPENAI_API_KEY` is absent, Steps 5/6 skip and only Step 4 runs.
+
+## Step 8 — Record results + CI integration
+
+**Record results.** [`report.py`](../../scripts/eval/harness/report.py) writes
+[`eval/results/report.md`](../results/report.md) (README §6 target table with the
+Actual column + pass/fail + interpretation caveats) plus one `stepN_*.json` per
+step for audit. Regenerated on every `run_eval.py` run.
+
+**CI** — [`.github/workflows/eval.yml`](../../.github/workflows/eval.yml), two jobs
+split by cost:
+
+- [x] `eval-offline` (every push/PR touching eval code): rebuilds the datasets
+  from committed sources (BM25 index + builders), **validates** gold + silver,
+  runs the **free** Step 4, uploads `step4_retrieval.json` + `report.md`. This is
+  the real PR gate — fails if a dataset is invalid or the harness breaks.
+- [x] `eval-full` (manual `workflow_dispatch` + weekly `schedule`): installs the
+  paid deps, runs Steps 4–7 with the `OPENAI_API_KEY` **secret**, uploads the full
+  `report.md` + step JSONs. Observational (`--no-gate`) so judge noise / a
+  `verified:false` baseline doesn't red-line the build; auto-degrades to Step 4 if
+  the secret is missing.
+- [x] `eval/data/*.jsonl` are gitignored ("never commit large data") → **both jobs
+  regenerate them** from the committed index + reproducible builders (verified
+  deterministic locally). No large data is committed.
+
+To enable the paid job: add an `OPENAI_API_KEY` repository secret, then trigger
+**Actions → RAG Eval → Run workflow** (or wait for the weekly schedule).
 
 ## How to run
 

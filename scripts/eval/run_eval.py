@@ -154,7 +154,17 @@ def main() -> int:
         print(f"  retrieval mean={rl.get('ms_mean')}ms  "
               f"TTFT={gl.get('ttft_ms_mean')}  total={gl.get('total_ms_mean')}")
 
-    report_path = report.save_report(results, results_dir / "report.md")
+    # Merge with any step results already on disk so a partial `--steps` run
+    # doesn't wipe the others from report.md (fresh-run steps take precedence).
+    merged = dict(results)
+    for step, fn in ((4, "step4_retrieval"), (5, "step5_generation"),
+                     (6, "step6_safety"), (7, "step7_cost_latency")):
+        if step not in merged:
+            p = results_dir / f"{fn}.json"
+            if p.is_file():
+                merged[step] = common.read_json(p)
+
+    report_path = report.save_report(merged, results_dir / "report.md")
     print(f"\n✓ report written → {report_path}")
 
     failures = _check_gates(results)

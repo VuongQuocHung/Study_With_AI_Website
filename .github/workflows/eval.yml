@@ -1,0 +1,131 @@
+name: RAG Eval
+
+# Evaluation pipeline (README_evaluation.md Steps 4–8).
+#
+# Two jobs, split by cost:
+#   * eval-offline — runs on every push/PR. Regenerates the datasets from
+#     committed sources (BM25 index + builder scripts), validates them, and runs
+#     the FREE offline retrieval eval (Step 4). No API key, deterministic → this
+#     is the real PR gate (fails if a dataset is invalid or the harness breaks).
+#   * eval-full — manual / weekly. Runs the paid Steps 5–7 when an
+#     OPENAI_API_KEY secret is configured, and uploads report.md as an artifact.
+#     Observational (does not fail the build on metric regressions / judge noise).
+#
+# Note: eval/data/*.jsonl are gitignored ("never commit large data"), so both
+# jobs rebuild them from the committed BM25 index + reproducible builders.
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "scripts/eval/**"
+      - "ai-service/src/modules/content/**"
+      - "eval/**"
+      - ".github/workflows/eval.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "scripts/eval/**"
+      - "ai-service/src/modules/content/**"
+      - "eval/**"
+      - ".github/workflows/eval.yml"
+  workflow_dispatch:
+  schedule:
+    # Weekly full paid run, Monday 03:00 UTC (only does paid steps if the secret exists).
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval-offline:
+    name: Eval (offline · retrieval + dataset gate)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install offline deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy rank-bm25 pydantic pydantic-settings
+
+      - name: Rebuild datasets from committed sources
+        run: |
+          python scripts/eval/export_corpus_snapshot.py
+          python scripts/eval/build_gold_seed.py
+          python scripts/eval/build_silver_safety.py
+
+      - name: Validate datasets (gold + silver invariants)
+        run: |
+          python scripts/eval/validate_gold_seed.py
+          python scripts/eval/validate_silver.py
+
+      - name: Run offline retrieval eval (Step 4)
+        run: python scripts/eval/run_eval.py --steps 4 --retriever bm25
+
+      - name: Upload retrieval results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-offline-results
+          path: |
+            eval/results/step4_retrieval.json
+            eval/results/report.md
+          if-no-files-found: warn
+
+  eval-full:
+    name: Eval (full · paid steps 5–7)
+    runs-on: ubuntu-latest
+    # Only the manual/scheduled triggers attempt the paid run.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install full deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy rank-bm25 pydantic pydantic-settings openai tiktoken
+
+      - name: Rebuild datasets from committed sources
+        run: |
+          python scripts/eval/export_corpus_snapshot.py
+          python scripts/eval/build_gold_seed.py
+          python scripts/eval/build_silver_safety.py
+
+      - name: Run full eval (Steps 4–7)
+        # --no-gate: observational. Without the secret, run_eval auto-degrades to
+        # Step 4 only (prints a warning). Metrics land in the uploaded report.
+        run: python scripts/eval/run_eval.py --steps 4,5,6,7 --retriever bm25 --no-gate
+
+      - name: Upload full report + step results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-full-report
+          path: |
+            eval/results/report.md
+            eval/results/step4_retrieval.json
+            eval/results/step5_generation.json
+            eval/results/step6_safety.json
+            eval/results/step7_cost_latency.json
+          if-no-files-found: warn

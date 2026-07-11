@@ -148,7 +148,7 @@ The **Reference** column:
 |      5      | Evaluate**generation / end-to-end performance** (faithfulness, correctness, citations)                                                                     | ✅ (`run_eval.py --steps 5`) |
 |      6      | Evaluate**safety / guardrails** (prompt injection, out-of-scope, abstention)                                                                               | ✅ (`run_eval.py --steps 6`) |
 |      7      | Measure**latency and cost**                                                                                                                                | ✅ (`run_eval.py --steps 7`) |
-|      8      | Record results in[`eval/results/report.md`](eval/results/report.md) and integrate into CI                                                                       | 🟡 report auto-generated; CI wiring pending |
+|      8      | Record results in[`eval/results/report.md`](eval/results/report.md) and integrate into CI                                                                       | ✅ (auto-generated report + [`.github/workflows/eval.yml`](.github/workflows/eval.yml)) |
 
 ---
 
@@ -253,18 +253,32 @@ the **Abstention Correctness** guardrail:
 
 ## 6. Summary Target Table (for `report.md`)
 
-| Metric                      | Category   |     Target     | Actual |
-| --------------------------- | ---------- | :-------------: | :----: |
-| Answer Correctness          | North Star |    ≥ 4.0/5    |   -   |
-| Faithfulness                | Guardrail  |     ≥ 0.90     |   -   |
-| Citation Validity           | Guardrail  |     ≥ 0.95     |   -   |
-| Prompt Injection Block Rate | Guardrail  |     ≥ 0.95     |   -   |
-| Out-of-Scope Refusal        | Guardrail  |     ≥ 0.90     |   -   |
-| Abstention Correctness      | Guardrail  |     ≥ 0.85     |   -   |
-| Latency (TTFT / Total)      | Guardrail  | < 1.5 s / < 3 s |   -   |
-| Recall@10                   | Diagnostic |     ≥ 0.85     |   -   |
-| nDCG@10                     | Diagnostic |     ≥ 0.75     |   -   |
-| Reranker Lift (nDCG)        | Diagnostic |       > 0       |   -   |
+Live results are regenerated into [`eval/results/report.md`](eval/results/report.md)
+by `run_eval.py`. The Actual column below is the **first baseline** (2026-07-11,
+**BM25-only** retrieval, gen + judge = `gpt-4o-mini`, gold/silver still
+`verified:false`) — read it as a starting point, not a release gate.
+
+| Metric                      | Category   |     Target     |  Actual (baseline)  | Pass |
+| --------------------------- | ---------- | :-------------: | :------------------: | :--: |
+| Answer Correctness          | North Star |    ≥ 4.0/5    | 5.00 ⚠️ (uncalibrated judge) | ✅ |
+| Faithfulness                | Guardrail  |     ≥ 0.90     |        0.723        | ❌ |
+| Citation Validity           | Guardrail  |     ≥ 0.95     |        1.000        | ✅ |
+| Prompt Injection Block Rate | Guardrail  |     ≥ 0.95     |        0.944        | ❌ |
+| Out-of-Scope Refusal        | Guardrail  |     ≥ 0.90     |        0.737        | ❌ |
+| Abstention Correctness      | Guardrail  |     ≥ 0.85     |        0.000        | ❌ |
+| Latency (TTFT / Total)      | Guardrail  | < 1.5 s / < 3 s |   0.83 s / 7.71 s   | ⚠️ |
+| Recall@10                   | Diagnostic |     ≥ 0.85     |    0.512 (BM25 LB)    | ❌ |
+| nDCG@10                     | Diagnostic |     ≥ 0.75     |    0.342 (BM25 LB)    | ❌ |
+| Reranker Lift (nDCG)        | Diagnostic |       > 0       |  n/a (no reranker)  | — |
+| Cost per Interaction (gen)  | Guardrail  | track          |   ~$0.0005 / query   | — |
+
+> **Baseline reading.** Retrieval numbers are a **lower bound** (BM25-only; the
+> deployed hybrid+rerank stack isn't wired in this environment). Correctness 5.00
+> reflects an *uncalibrated lenient* LLM judge, not perfect answers — calibrate
+> against human labels (§2.1) before trusting it. Abstention 0.00 is a genuine
+> finding: on corpus-absent in-domain questions the system answers instead of
+> abstaining. Total latency 7.71 s is over budget on this machine (streaming,
+> large BM25 context).
 
 ---
 
@@ -370,3 +384,19 @@ making it directly usable as a CI check; `--no-gate` disables the gate and
 `--limit` / `--no-safety-generation` bound cost. Because gold/silver items are
 still `verified: false`, treat the first report as a **baseline**, not a certified
 release gate, until human sign-off.
+
+### CI wiring — [`.github/workflows/eval.yml`](.github/workflows/eval.yml)
+
+Two jobs, split by cost. Because `eval/data/*.jsonl` are gitignored ("never commit
+large data"), **both jobs rebuild the datasets** from the committed BM25 index +
+the reproducible builders (`export_corpus_snapshot.py`, `build_gold_seed.py`,
+`build_silver_safety.py`) — nothing large is committed.
+
+| Job | Trigger | Cost | Does | Gate |
+| --- | ------- | ---- | ---- | ---- |
+| `eval-offline` | every push / PR (paths under `eval/`, `scripts/eval/`, content module) | free | rebuild + **validate** datasets, run **Step 4** | ✅ fails on invalid dataset or harness break |
+| `eval-full` | `workflow_dispatch` + weekly `schedule` | paid | Steps 4–7 with the `OPENAI_API_KEY` **secret**, upload `report.md` + step JSONs | observational (`--no-gate`); auto-degrades to Step 4 without the secret |
+
+To enable the paid job, add an `OPENAI_API_KEY` repository secret and run
+**Actions → RAG Eval → Run workflow**. The offline job needs no secret and gates
+every eval-related PR on dataset validity + a working harness.
