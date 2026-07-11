@@ -1,0 +1,31 @@
+{
+  "step": 7,
+  "name": "cost_latency",
+  "retrieval_latency": {
+    "backend": "bm25",
+    "n": 20,
+    "ms_mean": 42.66807154999697,
+    "ms_p95": 71.66307298757602
+  },
+  "generation_latency": {
+    "ttft_ms_mean": 834.9649999999999,
+    "total_ms_mean": 7705.305,
+    "total_ms_p95": 11668.1
+  },
+  "cost": {
+    "gen_model": "gpt-4o-mini",
+    "judge_model": "gpt-4o-mini",
+    "gen_cost_usd_total": 0.019839,
+    "gen_cost_usd_per_item": 0.000496,
+    "judge_cost_usd_total": 0.023731
+  },
+  "targets": {
+    "ttft_ms": 1500,
+    "total_ms": 3000
+  },
+  "pass": {
+    "ttft": true,
+    "total": false
+  },
+  "notes": "TTFT/total are real streaming measurements from Step 5. Cost is a token-based estimate (see PRICE_PER_1M in common.py); reranker cost is 0 when the BM25-only backend is used."
+}

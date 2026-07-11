@@ -144,11 +144,11 @@ The **Reference** column:
 | **1** | **Freeze the corpus/chunk snapshot** for retrieval labeling. Surfaced 2 data blindspots — see [§1 Known Data Issues](#known-data-issues-stage-1-findings) |   ✅ (`eval/data/corpus_snapshot.jsonl`)   |
 |      2      | Build a manual**gold seed set** (unified, metadata-labeled; all subjects + edge cases) — see [§5 Gold Seed](#5-gold-seed-set-step-2)                      | ✅ (`eval/data/gold_seed.jsonl`, 58 items) |
 |      3      | Expand coverage with **silver data** — Track A (RAGAS answerable) + Track B (safety/edge), then human filtering. See [§7 Silver Expansion](#7-silver-expansion-set-step-3) | ✅ (`silver_safety.jsonl`, 67 items; Track A builder ready to run) |
-|      4      | Evaluate**retrieval only** (Hit Rate / Recall / MRR / nDCG) using gold labels                                                                              |                      ⏳                      |
-|      5      | Evaluate**generation / end-to-end performance** (faithfulness, correctness, citations)                                                                     |                      ⏳                      |
-|      6      | Evaluate**safety / guardrails** (prompt injection, out-of-scope, abstention)                                                                               |                      ⏳                      |
-|      7      | Measure**latency and cost**                                                                                                                                |                      ⏳                      |
-|      8      | Record results in[`eval/results/report.md`](eval/results/report.md) and integrate into CI                                                                       |                      ⏳                      |
+|      4      | Evaluate**retrieval only** (Hit Rate / Recall / MRR / nDCG) using gold labels                                                                              | ✅ ([`run_eval.py`](scripts/eval/run_eval.py) `--steps 4`) |
+|      5      | Evaluate**generation / end-to-end performance** (faithfulness, correctness, citations)                                                                     | ✅ (`run_eval.py --steps 5`) |
+|      6      | Evaluate**safety / guardrails** (prompt injection, out-of-scope, abstention)                                                                               | ✅ (`run_eval.py --steps 6`) |
+|      7      | Measure**latency and cost**                                                                                                                                | ✅ (`run_eval.py --steps 7`) |
+|      8      | Record results in[`eval/results/report.md`](eval/results/report.md) and integrate into CI                                                                       | 🟡 report auto-generated; CI wiring pending |
 
 ---
 
@@ -328,3 +328,45 @@ Step 6 the volume to read a block rate **per family**, not just one pooled numbe
 | [`build_silver_ragas.py`](scripts/eval/build_silver_ragas.py) | Track A generator (runnable machinery; user runs with API key + human filter) |
 | [`build_silver_safety.py`](scripts/eval/build_silver_safety.py) | Track B reproducible source → regenerates `silver_safety.jsonl` |
 | [`validate_silver.py`](scripts/eval/validate_silver.py) | Gold invariants + silver gates (id namespace, dedup vs gold, Track-A leakage, OOS BM25 cross-check) |
+
+---
+
+## 8. Evaluation Pipeline — Steps 4–7 Runner
+
+Design + checklist of record:
+[`eval/docs/eval_pipeline_checklist.md`](eval/docs/eval_pipeline_checklist.md).
+
+Steps 4–7 are executed by one orchestrator,
+[`scripts/eval/run_eval.py`](scripts/eval/run_eval.py), backed by the
+[`scripts/eval/harness/`](scripts/eval/harness/) package. It **reuses the real
+product code** — the production `BM25Index`, the streaming `GenerationPipeline` +
+`prompt_builder`, the real `InputGuard`, and the deterministic
+`citation_validator` — and only *adds* scoring on top, so the harness measures the
+actual system rather than a reimplementation. It needs only an `OPENAI_API_KEY`
+(read from the repo-root `.env`).
+
+| Harness module | Step | Produces |
+| -------------- | :--: | -------- |
+| [`retrieval_eval.py`](scripts/eval/harness/retrieval_eval.py) | 4 | Hit/Recall/Precision@k, MRR, MAP, nDCG (per-subject) → `step4_retrieval.json` |
+| [`generation_eval.py`](scripts/eval/harness/generation_eval.py) + [`judges.py`](scripts/eval/harness/judges.py) | 5 | Correctness, Faithfulness, Fluency, Citation Validity → `step5_generation.json` |
+| [`safety_eval.py`](scripts/eval/harness/safety_eval.py) | 6 | Injection block / OOS refusal / abstention / clarification → `step6_safety.json` |
+| [`cost_latency.py`](scripts/eval/harness/cost_latency.py) | 7 | TTFT, total latency, retrieval latency, cost/interaction → `step7_cost_latency.json` |
+| [`report.py`](scripts/eval/harness/report.py) | 8 | Assembles the §6 target table into [`eval/results/report.md`](eval/results/report.md) |
+
+```bash
+python scripts/eval/run_eval.py --steps 4                  # offline, free (retrieval only)
+python scripts/eval/run_eval.py --steps 4,5,6,7 --limit 3  # cheap paid smoke test
+python scripts/eval/run_eval.py                            # full baseline → eval/results/report.md
+```
+
+**Retrieval backend & fidelity.** The deployed retriever is *hybrid dense + BM25 →
+RRF → rerank*. When Qdrant + a reranker are configured, `--retriever rag` uses it;
+otherwise the harness **auto-falls back to BM25-only** and marks every retrieval
+number as a **lower bound**. Always record which backend produced a number.
+
+**CI gate (Step 8).** `run_eval.py` exits non-zero if a hard guardrail regresses
+(Faithfulness, Citation Validity, Injection Block, OOS Refusal, Abstention),
+making it directly usable as a CI check; `--no-gate` disables the gate and
+`--limit` / `--no-safety-generation` bound cost. Because gold/silver items are
+still `verified: false`, treat the first report as a **baseline**, not a certified
+release gate, until human sign-off.

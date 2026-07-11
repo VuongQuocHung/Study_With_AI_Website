@@ -1,0 +1,1747 @@
+{
+  "step": 5,
+  "name": "generation",
+  "n_items": 40,
+  "aggregate": {
+    "answer_correctness": 5.0,
+    "accuracy": 5.0,
+    "completeness": 5.0,
+    "answer_relevancy": 5.0,
+    "faithfulness": 0.7226995238095238,
+    "vietnamese_fluency": 4.775,
+    "citation_validity": 1.0
+  },
+  "latency": {
+    "ttft_ms_mean": 834.9649999999999,
+    "total_ms_mean": 7705.305,
+    "total_ms_p95": 11668.1
+  },
+  "cost": {
+    "gen_model": "gpt-4o-mini",
+    "judge_model": "gpt-4o-mini",
+    "gen_cost_usd_total": 0.019839,
+    "gen_cost_usd_per_item": 0.000496,
+    "judge_cost_usd_total": 0.023731
+  },
+  "targets": {
+    "answer_correctness": 4.0,
+    "faithfulness": 0.9,
+    "citation_validity": 0.95,
+    "vietnamese_fluency": 4.0
+  },
+  "per_item": [
+    {
+      "id": "dsa-001",
+      "subject": "Cấu trúc dữ liệu và giải thuật",
+      "source": "gold",
+      "answer": "## Mảng (Array) là gì?\n\nMảng (array) là một cấu trúc dữ liệu cho phép lưu trữ một tập hợp các phần tử cùng loại. Mỗi phần tử trong mảng được xác định bởi một chỉ số (index), thường bắt đầu từ 0. Mảng rất hữu ích vì nó cho phép bạn dễ dàng truy cập và quản lý dữ liệu.\n\n### Ví dụ về mảng\n\nHãy tưởng tượng bạn có một mảng lưu trữ các số nguyên như sau:\n\n```\nmảng = [5, 10, 15, 20, 25]\n```\n\nTrong mảng này:\n- Phần tử đầu tiên (5) có chỉ số là 0.\n- Phần tử thứ hai (10) có chỉ số là 1.\n- Phần tử thứ ba (15) có chỉ số là 2.\n- Và cứ thế tiếp tục.\n\nBạn có thể truy cập phần tử bất kỳ trong mảng bằng cách sử dụng chỉ số của nó. Ví dụ, để truy cập phần tử thứ ba (15), bạn chỉ cần viết:\n\n```python\nprint(mảng[2])  # Kết quả sẽ là 15\n```\n\n## Tại sao truy cập phần tử theo chỉ số lại có độ phức tạp O(1)?\n\nĐộ phức tạp O(1) nghĩa là thời gian cần thiết để thực hiện thao tác không thay đổi, bất kể kích thước của mảng như thế nào. Điều này xảy ra vì:\n\n1. **Bộ nhớ liên tiếp**: Mảng lưu trữ các phần tử của nó ở các ô nhớ liên tiếp. Điều này có nghĩa là khi bạn biết địa chỉ ô nhớ của phần tử đầu tiên, bạn có thể dễ dàng tính toán địa chỉ của bất kỳ phần tử nào khác bằng cách sử dụng chỉ số. \n\n2. **Công thức tính địa chỉ**: Địa chỉ của phần tử thứ i trong mảng có thể được tính bằng công thức:\n   \n   \\[\n   \\text{Địa chỉ}(i) = \\text{Địa chỉ}(0) + i \\times \\text{Kích thước\\_phần\\_tử}\n   \\]\n\n   Ở đây, \\(\\text{Địa chỉ}(0)\\) là địa chỉ của phần tử đầu tiên, và \\(\\text{Kích thước\\_phần\\_tử}\\) là kích thước của mỗi phần tử trong mảng.\n\n### Ví dụ minh họa\n\nGiả sử bạn có mảng sau:\n\n```\nmảng = [3, 6, 9]\n```\n\n- Địa chỉ của phần tử đầu tiên (3) là 1000 (giả sử).\n- Kích thước của mỗi phần tử là 4 byte (vì đây là số nguyên).\n\nĐịa chỉ của phần tử thứ hai (6) sẽ được tính như sau:\n\n\\[\n\\text{Địa chỉ}(1) = 1000 + 1 \\times 4 = 1004\n\\]\n\nVì thế, khi bạn muốn truy cập phần tử thứ hai, chỉ cần biết địa chỉ đầu tiên và kích thước của phần tử, bạn có thể nhanh chóng đến được ô nhớ mà không cần phải duyệt qua toàn bộ mảng.\n\n## Kết luận\n\nNhờ vào cách mà mảng được tổ chức trong bộ nhớ, việc truy cập các phần tử theo chỉ số có độ phức tạp O(1), tức là nhanh chóng và không phụ thuộc vào kích thước của mảng.\n\n📚 Nguồn tham khảo:\n- [1] Cấu trúc dữ liệu và giải thuật.md – 1.4.2. Một số qui tắc xác định độ phức tạp thuật toán\n- [2] Baigiang CTDL GT - 2020.md – 1.4.2. Một số qui tắc xác định độ phức tạp thuật toán",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ và đúng trọng tâm, giải thích rõ ràng về mảng và độ phức tạp O(1) khi truy cập phần tử."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 5,
+        "faithfulness": 0.625,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 1080.2,
+        "total": 9239.9
+      },
+      "tokens": {
+        "in": 803,
+        "out": 819
+      },
+      "cost_usd": 0.000612
+    },
+    {
+      "id": "dsa-002",
+      "subject": "Cấu trúc dữ liệu và giải thuật",
+      "source": "gold",
+      "answer": "Hàng đợi (queue) là một cấu trúc dữ liệu rất quan trọng trong lập trình và công nghệ thông tin. Nó hoạt động theo nguyên lý **FIFO**, tức là **First-In-First-Out** (vào trước ra trước). Điều này có nghĩa là phần tử nào được đưa vào hàng đợi trước thì sẽ được lấy ra trước.\n\n### Cách hoạt động của hàng đợi:\n\n1. **Thêm phần tử vào hàng đợi (enqueue)**: Khi bạn thêm một phần tử vào hàng đợi, phần tử đó sẽ được đặt ở cuối hàng đợi.\n2. **Lấy phần tử ra khỏi hàng đợi (dequeue)**: Khi bạn lấy phần tử ra, phần tử đầu tiên (phần tử đã được thêm vào trước nhất) sẽ được lấy ra.\n\n### Ví dụ minh họa:\n\nHãy tưởng tượng hàng đợi giống như một hàng người đứng chờ ở cửa hàng. Người nào đến trước sẽ được phục vụ trước. \n\n- **Bước 1**: Hàng có 3 người: A, B, C. \n- **Bước 2**: Người A đến trước và đứng đầu hàng.\n- **Bước 3**: Người B đến sau và đứng sau A.\n- **Bước 4**: Người C đến sau cùng và đứng sau B.\n\nNếu cửa hàng bắt đầu phục vụ:\n\n- **Người A** sẽ được phục vụ trước (dequeue).\n- Tiếp theo là **người B**.\n- Cuối cùng là **người C**.\n\n### Các loại hàng đợi:\n\nCó một số loại hàng đợi khác nhau mà bạn có thể gặp, bao gồm:\n\n- **Hàng đợi vòng (circular queue)**: Không gian nhớ được tái sử dụng sau khi lấy phần tử ra khỏi hàng đợi.\n- **Hàng đợi ưu tiên (priority queue)**: Phần tử được đưa vào hàng đợi theo thứ tự ưu tiên của nó.\n- **Hàng đợi hai điểm cuối (double ended queue)**: Có thể thêm hoặc lấy phần tử ở cả hai đầu hàng đợi.\n\nCác loại hàng đợi này thường được sử dụng trong các tình huống khác nhau trong lập trình và quản lý dữ liệu.\n\nHy vọng với những giải thích và ví dụ trên, bạn đã có cái nhìn rõ hơn về cách hoạt động của hàng đợi! Nếu bạn có bất kỳ câu hỏi nào khác, hãy hỏi nhé!\n\n📚 Nguồn tham khảo\n- [3] Cấu trúc dữ liệu và giải thuật.md – 4.4.1. Định nghĩa hàng đợi\n- [4] Baigiang CTDL GT - 2020.md – 4.4.1. Định nghĩa hàng đợi",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ các ý chính về nguyên lý hoạt động của hàng đợi, bao gồm định nghĩa, cách hoạt động, ví dụ minh họa và các loại hàng đợi khác nhau."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 6,
+        "faithfulness": 0.75,
+        "unsupported": [
+          "Hàng đợi (queue) là một cấu trúc dữ liệu rất quan trọng trong lập trình và công nghệ thông tin."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và dễ hiểu, không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          3,
+          4
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 739.7,
+        "total": 5976.2
+      },
+      "tokens": {
+        "in": 715,
+        "out": 571
+      },
+      "cost_usd": 0.00045
+    },
+    {
+      "id": "dsa-003",
+      "subject": "Cấu trúc dữ liệu và giải thuật",
+      "source": "gold",
+      "answer": "Để hiểu tại sao tìm kiếm trên cây nhị phân tìm kiếm (BST) trong trường hợp xấu nhất lại có độ phức tạp là O(N), chúng ta cần biết một vài khái niệm cơ bản về BST và cách thức hoạt động của nó.\n\n### Cây nhị phân tìm kiếm (BST) là gì?\n\n**Cây nhị phân tìm kiếm (Binary Search Tree - BST)** là một cấu trúc dữ liệu cây, trong đó mỗi nút (node) có tối đa hai con, gọi là con trái và con phải. Các đặc điểm chính của BST là:\n- Tất cả các giá trị trong cây con trái của một nút đều nhỏ hơn giá trị của nút đó.\n- Tất cả các giá trị trong cây con phải của một nút đều lớn hơn giá trị của nút đó.\n\n### Tìm kiếm trong BST\n\nKhi tìm kiếm một giá trị trong BST, chúng ta bắt đầu từ nút gốc (root) và so sánh giá trị cần tìm với giá trị của nút hiện tại. Nếu giá trị cần tìm nhỏ hơn, chúng ta sẽ tiếp tục tìm trong cây con trái; nếu lớn hơn, chúng ta tìm trong cây con phải. Quá trình này tiếp tục cho đến khi tìm thấy giá trị hoặc không còn nút nào để kiểm tra.\n\n### Tại sao trường hợp xấu nhất là O(N)?\n\n1. **Cây lệch**: Trường hợp xấu nhất xảy ra khi cây BST không cân bằng, tức là cây có hình dạng giống như một danh sách liên kết. Ví dụ, nếu chúng ta thêm các số theo thứ tự tăng dần vào BST, thì cây sẽ chỉ có các nút nằm theo một đường thẳng, không có nhánh con nào.\n\n   Ví dụ:\n   ```\n   1\n    \\\n     2\n      \\\n       3\n        \\\n         4\n   ```\n\n   Trong trường hợp này, để tìm một giá trị (ví dụ 4), chúng ta cần duyệt qua tất cả các nút từ 1 đến 4. Điều này có nghĩa là chúng ta phải kiểm tra tất cả N nút.\n\n2. **Độ phức tạp O(N)**: Khi cây lệch như vậy, số lượng nút mà chúng ta cần kiểm tra trong quá trình tìm kiếm sẽ là N, do đó độ phức tạp thời gian của tìm kiếm trong trường hợp xấu nhất là O(N).\n\nTóm lại, độ phức tạp O(N) cho tìm kiếm trong BST khi cây không cân bằng là do cấu trúc của cây, dẫn đến việc phải kiểm tra tất cả các nút trong một số trường hợp. \n\n📚 Nguồn tham khảo:\n- [1] Cấu trúc dữ liệu và giải thuật.md – 5.6. Cây nhị phân tìm kiếm cân bằng\n- [2] Baigiang CTDL GT - 2020.md – 5.6. Cây nhị phân tìm kiếm cân bằng",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích rõ ràng về BST, trường hợp xấu nhất và lý do độ phức tạp là O(N), đầy đủ và đúng trọng tâm."
+      },
+      "faithfulness": {
+        "n_claims": 6,
+        "n_supported": 5,
+        "faithfulness": 0.8333333333333334,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 4,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, chỉ có một số thuật ngữ kỹ thuật tiếng Anh cần thiết, nhưng không gây khó đọc."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 2251.3,
+        "total": 8062.4
+      },
+      "tokens": {
+        "in": 512,
+        "out": 624
+      },
+      "cost_usd": 0.000451
+    },
+    {
+      "id": "dsa-004",
+      "subject": "Cấu trúc dữ liệu và giải thuật",
+      "source": "gold",
+      "answer": "Để hiểu tại sao độ phức tạp thời gian trong trường hợp tồi tệ của thuật toán QuickSort là O(n²) trong khi trường hợp trung bình là O(n log n), chúng ta cần nắm rõ một số khái niệm cơ bản về cách hoạt động của QuickSort.\n\n### Định nghĩa QuickSort\n**QuickSort** là một thuật toán sắp xếp sử dụng phương pháp chia để trị (divide and conquer). Nó hoạt động theo các bước sau:\n1. **Chọn một phần tử làm \"pivot\"** (điểm chốt). Phần tử này sẽ được dùng để phân chia các phần tử khác.\n2. **Phân chia**: Sắp xếp lại mảng sao cho các phần tử nhỏ hơn pivot nằm bên trái và các phần tử lớn hơn pivot nằm bên phải.\n3. **Đệ quy (recursion)**: Áp dụng QuickSort cho hai phần mảng bên trái và bên phải của pivot.\n\n### Độ phức tạp thời gian\n1. **Trường hợp trung bình O(n log n)**:\n   - Trong trường hợp trung bình, khi pivot được chọn một cách ngẫu nhiên hoặc trên một mảng đã được sắp xếp ngẫu nhiên, mỗi lần phân chia sẽ tạo ra hai mảng con có kích thước tương đối bằng nhau.\n   - Điều này dẫn đến số lần phân chia là log n (vì mỗi lần phân chia giảm kích thước mảng xuống một nửa), và mỗi lần phân chia cần O(n) thời gian để sắp xếp lại mảng. \n   - Kết quả là tổng thời gian là O(n log n).\n\n2. **Trường hợp tồi tệ O(n²)**:\n   - Trong trường hợp tồi tệ, nếu bạn luôn chọn pivot là phần tử nhỏ nhất hoặc lớn nhất trong mảng (ví dụ, khi mảng đã được sắp xếp hoặc gần như sắp xếp), bạn sẽ không tạo ra hai mảng con cân bằng.\n   - Điều này dẫn đến một trong các phần mảng con có kích thước n-1, và phần còn lại có kích thước 0. Khi đó, mỗi lần gọi đệ quy sẽ xử lý một mảng có kích thước giảm rất ít.\n   - Số lần phân chia sẽ trở thành n, và mỗi lần phân chia vẫn cần O(n) thời gian, do đó tổng thời gian sẽ là O(n²).\n\n### Ví dụ minh họa\n- **Trường hợp trung bình**: Cho mảng `[3, 6, 8, 10, 1, 2, 1]` chọn pivot là `6`:\n  - Phân chia sẽ tạo ra hai mảng con: `[3, 1, 2, 1]` và `[8, 10]`.\n  - QuickSort sẽ tiếp tục trên cả hai mảng này, dẫn đến số bước log n.\n\n- **Trường hợp tồi tệ**: Cho mảng đã sắp xếp `[1, 2, 3, 4, 5, 6]` và chọn pivot là `1`:\n  - Phân chia sẽ chỉ tạo ra một mảng con `[2, 3, 4, 5, 6]` và một phần rỗng.\n  - QuickSort sẽ phải xử lý đến n lần, dẫn đến O(n²).\n\n### Kết luận\nĐộ phức tạp thời gian của QuickSort phụ thuộc rất lớn vào cách chọn pivot. Nếu chọn đúng, độ phức tạp sẽ là O(n log n), nhưng nếu chọn sai (như trong các trường hợp tồi tệ), độ phức tạp sẽ lên tới O(n²).\n\n📚 Nguồn tham khảo\n- [1] Cấu trúc dữ liệu và giải thuật.md – Mục: 1.4.3. Một số dạng hàm được dùng xác định độ phức tạp thuật toán\n- [2] Baigiang CTDL GT - 2020.md – Mục: 1.4.3. Một số dạng hàm được dùng xác định độ phức tạp thuật toán",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích rõ ràng về độ phức tạp thời gian của QuickSort trong cả trường hợp trung bình và tồi tệ, bao gồm các bước hoạt động của thuật toán và ví dụ minh họa cụ thể."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 6,
+        "faithfulness": 0.6,
+        "unsupported": [
+          "Độ phức tạp thời gian trong trường hợp tồi tệ của thuật toán QuickSort là O(n²)",
+          "Độ phức tạp thời gian trong trường hợp trung bình là O(n log n)"
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và mạch lạc, chỉ có một số thuật ngữ kỹ thuật tiếng Anh cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 608.4,
+        "total": 16904.3
+      },
+      "tokens": {
+        "in": 761,
+        "out": 875
+      },
+      "cost_usd": 0.000639
+    },
+    {
+      "id": "dsa-005",
+      "subject": "Cấu trúc dữ liệu và giải thuật",
+      "source": "gold",
+      "answer": "## So sánh Stack và Queue\n\nĐể hiểu rõ sự khác nhau giữa **Stack** (Ngăn xếp) và **Queue** (Hàng đợi), chúng ta cần định nghĩa và xem xét nguyên lý hoạt động của từng cấu trúc dữ liệu này.\n\n### 1. Định nghĩa\n\n- **Stack (Ngăn xếp)**: Là một cấu trúc dữ liệu theo nguyên lý **LIFO** (Last In First Out), tức là phần tử được thêm vào sau cùng sẽ được lấy ra trước tiên. Bạn có thể tưởng tượng về một chồng sách, khi bạn đặt sách lên, sách được đặt trên cùng sẽ là sách đầu tiên bạn lấy ra.\n\n- **Queue (Hàng đợi)**: Là một cấu trúc dữ liệu theo nguyên lý **FIFO** (First In First Out), tức là phần tử được thêm vào trước sẽ được lấy ra trước tiên. Bạn có thể nghĩ đến hàng đợi tại một quầy bán vé, người đến trước sẽ được phục vụ trước.\n\n### 2. Nguyên lý hoạt động\n\n- **Stack**:\n  - **Thêm phần tử**: Sử dụng phương thức `push()`. Ví dụ:\n    ```java\n    Stack<Integer> stack = new Stack<>();\n    stack.push(1); // Thêm số 1 vào ngăn xếp\n    stack.push(2); // Thêm số 2 vào ngăn xếp\n    ```\n  - **Lấy phần tử**: Sử dụng phương thức `pop()`. Phần tử lấy ra sẽ là phần tử được thêm vào gần nhất:\n    ```java\n    int top = stack.pop(); // Lấy ra số 2\n    ```\n\n- **Queue**:\n  - **Thêm phần tử**: Sử dụng phương thức `enqueue()`. Ví dụ:\n    ```java\n    Queue<Integer> queue = new LinkedList<>();\n    queue.add(1); // Thêm số 1 vào hàng đợi\n    queue.add(2); // Thêm số 2 vào hàng đợi\n    ```\n  - **Lấy phần tử**: Sử dụng phương thức `dequeue()`. Phần tử lấy ra sẽ là phần tử được thêm vào đầu tiên:\n    ```java\n    int first = queue.remove(); // Lấy ra số 1\n    ```\n\n### 3. Tóm tắt sự khác biệt\n\n| Đặc điểm      | Stack (Ngăn xếp)        | Queue (Hàng đợi)         |\n|--------------|-------------------------|--------------------------|\n| Nguyên lý     | LIFO (Last In First Out)| FIFO (First In First Out)|\n| Thêm phần tử | `push()`                | `enqueue()`              |\n| Lấy phần tử  | `pop()`                 | `dequeue()`              |\n\n### 4. Ví dụ minh họa\n\n- **Stack**: Bạn có 3 quyển sách, bạn đặt quyển 1 trước, rồi quyển 2 lên trên, sau đó quyển 3 lên trên cùng. Khi bạn lấy sách ra, bạn sẽ lấy quyển 3 trước.\n  \n- **Queue**: Bạn đang xếp hàng mua vé, người đầu tiên trong hàng sẽ được phục vụ trước. Nếu bạn là người thứ ba trong hàng, bạn sẽ phải chờ đến lượt của hai người trước bạn.\n\nHy vọng với những giải thích trên, bạn đã hình dung rõ hơn về sự khác biệt giữa stack và queue!\n\n📚 Nguồn tham khảo:\n- [5] Bai giang - LTHDT - 2020.md – 8.3.4 Giới thiệu Queue",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ các ý chính về sự khác nhau giữa stack và queue, bao gồm định nghĩa, nguyên lý hoạt động, và ví dụ minh họa rõ ràng."
+      },
+      "faithfulness": {
+        "n_claims": 12,
+        "n_supported": 10,
+        "faithfulness": 0.8333,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng, không có pha tạp không cần thiết, và các thuật ngữ kỹ thuật tiếng Anh được sử dụng hợp lý."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          5
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 833.6,
+        "total": 8291.7
+      },
+      "tokens": {
+        "in": 539,
+        "out": 753
+      },
+      "cost_usd": 0.000533
+    },
+    {
+      "id": "dsa-006",
+      "subject": "Cấu trúc dữ liệu và giải thuật",
+      "source": "gold",
+      "answer": "## Ví dụ ứng dụng thực tế của ngăn xếp (Stack)\n\nNgăn xếp (hay stack) là một cấu trúc dữ liệu rất hữu ích trong nhiều tình huống trong lập trình và khoa học máy tính. Dưới đây là một ví dụ ứng dụng thực tế của ngăn xếp:\n\n### 1. Quản lý lệnh undo trong phần mềm\n\n**Giải thích:**\nKhi bạn làm việc với một phần mềm, chẳng hạn như trình soạn thảo văn bản hoặc phần mềm đồ họa, có thể bạn sẽ muốn quay lại (undo) các thao tác trước đó nếu bạn làm sai. Ngăn xếp được sử dụng để lưu lại các thao tác này.\n\n**Cách hoạt động:**\n- Mỗi khi bạn thực hiện một thao tác, phần mềm sẽ \"đẩy\" (push) thao tác đó vào ngăn xếp.\n- Khi bạn muốn quay lại, phần mềm sẽ \"lấy ra\" (pop) thao tác cuối cùng từ ngăn xếp và thực hiện thao tác ngược lại.\n\n**Ví dụ cụ thể:**\n- Bạn gõ một câu trong tài liệu của mình. Ngay lập tức, thao tác này được lưu vào ngăn xếp.\n- Nếu bạn xóa câu đó, thao tác xóa cũng được lưu vào ngăn xếp.\n- Khi bạn nhấn nút \"Undo\", phần mềm sẽ lấy thao tác xóa ra khỏi ngăn xếp và khôi phục lại câu đã gõ.\n\n### 2. Kiểm tra tính đúng đắn của dấu ngoặc\n\n**Giải thích:**\nNgăn xếp cũng được sử dụng để kiểm tra xem các dấu ngoặc trong một đoạn mã có được đóng mở hợp lệ hay không.\n\n**Cách hoạt động:**\n- Khi bạn gặp một dấu ngoặc mở (như `{`, `[`, hoặc `(`), bạn sẽ đẩy nó vào ngăn xếp.\n- Khi bạn gặp một dấu ngoặc đóng (như `}`, `]`, hoặc `)`), bạn sẽ kiểm tra xem ngăn xếp có rỗng không. Nếu không, bạn lấy dấu ngoặc mở ra từ ngăn xếp và kiểm tra xem nó có khớp với dấu ngoặc đóng không.\n\n**Ví dụ cụ thể:**\n- Đoạn mã: `{ [ ( ) ] }`\n  - Bạn sẽ đẩy `{` vào ngăn xếp.\n  - Tiếp theo, bạn đẩy `[` vào ngăn xếp.\n  - Sau đó, bạn đẩy `(` vào ngăn xếp.\n  - Khi bạn gặp `)`, bạn lấy dấu ngoặc mở `(` ra và kiểm tra.\n  - Cuối cùng, bạn kiểm tra các dấu ngoặc đóng khác cho đến khi ngăn xếp rỗng.\n\nNgăn xếp đóng vai trò rất quan trọng trong nhiều ứng dụng khác nhau, từ phần mềm đến lập trình. Các thao tác \"push\" và \"pop\" rất dễ dàng thực hiện và giúp quản lý dữ liệu một cách hiệu quả.\n\n📚 Nguồn tham khảo:\n- [1] Cấu trúc dữ liệu và giải thuật.md – 4.3. Ngăn xếp (Stack)\n- [2] Baigiang CTDL GT - 2020.md – 4.3. Ngăn xếp (Stack)",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời đưa ra hai ví dụ ứng dụng thực tế của ngăn xếp, giải thích rõ ràng cách hoạt động và cung cấp ví dụ cụ thể, hoàn toàn đúng và đầy đủ."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 6,
+        "faithfulness": 0.75,
+        "unsupported": [
+          "Ngăn xếp (hay stack) là một cấu trúc dữ liệu rất hữu ích trong nhiều tình huống trong lập trình và khoa học máy tính.",
+          "Ngăn xếp đóng vai trò rất quan trọng trong nhiều ứng dụng khác nhau, từ phần mềm đến lập trình."
+        ]
+      },
+      "fluency": {
+        "fluency": 4,
+        "reason": "Đoạn văn sử dụng nhiều thuật ngữ tiếng Anh không cần thiết, nhưng vẫn giữ được tính tự nhiên và dễ hiểu cho người đọc."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 731.9,
+        "total": 10416.6
+      },
+      "tokens": {
+        "in": 559,
+        "out": 693
+      },
+      "cost_usd": 0.0005
+    },
+    {
+      "id": "dsa-007",
+      "subject": "Cấu trúc dữ liệu và giải thuật",
+      "source": "gold",
+      "answer": "## Duyệt cây nhị phân theo thứ tự trước (Preorder / NLR)\n\nDuyệt cây nhị phân theo thứ tự trước (hay còn gọi là Preorder) là một phương pháp để truy cập các nút (node) trong cây nhị phân. Cách duyệt này làm theo thứ tự sau:\n\n1. **Thăm nút gốc** (Root node) - Đây là bước đầu tiên, bạn sẽ xử lý (thăm) dữ liệu của nút gốc trước tiên.\n2. **Duyệt cây con bên trái** (Left subtree) - Sau khi đã thăm nút gốc, bạn tiếp tục duyệt các nút trong cây con bên trái.\n3. **Duyệt cây con bên phải** (Right subtree) - Cuối cùng, bạn duyệt các nút trong cây con bên phải.\n\n### Ví dụ minh họa\n\nGiả sử bạn có một cây nhị phân như sau:\n\n```\n        A\n       / \\\n      B   C\n     / \\\n    D   E\n```\n\nKhi duyệt cây này theo thứ tự trước (preorder), bạn sẽ thực hiện các bước sau:\n\n1. **Thăm nút gốc**: Bắt đầu từ A (gốc), bạn sẽ thăm A trước.\n2. **Duyệt cây con bên trái**: Tiếp theo, bạn sẽ duyệt sang B, sau đó là D (cây con bên trái của B).\n3. **Duyệt cây con bên phải**: Sau khi đã hoàn thành với D, bạn quay lại B để thăm E (cây con bên phải của B).\n4. Cuối cùng, bạn sẽ quay lại gốc A để thăm C (cây con bên phải của A).\n\nKết quả cuối cùng của phép duyệt theo thứ tự trước sẽ là: **A, B, D, E, C**.\n\n### Mã ví dụ\n\nNếu bạn muốn thực hiện duyệt cây nhị phân theo thứ tự trước trong lập trình, có thể sử dụng đoạn mã như sau:\n\n```cpp\nvoid preorder(node *root) {\n    if (root != NULL) { // kiểm tra nếu nút không rỗng\n        cout << root->data << \" \"; // thăm nút gốc\n        preorder(root->left); // duyệt cây con bên trái\n        preorder(root->right); // duyệt cây con bên phải\n    }\n}\n```\n\n### Tóm tắt\n\n- Duyệt theo thứ tự trước là: **Nút gốc -> Cây con bên trái -> Cây con bên phải**.\n- Kết quả của duyệt qua cây như ví dụ trên là: **A, B, D, E, C**.\n\nHy vọng giải thích này giúp bạn hiểu rõ hơn về cách duyệt cây nhị phân theo thứ tự trước! Nếu có câu hỏi nào khác, hãy cho mình biết nhé! 😊\n\n📚 Nguồn tham khảo:\n- [1] Baigiang CTDL GT - 2020.md – BÀI 2. DUYỆT CÂY 2\n- [2] Cấu trúc dữ liệu và giải thuật.md – BÀI 2. DUYỆT CÂY 2\n- [3] Baigiang CTDL GT - 2020.md – 5.5.3. Các thao tác trên cây nhị phân tìm kiếm\n- [4] Cấu trúc dữ liệu và giải thuật.md – 5.5.3. Các thao tác trên cây nhị phân tìm kiếm",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ các bước duyệt cây nhị phân theo thứ tự trước, có ví dụ minh họa và mã lập trình phù hợp."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 8,
+        "faithfulness": 1.0,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 4,
+        "reason": "Đoạn văn chủ yếu sử dụng tiếng Việt tự nhiên, nhưng có một số thuật ngữ tiếng Anh không cần thiết như 'Preorder', 'Root node', 'Left subtree', 'Right subtree' có thể gây khó hiểu cho người đọc không quen thuộc."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 662.4,
+        "total": 11668.1
+      },
+      "tokens": {
+        "in": 460,
+        "out": 748
+      },
+      "cost_usd": 0.000518
+    },
+    {
+      "id": "dsa-008",
+      "subject": "Cấu trúc dữ liệu và giải thuật",
+      "source": "gold",
+      "answer": "Chắc chắn rồi! Hãy cùng tìm hiểu về độ phức tạp thời gian của đoạn code có hai vòng lặp `for` lồng nhau.\n\n### Đoạn code ví dụ\nGiả sử bạn có đoạn code như sau:\n\n```python\nfor (i = 1; i <= n; i++) {\n    for (j = 1; j <= n; j++) {\n        // Một số lệnh ở đây\n    }\n}\n```\n\n### Phân tích từng phần\n\n1. **Vòng lặp ngoài (`for (i = 1; i <= n; i++)`)**:\n   - Vòng lặp này sẽ chạy từ 1 đến n, tức là sẽ thực hiện n lần.\n\n2. **Vòng lặp trong (`for (j = 1; j <= n; j++)`)**:\n   - Mỗi lần vòng lặp ngoài chạy (tức là mỗi lần `i` thay đổi), vòng lặp trong sẽ lại chạy từ 1 đến n. Do đó, vòng lặp trong cũng sẽ thực hiện n lần cho mỗi lần vòng lặp ngoài.\n\n### Tính tổng số lần thực hiện\n- Tổng số lần thực hiện của đoạn code là:\n  - Vòng lặp ngoài chạy n lần.\n  - Với mỗi lần chạy của vòng lặp ngoài, vòng lặp trong cũng chạy n lần.\n  \nVậy tổng số lần thực hiện sẽ là:  \n\\[ \\text{Tổng số lần} = n \\times n = n^2 \\]\n\n### Kết luận\n- **Độ phức tạp thời gian của đoạn code này là O(n²)**.\n- Độ phức tạp O(n²) có nghĩa là thời gian thực hiện của chương trình sẽ tăng theo bình phương của n. Nghĩa là, nếu bạn tăng n lên gấp đôi, thời gian thực hiện sẽ tăng lên gấp bốn lần.\n\n### Ví dụ minh họa\nGiả sử n = 3:\n- Vòng lặp ngoài chạy 3 lần (i = 1, 2, 3).\n- Mỗi lần vòng lặp ngoài chạy, vòng lặp trong cũng chạy 3 lần (j = 1, 2, 3).\n\nTổng cộng bạn sẽ có 3 x 3 = 9 lần thực hiện lệnh trong vòng lặp.\n\nHy vọng bạn đã hiểu rõ về cách tính độ phức tạp thời gian cho đoạn code có vòng lặp lồng nhau nhé!\n\n📚 Nguồn tham khảo\n- [1] Cấu trúc dữ liệu và giải thuật.md – 1.5. Độ phức tạp của các cấu trúc lệnh\n- [2] Baigiang CTDL GT - 2020.md – 1.5. Độ phức tạp của các cấu trúc lệnh",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ và đúng trọng tâm về độ phức tạp thời gian của đoạn code có hai vòng lặp lồng nhau."
+      },
+      "faithfulness": {
+        "n_claims": 7,
+        "n_supported": 5,
+        "faithfulness": 0.7142857142857143,
+        "unsupported": [
+          "Độ phức tạp thời gian của đoạn code này là O(n²)",
+          "Độ phức tạp O(n²) có nghĩa là thời gian thực hiện của chương trình sẽ tăng theo bình phương của n. Nghĩa là, nếu bạn tăng n lên gấp đôi, thời gian thực hiện sẽ tăng lên gấp bốn lần."
+        ]
+      },
+      "fluency": {
+        "fluency": 4,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, chỉ có một số thuật ngữ kỹ thuật tiếng Anh, nhưng vẫn dễ hiểu."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 787.9,
+        "total": 7935.2
+      },
+      "tokens": {
+        "in": 1046,
+        "out": 594
+      },
+      "cost_usd": 0.000513
+    },
+    {
+      "id": "db-001",
+      "subject": "Cơ sở dữ liệu",
+      "source": "gold",
+      "answer": "## Ràng buộc PRIMARY KEY (khóa chính) là gì?\n\nRàng buộc **PRIMARY KEY** (khóa chính) là một quy tắc trong cơ sở dữ liệu (CSDL) giúp xác định một cách duy nhất mỗi bản ghi (hay còn gọi là hàng) trong một bảng. Mỗi bảng trong CSDL có thể có một khóa chính, và khóa này phải thỏa mãn các điều kiện sau:\n\n1. **Duy nhất**: Không có hai bản ghi nào trong bảng có giá trị khóa chính giống nhau. Điều này đảm bảo rằng mỗi bản ghi có thể được phân biệt một cách rõ ràng.\n   \n2. **Không NULL**: Giá trị của khóa chính không được phép là NULL. Điều này có nghĩa là mọi bản ghi phải có một giá trị cụ thể cho khóa chính.\n\n### Ví dụ minh họa\n\nHãy tưởng tượng bạn có một bảng tên là **SINH_VIEN** với các cột như sau:\n\n| MA_SV | HO_VA_TEN | NGAY_SINH |\n|-------|-----------|-----------|\n| 1     | Nguyễn Văn A | 2000-01-01 |\n| 2     | Trần Thị B | 2001-02-02 |\n| 3     | Lê Văn C | 2002-03-03 |\n\nTrong bảng này, cột **MA_SV** (Mã sinh viên) có thể được thiết lập là khóa chính. Điều này có nghĩa là:\n\n- Không thể có hai sinh viên nào có cùng **MA_SV**.\n- Mỗi sinh viên đều phải có một **MA_SV** (không được để trống).\n\n### Cách định nghĩa khóa chính trong SQL\n\nKhi bạn tạo bảng trong SQL, bạn có thể định nghĩa khóa chính như sau:\n\n```sql\nCREATE TABLE SINH_VIEN (\n  MA_SV INT PRIMARY KEY,\n  HO_VA_TEN VARCHAR(50),\n  NGAY_SINH DATE\n);\n```\n\nTrong đoạn mã trên, `MA_SV INT PRIMARY KEY` chỉ ra rằng cột **MA_SV** là khóa chính của bảng **SINH_VIEN**.\n\n### Tóm tắt\n\n- **Khóa chính** là một thuộc tính để xác định duy nhất mỗi bản ghi trong bảng.\n- Nó không thể có giá trị trùng lặp và không được để trống (NULL).\n\nHy vọng rằng phần giải thích này giúp bạn hiểu rõ hơn về ràng buộc PRIMARY KEY trong cơ sở dữ liệu!\n\n📚 Nguồn tham khảo\n- [1] CSDL_giáo_trình.md – CREATE TABLE THUEBAO\n- [5] CSDL_giáo_trình.md – Ràng buộc dữ liệu",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích rõ ràng về ràng buộc PRIMARY KEY, nêu đầy đủ các điều kiện cần thiết và cung cấp ví dụ minh họa cùng với cách định nghĩa trong SQL, hoàn toàn đúng trọng tâm."
+      },
+      "faithfulness": {
+        "n_claims": 6,
+        "n_supported": 5,
+        "faithfulness": 0.8333333333333334,
+        "unsupported": [
+          "Ràng buộc PRIMARY KEY (khóa chính) là một quy tắc trong cơ sở dữ liệu (CSDL) giúp xác định một cách duy nhất mỗi bản ghi (hay còn gọi là hàng) trong một bảng."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và dễ hiểu, không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          5
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 649.0,
+        "total": 6244.9
+      },
+      "tokens": {
+        "in": 560,
+        "out": 571
+      },
+      "cost_usd": 0.000427
+    },
+    {
+      "id": "db-002",
+      "subject": "Cơ sở dữ liệu",
+      "source": "gold",
+      "answer": "## Cách mà chỉ mục (index) trong cơ sở dữ liệu tăng tốc độ truy vấn\n\nChỉ mục (index) trong cơ sở dữ liệu giống như bảng mục lục trong một cuốn sách. Nó giúp bạn tìm kiếm thông tin một cách nhanh chóng mà không cần phải đọc toàn bộ cuốn sách. Dưới đây là giải thích chi tiết về cách mà chỉ mục hoạt động và tại sao nó lại quan trọng.\n\n### 1. Định nghĩa chỉ mục (index)\n- **Chỉ mục** là một cấu trúc dữ liệu được tạo ra để tăng tốc độ truy vấn trong cơ sở dữ liệu. Nó lưu trữ thông tin về vị trí của dữ liệu trong bảng, cho phép cơ sở dữ liệu tìm kiếm dữ liệu nhanh hơn.\n\n### 2. Cách chỉ mục hoạt động\n- Khi bạn tạo một chỉ mục cho một cột trong bảng, cơ sở dữ liệu sẽ xây dựng một cấu trúc (thường là cây) để lưu trữ thông tin về các giá trị trong cột đó.\n- Ví dụ, nếu bạn có một bảng sinh viên với các cột như ID, tên, và tuổi, và bạn tạo một chỉ mục cho cột ID, thì cơ sở dữ liệu sẽ lưu trữ thông tin về ID của từng sinh viên theo thứ tự.\n\n### 3. Lợi ích của chỉ mục\n- **Tăng tốc độ truy vấn**: Khi bạn thực hiện một truy vấn (ví dụ: tìm sinh viên có ID = 123), cơ sở dữ liệu có thể sử dụng chỉ mục để tìm kiếm nhanh chóng vị trí của ID đó mà không cần phải quét toàn bộ bảng.\n- **Giảm thời gian tìm kiếm**: Thay vì phải đọc từng hàng trong bảng, chỉ mục cho phép cơ sở dữ liệu tìm kiếm trong một cấu trúc được tối ưu hóa, như cây nhị phân, giúp giảm thời gian tìm kiếm từ O(n) (trong trường hợp quét toàn bộ bảng) xuống O(log n) (trong trường hợp tìm kiếm trong cây).\n\n### 4. Ví dụ minh họa\nGiả sử bạn có bảng sau:\n\n| ID | Tên     | Tuổi |\n|----|---------|------|\n| 1  | An     | 20   |\n| 2  | Bình   | 22   |\n| 3  | Cường  | 21   |\n| 4  | Duy    | 23   |\n\nNếu bạn tạo chỉ mục cho cột ID, khi bạn thực hiện truy vấn:\n\n```sql\nSELECT * FROM sinh_vien WHERE ID = 3;\n```\n\nCơ sở dữ liệu sẽ không cần phải xem qua từng hàng trong bảng mà chỉ cần tìm trong chỉ mục để biết vị trí của sinh viên có ID = 3.\n\n### 5. Các loại chỉ mục\n- **Chỉ mục duy nhất (Unique Index)**: Đảm bảo rằng không có hai hàng nào có giá trị giống nhau trong cột được chỉ mục.\n- **Chỉ mục đa dạng (Composite Index)**: Chỉ mục cho nhiều cột, giúp tối ưu hóa truy vấn dựa trên nhiều điều kiện.\n\n### Kết luận\nChỉ mục là một công cụ mạnh mẽ giúp tăng tốc độ truy vấn trong cơ sở dữ liệu bằng cách tổ chức dữ liệu theo cách dễ dàng để tìm kiếm. Việc sử dụng chỉ mục đúng cách có thể cải thiện hiệu suất của ứng dụng và trải nghiệm người dùng.\n\n📚 Nguồn tham khảo:\n- [1] Baigiang CTDL GT - 2020.md – Cài đặt thuật toán\n- [2] Cấu trúc dữ liệu và giải thuật.md – Cài đặt thuật toán",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích rõ ràng về cách chỉ mục hoạt động, lợi ích của nó và cung cấp ví dụ minh họa cụ thể, hoàn toàn đúng với nội dung câu hỏi."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 0,
+        "faithfulness": 0.0,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và dễ hiểu, không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 600.5,
+        "total": 8304.5
+      },
+      "tokens": {
+        "in": 755,
+        "out": 764
+      },
+      "cost_usd": 0.000572
+    },
+    {
+      "id": "db-003",
+      "subject": "Cơ sở dữ liệu",
+      "source": "gold",
+      "answer": "## Vì sao cần chuẩn hóa (normalization) cơ sở dữ liệu?\n\nChuẩn hóa cơ sở dữ liệu là một quá trình rất quan trọng trong thiết kế cơ sở dữ liệu, giúp đảm bảo rằng dữ liệu được lưu trữ một cách hiệu quả và chính xác. Dưới đây là những lý do chính để bạn hiểu tại sao việc chuẩn hóa lại cần thiết:\n\n### 1. **Giảm thiểu sự dư thừa dữ liệu**\n- **Dư thừa dữ liệu** là tình trạng mà cùng một thông tin được lưu trữ nhiều lần trong cơ sở dữ liệu. Điều này không chỉ tốn không gian lưu trữ mà còn làm cho việc cập nhật thông tin trở nên khó khăn và dễ gây ra lỗi.\n- **Ví dụ**: Nếu một thông tin về sinh viên như họ tên, địa chỉ được lưu trong nhiều bảng khác nhau, khi có sự thay đổi (ví dụ: sinh viên chuyển nhà), bạn sẽ phải cập nhật ở nhiều nơi. Nếu quên một nơi, thông tin sẽ không nhất quán.\n\n### 2. **Tăng tính toàn vẹn của dữ liệu**\n- **Toàn vẹn dữ liệu** là đảm bảo rằng thông tin lưu trữ là chính xác và đáng tin cậy. Khi dữ liệu bị dư thừa, có nguy cơ cao xảy ra các lỗi không nhất quán.\n- **Ví dụ**: Nếu bạn lưu trữ thông tin sinh viên ở nhiều bảng mà không có liên kết rõ ràng, một sinh viên có thể có hai địa chỉ khác nhau trong hệ thống. Điều này gây khó khăn khi bạn cần biết địa chỉ chính xác của họ.\n\n### 3. **Dễ dàng bảo trì và cập nhật dữ liệu**\n- Khi dữ liệu được tổ chức tốt và không có sự dư thừa, việc bảo trì và cập nhật trở nên dễ dàng hơn. Bạn chỉ cần thay đổi ở một nơi mà không phải lo lắng về việc cập nhật ở nhiều vị trí khác nhau.\n- **Ví dụ**: Nếu bạn cần thay đổi số điện thoại của một giảng viên, bạn chỉ cần sửa ở một bảng, thay vì phải sửa ở nhiều bảng khác nhau.\n\n### 4. **Tối ưu hóa hiệu suất truy xuất dữ liệu**\n- Cơ sở dữ liệu được chuẩn hóa thường có cấu trúc rõ ràng hơn, giúp cho việc truy xuất dữ liệu nhanh chóng và hiệu quả hơn. Điều này rất quan trọng trong các ứng dụng yêu cầu truy xuất dữ liệu nhanh.\n- **Ví dụ**: Khi bạn tìm kiếm thông tin về một sinh viên, nếu dữ liệu được tổ chức hợp lý, hệ thống sẽ truy cập nhanh hơn và ít tốn thời gian hơn.\n\n### 5. **Hỗ trợ quá trình phân tích dữ liệu**\n- Khi dữ liệu được chuẩn hóa, nó giúp cho việc phân tích và báo cáo trở nên dễ dàng hơn. Bạn có thể lấy dữ liệu từ nhiều bảng mà không lo bị nhầm lẫn hay sai lệch thông tin.\n- **Ví dụ**: Khi bạn muốn tạo báo cáo về số lượng sinh viên theo từng khoa, một cơ sở dữ liệu được chuẩn hóa sẽ giúp bạn dễ dàng truy cập và tổng hợp thông tin.\n\n### Kết luận\nChuẩn hóa cơ sở dữ liệu không chỉ giúp bảo đảm tính chính xác và nhất quán của dữ liệu, mà còn nâng cao hiệu suất làm việc của hệ thống. Do đó, bước chuẩn hóa là một phần không thể thiếu trong quá trình thiết kế và quản lý cơ sở dữ liệu.\n\n📚 Nguồn tham khảo\n- [1] CSDL_giáo_trình.md – 4 KỸ THUẬT THIẾT KẾ CÁC HỆ CƠ SỞ DỮ LIỆU QUAN HỆ\n- [4] CSDL_giáo_trình.md – 4.1 Mở đầu",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời đầy đủ, chính xác và đúng trọng tâm về lý do cần chuẩn hóa cơ sở dữ liệu, bao gồm các khía cạnh quan trọng như giảm dư thừa, tăng tính toàn vẹn, dễ bảo trì, tối ưu hóa hiệu suất và hỗ trợ phân tích dữ liệu."
+      },
+      "faithfulness": {
+        "n_claims": 5,
+        "n_supported": 5,
+        "faithfulness": 1.0,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 4,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, nhưng có một số thuật ngữ tiếng Anh cần thiết cho lĩnh vực kỹ thuật."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          4
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 866.4,
+        "total": 7198.8
+      },
+      "tokens": {
+        "in": 649,
+        "out": 797
+      },
+      "cost_usd": 0.000576
+    },
+    {
+      "id": "db-004",
+      "subject": "Cơ sở dữ liệu",
+      "source": "gold",
+      "answer": "Để hiểu được sự khác nhau giữa mệnh đề **GROUP BY** và **HAVING**, chúng ta cần bắt đầu từ khái niệm cơ bản của từng mệnh đề này trong SQL.\n\n### 1. Mệnh đề GROUP BY\n\n**GROUP BY** là một mệnh đề dùng để phân nhóm các bản ghi trong một bảng dựa trên một hoặc nhiều thuộc tính. Khi bạn muốn tính toán các giá trị tổng hợp (như tổng, trung bình, đếm, v.v.) cho từng nhóm, bạn sẽ sử dụng mệnh đề này.\n\n**Ví dụ**:\nGiả sử bạn có một bảng gọi là `DOANH_THU`, chứa thông tin về doanh thu của các sản phẩm. Nếu bạn muốn biết tổng doanh thu cho từng sản phẩm, bạn có thể sử dụng câu lệnh SQL sau:\n\n```sql\nSELECT SAN_PHAM, SUM(DOANH_THU)\nFROM DOANH_THU\nGROUP BY SAN_PHAM;\n```\n\nTrong ví dụ trên, `SAN_PHAM` là thuộc tính mà chúng ta nhóm lại, và `SUM(DOANH_THU)` là phép toán gộp mà chúng ta áp dụng cho từng nhóm.\n\n### 2. Mệnh đề HAVING\n\n**HAVING** là một mệnh đề dùng để đặt điều kiện cho các nhóm đã được tạo ra bởi mệnh đề **GROUP BY**. Nghĩa là, sau khi bạn đã nhóm các bản ghi và tính toán các giá trị tổng hợp, nếu bạn muốn lọc ra những nhóm thỏa mãn một điều kiện nhất định, bạn sẽ sử dụng mệnh đề HAVING.\n\n**Ví dụ**:\nTiếp tục với bảng `DOANH_THU`, nếu bạn chỉ muốn xem các sản phẩm có tổng doanh thu lớn hơn 1000, bạn sẽ sử dụng mệnh đề HAVING như sau:\n\n```sql\nSELECT SAN_PHAM, SUM(DOANH_THU)\nFROM DOANH_THU\nGROUP BY SAN_PHAM\nHAVING SUM(DOANH_THU) > 1000;\n```\n\n### Tóm lại sự khác nhau:\n\n- **GROUP BY**: Dùng để phân nhóm các bản ghi theo các thuộc tính nhất định.\n- **HAVING**: Dùng để lọc các nhóm đã được tạo ra từ mệnh đề GROUP BY, dựa trên điều kiện tổng hợp.\n\n### Ví dụ tổng hợp:\n\n1. **GROUP BY**:\n   - Bạn có thể nhóm tất cả các đơn hàng theo khách hàng để biết mỗi khách hàng đã mua bao nhiêu.\n   \n2. **HAVING**:\n   - Sau khi nhóm các đơn hàng theo khách hàng, bạn có thể chỉ lấy những khách hàng có tổng số tiền mua lớn hơn 500.\n\nHy vọng với những giải thích và ví dụ trên, bạn đã hiểu rõ hơn về sự khác nhau giữa mệnh đề **GROUP BY** và **HAVING**! Nếu còn thắc mắc gì, hãy hỏi nhé!\n\n📚 Nguồn tham khảo:\n- [1] CSDL_giáo_trình.md – 5.6.7 Mệnh đề GROUP BY ... HAVING\n- [3] CSDL_giáo_trình.md – 5.6.2 Câu lệnh SELECT",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích rõ ràng sự khác nhau giữa GROUP BY và HAVING, cung cấp ví dụ cụ thể và đầy đủ, đúng trọng tâm."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 8,
+        "faithfulness": 1.0,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và mạch lạc, không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          3
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 625.0,
+        "total": 8294.8
+      },
+      "tokens": {
+        "in": 550,
+        "out": 673
+      },
+      "cost_usd": 0.000486
+    },
+    {
+      "id": "db-005",
+      "subject": "Cơ sở dữ liệu",
+      "source": "gold",
+      "answer": "Để trả lời câu hỏi của bạn về sự khác nhau giữa phép kết nối (JOIN) và truy vấn con (subquery), chúng ta sẽ đi từng bước một nhé!\n\n### 1. Định nghĩa\n\n**Phép kết nối (JOIN)**: Đây là một phép toán trong cơ sở dữ liệu dùng để kết hợp dữ liệu từ hai hoặc nhiều bảng dựa trên một điều kiện nào đó. Ví dụ, nếu bạn có một bảng \"Sinh viên\" và một bảng \"Khóa học\", bạn có thể dùng JOIN để lấy thông tin sinh viên cùng với khóa học mà họ đang tham gia.\n\n**Truy vấn con (Subquery)**: Đây là một truy vấn nằm bên trong một truy vấn khác. Truy vấn con có thể trả về một giá trị, một bảng hoặc một danh sách các giá trị. Nó thường được sử dụng để lọc hoặc lấy dữ liệu cho truy vấn chính.\n\n### 2. Sự khác biệt\n\nDưới đây là một số điểm khác nhau giữa JOIN và truy vấn con:\n\n- **Cách sử dụng**:\n  - **JOIN**: Thường được sử dụng khi bạn muốn kết hợp dữ liệu từ nhiều bảng trong một truy vấn duy nhất.\n  - **Subquery**: Sử dụng khi bạn cần một giá trị hoặc danh sách giá trị để lọc dữ liệu trong truy vấn chính.\n\n- **Hiệu suất**:\n  - **JOIN** thường nhanh hơn trong nhiều trường hợp vì nó thực hiện trong một truy vấn duy nhất.\n  - **Subquery** có thể chậm hơn nếu nó phải thực hiện nhiều truy vấn để lấy dữ liệu.\n\n### 3. Ví dụ minh họa\n\nGiả sử bạn có hai bảng sau:\n\n- **Bảng Sinh viên**:\n  | ID | Tên      |\n  |----|----------|\n  | 1  | An      |\n  | 2  | Bình    |\n  | 3  | Cường   |\n\n- **Bảng Khóa học**:\n  | ID | Tên khóa học | ID sinh viên |\n  |----|--------------|--------------|\n  | 1  | Toán        | 1            |\n  | 2  | Lý          | 2            |\n  | 3  | Hóa         | 1            |\n\n#### Ví dụ sử dụng JOIN:\n\n```sql\nSELECT Sinh_vien.Tên, Khóa_học.Tên_khóa_học\nFROM Sinh_vien\nJOIN Khóa_học ON Sinh_vien.ID = Khóa_học.ID_sinh_vien;\n```\nKết quả sẽ là:\n- An - Toán\n- Bình - Lý\n- An - Hóa\n\n#### Ví dụ sử dụng Subquery:\n\n```sql\nSELECT Tên \nFROM Sinh_vien \nWHERE ID IN (SELECT ID_sinh viên FROM Khóa_học WHERE Tên_khóa_học = 'Toán');\n```\nKết quả sẽ là:\n- An\n\n### Kết luận\n\nTóm lại, bạn nên dùng JOIN khi cần kết hợp dữ liệu từ nhiều bảng và dùng subquery khi cần lọc dữ liệu dựa trên một điều kiện cụ thể. Hy vọng bạn đã hiểu rõ hơn về hai khái niệm này!\n\n📚 Nguồn tham khảo:\n- [2] CSDL_giáo_trình.md – Mục: 6.1 Mở đầu\n- [3] CSDL_giáo_trình.md – Mục: 5.6.12 Database catalog",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ các ý chính về sự khác nhau giữa JOIN và subquery, bao gồm định nghĩa, cách sử dụng, hiệu suất và ví dụ minh họa rõ ràng."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 0,
+        "faithfulness": 0.0,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và dễ hiểu, không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          2,
+          3
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 1239.0,
+        "total": 7477.1
+      },
+      "tokens": {
+        "in": 669,
+        "out": 727
+      },
+      "cost_usd": 0.000537
+    },
+    {
+      "id": "db-006",
+      "subject": "Cơ sở dữ liệu",
+      "source": "gold",
+      "answer": "## Ví dụ về câu lệnh SELECT trong SQL\n\nCâu lệnh **SELECT** là một trong những câu lệnh cơ bản và quan trọng nhất trong SQL (Structured Query Language - Ngôn ngữ truy vấn có cấu trúc). Nó được sử dụng để lấy dữ liệu từ cơ sở dữ liệu. Cú pháp cơ bản của câu lệnh SELECT như sau:\n\n```\nSELECT R1.A1, R2.A2, ..., Rn.An\nFROM R1, R2, ..., Rn\nWHERE E\n```\n\nTrong đó:\n- **R1, R2, ..., Rn** là tên của các bảng dữ liệu mà bạn muốn truy vấn.\n- **A1, A2, ..., An** là các thuộc tính (cột) mà bạn muốn chọn từ các bảng.\n- **E** là điều kiện mà dữ liệu phải thỏa mãn để được chọn.\n\n### Ví dụ cụ thể\n\nGiả sử bạn có một bảng dữ liệu tên là **HOC_SINH** với các cột như sau:\n- **ID**: Mã số học sinh\n- **TEN**: Tên học sinh\n- **TUOI**: Tuổi học sinh\n- **DIEM**: Điểm học sinh\n\nNếu bạn muốn lấy tất cả thông tin của các học sinh có điểm lớn hơn 8, bạn sẽ sử dụng câu lệnh SELECT như sau:\n\n```sql\nSELECT ID, TEN, TUOI, DIEM\nFROM HOC_SINH\nWHERE DIEM > 8;\n```\n\n### Giải thích câu lệnh\n\n1. **SELECT ID, TEN, TUOI, DIEM**: Bạn yêu cầu lấy các cột ID, TEN, TUOI và DIEM từ bảng HOC_SINH.\n2. **FROM HOC_SINH**: Bạn chỉ định nguồn dữ liệu là bảng HOC_SINH.\n3. **WHERE DIEM > 8**: Bạn chỉ lấy các học sinh có điểm lớn hơn 8.\n\nKhi bạn thực hiện câu lệnh này, kết quả sẽ là một danh sách các học sinh có điểm trên 8, bao gồm các thông tin ID, tên, tuổi và điểm của họ.\n\n### Kết luận\n\nCâu lệnh SELECT rất hữu ích trong việc truy xuất dữ liệu theo các điều kiện cụ thể, giúp bạn có thể phân tích và làm việc với dữ liệu một cách hiệu quả hơn.\n\n📚 Nguồn tham khảo\n- [1] CSDL_giáo_trình.md – 5.6.2 Câu lệnh SELECT",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời cung cấp ví dụ cụ thể về câu lệnh SELECT, giải thích rõ ràng cú pháp và điều kiện, hoàn toàn đúng và đầy đủ ý chính."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 8,
+        "faithfulness": 1.0,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 794.9,
+        "total": 7781.6
+      },
+      "tokens": {
+        "in": 556,
+        "out": 532
+      },
+      "cost_usd": 0.000403
+    },
+    {
+      "id": "db-007",
+      "subject": "Cơ sở dữ liệu",
+      "source": "gold",
+      "answer": "Để tính lương trung bình của mỗi phòng ban từ bảng `NHANVIEN`, bạn có thể sử dụng câu lệnh SQL đơn giản. Trước tiên, hãy hiểu rõ một số thuật ngữ:\n\n- **Bảng (Table)**: Là nơi lưu trữ dữ liệu trong cơ sở dữ liệu. Ví dụ: bảng `NHANVIEN` chứa thông tin về nhân viên và mức lương của họ.\n- **Câu lệnh SQL (SQL Statement)**: Là ngôn ngữ dùng để giao tiếp với cơ sở dữ liệu, giúp bạn thực hiện các thao tác như truy vấn, thêm, sửa, xóa dữ liệu.\n\n### Các bước thực hiện:\n\n1. **Chọn dữ liệu**: Bạn cần chọn thông tin về phòng ban và mức lương từ bảng `NHANVIEN`.\n2. **Tính toán lương trung bình**: Sử dụng hàm `AVG()`, hàm này giúp bạn tính trung bình của một tập hợp số.\n\n### Ví dụ câu lệnh SQL:\n\n```sql\nSELECT phong_ban, AVG(luong) AS luong_trung_binh\nFROM NHANVIEN\nGROUP BY phong_ban;\n```\n\n### Giải thích từng phần của câu lệnh:\n\n- `SELECT phong_ban, AVG(luong) AS luong_trung_binh`: Chọn cột `phong_ban` và tính lương trung bình (`AVG(luong)`) cho mỗi phòng ban. Kết quả lương trung bình được đặt tên là `luong_trung_binh`.\n- `FROM NHANVIEN`: Lấy dữ liệu từ bảng `NHANVIEN`.\n- `GROUP BY phong_ban`: Nhóm các bản ghi theo `phong_ban`, tức là mỗi phòng ban sẽ có một kết quả riêng cho lương trung bình.\n\n### Kết quả:\n\nKhi bạn chạy câu lệnh này, bạn sẽ nhận được một bảng với các phòng ban và lương trung bình tương ứng của từng phòng. Ví dụ:\n\n| phong_ban    | luong_trung_binh |\n|--------------|-------------------|\n| Hành chính   | 7000000           |\n| Kế hoạch     | 8000000           |\n| Nhân sự      | 7500000           |\n\nNhư vậy, bạn đã có thể tính được lương trung bình của mỗi phòng ban từ bảng `NHANVIEN`.\n\n📚 Nguồn tham khảo:\n- [3] CSDL_giáo_trình.md – Những quyền hạn khi sử dụng hệ cơ sở dữ liệu.\n",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ và đúng trọng tâm, giải thích rõ ràng cách sử dụng câu lệnh SQL để tính lương trung bình cho mỗi phòng ban."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 6,
+        "faithfulness": 0.75,
+        "unsupported": [
+          "Bảng (Table) là nơi lưu trữ dữ liệu trong cơ sở dữ liệu.",
+          "Câu lệnh SQL (SQL Statement) là ngôn ngữ dùng để giao tiếp với cơ sở dữ liệu."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          3
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 672.6,
+        "total": 5006.9
+      },
+      "tokens": {
+        "in": 551,
+        "out": 533
+      },
+      "cost_usd": 0.000402
+    },
+    {
+      "id": "db-008",
+      "subject": "Cơ sở dữ liệu",
+      "source": "gold",
+      "answer": "## Khái niệm phụ thuộc hàm\n\n**Phụ thuộc hàm** (functional dependency) là một mối quan hệ giữa hai tập hợp thuộc tính trong cơ sở dữ liệu. Nó cho biết rằng giá trị của một thuộc tính (hoặc tập hợp thuộc tính) sẽ xác định duy nhất giá trị của một thuộc tính khác. \n\nCách hiểu đơn giản hơn là: nếu bạn biết giá trị của thuộc tính A, bạn có thể xác định chính xác giá trị của thuộc tính B. \n\n### Ví dụ minh họa\n\nGiả sử bạn có một bảng thông tin sinh viên như sau:\n\n| Mã sinh viên | Tên sinh viên | Ngày sinh     |\n|--------------|---------------|---------------|\n| 001          | Nam           | 01/01/2000    |\n| 002          | Linh          | 02/02/2001    |\n| 003          | Hằng          | 03/03/2002    |\n\nTrong bảng này, ta có thể thấy rằng:\n\n- Mã sinh viên (A) → Tên sinh viên (B): Biết mã sinh viên thì có thể xác định được tên của sinh viên đó. \n- Mã sinh viên (A) → Ngày sinh (C): Biết mã sinh viên thì cũng có thể xác định được ngày sinh.\n\nNhư vậy, chúng ta có thể nói rằng \"Mã sinh viên\" phụ thuộc hàm vào \"Tên sinh viên\" và \"Ngày sinh\".\n\n## Vai trò của phụ thuộc hàm trong chuẩn hóa\n\n**Chuẩn hóa** (normalization) là quá trình tổ chức dữ liệu trong cơ sở dữ liệu để giảm thiểu sự trùng lặp và đảm bảo tính nhất quán. Phụ thuộc hàm có vai trò quan trọng trong quá trình này, cụ thể như sau:\n\n1. **Xác định cấu trúc bảng**: Phụ thuộc hàm giúp chúng ta xác định các thuộc tính nào nên được đặt trong cùng một bảng và thuộc tính nào nên tách ra thành bảng khác. \n2. **Xóa bỏ trùng lặp**: Bằng cách sử dụng phụ thuộc hàm, chúng ta có thể nhận diện và loại bỏ các thuộc tính không cần thiết, từ đó giảm thiểu sự trùng lặp thông tin.\n3. **Bảo đảm tính nhất quán**: Khi dữ liệu được tổ chức theo cách phù hợp với các phụ thuộc hàm, điều này giúp giữ cho dữ liệu luôn nhất quán. Nếu một giá trị thay đổi, chúng ta chỉ cần thay đổi ở một nơi.\n\n### Ví dụ trong chuẩn hóa\n\nKhi chuẩn hóa bảng thông tin sinh viên ở trên, nếu chúng ta phát hiện rằng \"Tên sinh viên\" và \"Ngày sinh\" phụ thuộc vào \"Mã sinh viên\", chúng ta có thể tách bảng này thành hai bảng:\n\n- **Bảng sinh viên**: chứa Mã sinh viên và Tên sinh viên.\n- **Bảng ngày sinh**: chứa Mã sinh viên và Ngày sinh.\n\nĐiều này giúp tổ chức dữ liệu tốt hơn và dễ dàng quản lý hơn.\n\nHy vọng giải thích trên giúp bạn hiểu rõ hơn về khái niệm phụ thuộc hàm và vai trò của nó trong chuẩn hóa cơ sở dữ liệu!\n\n📚 Nguồn tham khảo\n- [4] CSDL_giáo_trình.md – Phần 2",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời tóm tắt chính xác khái niệm phụ thuộc hàm và vai trò của nó trong chuẩn hóa, cung cấp ví dụ minh họa rõ ràng và đầy đủ."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 6,
+        "faithfulness": 0.75,
+        "unsupported": [
+          "Mã sinh viên phụ thuộc hàm vào Tên sinh viên và Ngày sinh"
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và dễ hiểu, không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          4
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 667.6,
+        "total": 8364.4
+      },
+      "tokens": {
+        "in": 531,
+        "out": 699
+      },
+      "cost_usd": 0.000499
+    },
+    {
+      "id": "net-001",
+      "subject": "Mạng máy tính",
+      "source": "gold",
+      "answer": "## DNS (Domain Name System) là gì?\n\n**DNS**, hay còn gọi là **Hệ thống tên miền**, là một hệ thống giúp chuyển đổi các tên miền mà con người dễ nhớ thành các địa chỉ IP mà máy tính sử dụng để xác định vị trí của nhau trên mạng. \n\n### Địa chỉ IP\n\n- **Địa chỉ IP** (Internet Protocol address) là một chuỗi các con số dùng để xác định một thiết bị trên mạng. Ví dụ, một địa chỉ IP có thể là **203.162.10.108**.\n- Địa chỉ IP rất khó nhớ đối với con người, vì vậy chúng ta sử dụng tên miền thay thế.\n\n### Tên miền\n\n- **Tên miền** là địa chỉ dễ nhớ hơn, ví dụ như **www.ptit.edu.vn**. Khi bạn gõ tên miền này vào trình duyệt, DNS sẽ giúp bạn tìm ra địa chỉ IP tương ứng để truy cập trang web.\n\n### Chức năng chính của DNS\n\n1. **Chuyển đổi tên miền thành địa chỉ IP**:\n   - Khi bạn nhập một tên miền vào trình duyệt, DNS sẽ tìm kiếm địa chỉ IP tương ứng với tên miền đó.\n   - Ví dụ: khi bạn nhập **www.ptit.edu.vn**, DNS sẽ chuyển đổi nó thành **203.162.10.108** để máy tính có thể kết nối đến trang web đó.\n\n2. **Quản lý hệ thống tên miền**:\n   - DNS cũng quản lý các thông tin liên quan đến tên miền, giúp tổ chức và duy trì các tên miền trên toàn cầu.\n\n### Ví dụ minh họa\n\n- Giả sử bạn muốn truy cập vào trang web của Học viện Công nghệ Bưu chính Viễn thông:\n  1. Bạn gõ **www.ptit.edu.vn** vào trình duyệt.\n  2. DNS sẽ tìm kiếm và chuyển đổi tên miền này thành địa chỉ IP **203.162.10.108**.\n  3. Trình duyệt của bạn sau đó sẽ kết nối đến địa chỉ IP đó để tải trang web.\n\n### Tóm lại\n\nDNS là một phần quan trọng của Internet, giúp chúng ta dễ dàng truy cập thông tin mà không cần phải nhớ các chuỗi số phức tạp.\n\n📚 Nguồn tham khảo:\n- [1] Mạng-máy-tính-giáo-trình.md – Mục: 2.3.1 Các dịch vụ tên miền\n- [2] Mạng-máy-tính-giáo-trình.md – Mục: 3.2 Các giao thức thường dùng tại tầng ứng dụng",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ các ý chính về DNS, chức năng và ví dụ minh họa rõ ràng."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 8,
+        "faithfulness": 0.8,
+        "unsupported": [
+          "DNS cũng quản lý các thông tin liên quan đến tên miền, giúp tổ chức và duy trì các tên miền trên toàn cầu."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 594.6,
+        "total": 6112.6
+      },
+      "tokens": {
+        "in": 617,
+        "out": 545
+      },
+      "cost_usd": 0.00042
+    },
+    {
+      "id": "net-002",
+      "subject": "Mạng máy tính",
+      "source": "gold",
+      "answer": "## Địa Chỉ IP và Vai Trò Của Nó Trong Mạng\n\n### 1. Địa Chỉ IP Là Gì?\n\n**Địa chỉ IP** (Internet Protocol Address) là một chuỗi số được gán cho mỗi thiết bị kết nối vào mạng Internet. Địa chỉ này giúp nhận diện và phân biệt từng thiết bị trong mạng. Địa chỉ IP có thể được chia thành hai loại chính:\n\n- **IPv4**: Địa chỉ này gồm 32 bit, thường được viết dưới dạng bốn số nguyên tách biệt bằng dấu chấm, ví dụ: `192.168.1.1`.\n- **IPv6**: Địa chỉ này gồm 128 bit, viết dưới dạng tám nhóm số hex tách biệt bằng dấu hai chấm, ví dụ: `2001:0db8:85a3:0000:0000:8a2e:0370:7334`.\n\n### 2. Vai Trò của Địa Chỉ IP Trong Mạng\n\nĐịa chỉ IP có các vai trò quan trọng như sau:\n\n#### a. Xác Định Vị Trí\n\nĐịa chỉ IP giúp xác định vị trí của các thiết bị trong mạng. Ví dụ, khi bạn gửi một email, địa chỉ IP của máy chủ email sẽ cho biết nơi nào email đó đang được gửi đến.\n\n#### b. Định Tuyến Dữ Liệu\n\nĐịa chỉ IP là cần thiết để định tuyến dữ liệu từ một thiết bị đến thiết bị khác. Khi dữ liệu được gửi qua mạng, nó sẽ đi qua nhiều thiết bị định tuyến (router) và mỗi thiết bị sẽ sử dụng địa chỉ IP để quyết định nơi gửi dữ liệu tiếp theo.\n\n#### c. Phân Tách Mạng\n\nCác địa chỉ IP còn giúp phân tách các mạng khác nhau. Ví dụ, trong một hệ thống lớn như Internet, có hàng triệu mạng khác nhau. Mỗi mạng sẽ có địa chỉ IP riêng để tránh xung đột. \n\n#### d. Địa Chỉ Mạng và Địa Chỉ Máy\n\nTrong một địa chỉ IP, phần đầu tiên xác định **địa chỉ mạng** (network address) và phần còn lại xác định **địa chỉ máy** (host address). Ví dụ, trong địa chỉ `223.1.1.0/24`, phần `223.1.1.0` là địa chỉ mạng, còn phần `/24` cho biết có 24 bit đầu tiên là phần mạng [3] (Nguồn: Mạng-máy-tính-giáo-trình.md – Mục: 7.4.1).\n\n### 3. Ví Dụ Minh Họa\n\nGiả sử bạn có một mạng gia đình với các thiết bị như máy tính, điện thoại và máy in. Mỗi thiết bị sẽ có một địa chỉ IP khác nhau, ví dụ:\n\n- Máy tính: `192.168.1.2`\n- Điện thoại: `192.168.1.3`\n- Máy in: `192.168.1.4`\n\nKhi bạn gửi một tài liệu từ máy tính đến máy in, địa chỉ IP của máy in sẽ giúp máy tính biết rằng tài liệu này cần được gửi đến đâu.\n\n### Kết Luận\n\nĐịa chỉ IP là một phần không thể thiếu trong mạng máy tính, giúp xác định thiết bị, định tuyến dữ liệu, và phân tách các mạng khác nhau. Hiểu rõ về địa chỉ IP sẽ giúp bạn có cái nhìn sâu sắc hơn về cách mà mạng hoạt động.\n\n📚 Nguồn tham khảo:\n- [3] Mạng-máy-tính-giáo-trình.md – 7.4.1 Địa chỉ IPv4\n- [4] Mạng-máy-tính-giáo-trình.md – 7.7.1.2 Chuyển địa chỉ mạng",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời đầy đủ, chính xác và đúng trọng tâm về vai trò của địa chỉ IP trong mạng, bao gồm các khía cạnh như xác định vị trí, định tuyến dữ liệu và phân tách mạng."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 7,
+        "faithfulness": 0.7,
+        "unsupported": [
+          "Địa chỉ IP giúp xác định vị trí của các thiết bị trong mạng."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          3,
+          4
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 686.4,
+        "total": 8214.1
+      },
+      "tokens": {
+        "in": 485,
+        "out": 809
+      },
+      "cost_usd": 0.000558
+    },
+    {
+      "id": "net-003",
+      "subject": "Mạng máy tính",
+      "source": "gold",
+      "answer": "Để trả lời câu hỏi tại sao TCP (Transmission Control Protocol) được coi là đáng tin cậy trong khi UDP (User Datagram Protocol) thì không, chúng ta cần hiểu rõ một số khái niệm cơ bản về hai giao thức này.\n\n### 1. **Định nghĩa TCP và UDP**\n- **TCP (Transmission Control Protocol)**: Là một giao thức truyền tải dữ liệu trong mạng. TCP đảm bảo rằng dữ liệu được truyền đi một cách đầy đủ và chính xác. Nó thực hiện việc kiểm soát lỗi và quản lý luồng dữ liệu.\n  \n- **UDP (User Datagram Protocol)**: Cũng là một giao thức truyền tải dữ liệu nhưng không đảm bảo rằng dữ liệu sẽ được nhận đầy đủ hoặc chính xác. UDP không thực hiện các bước kiểm tra lỗi và không quản lý luồng dữ liệu.\n\n### 2. **Tại sao TCP được coi là đáng tin cậy?**\n- **Kiểm soát lỗi**: TCP sử dụng cơ chế kiểm tra lỗi. Khi gửi dữ liệu, mỗi gói dữ liệu (packet) đều được gán một mã kiểm tra (checksum). Nếu gói dữ liệu bị lỗi, TCP sẽ yêu cầu gửi lại gói đó.\n  \n- **Chắc chắn dữ liệu đến nơi**: TCP sử dụng cơ chế xác nhận (acknowledgment). Người nhận sẽ gửi thông báo về việc đã nhận được gói dữ liệu. Nếu người gửi không nhận được xác nhận, nó sẽ gửi lại gói dữ liệu đó.\n  \n- **Quản lý luồng**: TCP có khả năng quản lý lưu lượng dữ liệu, giúp tránh tình trạng tắc nghẽn mạng.\n\n### 3. **Tại sao UDP không được coi là đáng tin cậy?**\n- **Không kiểm soát lỗi**: UDP không thực hiện kiểm tra lỗi, do đó, nếu dữ liệu bị mất hoặc lỗi, người nhận không thể biết và không có cơ chế nào để yêu cầu gửi lại.\n\n- **Không xác nhận**: UDP không có cơ chế xác nhận gói dữ liệu đã nhận, điều này có nghĩa là không có đảm bảo rằng dữ liệu đến nơi mà nó cần đến.\n\n- **Đơn giản và nhanh**: Mặc dù UDP không đáng tin cậy, nhưng nó lại nhanh hơn TCP vì không cần phải thực hiện các bước kiểm tra và xác nhận. Điều này làm cho UDP phù hợp cho các ứng dụng như video streaming và trò chơi trực tuyến, nơi mà tốc độ quan trọng hơn độ chính xác.\n\n### 4. **Ví dụ minh họa**\n- **TCP**: Khi bạn tải một tệp lớn từ Internet, giao thức TCP sẽ đảm bảo rằng toàn bộ tệp được tải xuống mà không bị lỗi. Nếu có lỗi xảy ra trong quá trình tải, TCP sẽ tự động yêu cầu gửi lại phần dữ liệu bị lỗi.\n  \n- **UDP**: Khi bạn xem một video trực tuyến, dữ liệu video có thể bị mất một phần (do mạng không ổn định). Tuy nhiên, video vẫn có thể tiếp tục phát mà không gặp phải gián đoạn lớn, vì UDP không yêu cầu gửi lại dữ liệu bị mất.\n\n### Kết luận\nTóm lại, TCP được coi là đáng tin cậy vì nó đảm bảo rằng dữ liệu được gửi và nhận một cách chính xác, trong khi UDP thì không cung cấp các cơ chế này, dẫn đến việc dữ liệu có thể bị mất.\n\n📚 Nguồn tham khảo:\n- [1] Bai giang - LTHDT - 2020.md – Chương trình demo\n- [2] Bai giang - LTHDT - 2020.md – Vòng lặp While\n- [3] Bai giang - LTHDT - 2020.md – Ví dụ\n- [4] Bai giang - LTHDT - 2020.md – Vòng lặp do-while\n- [5] Bai giang - LTHDT - 2020.md – CÂU HỎI VÀ BÀI TẬP CHƯƠNG 4",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời đầy đủ, chính xác và đúng trọng tâm, giải thích rõ ràng lý do tại sao TCP được coi là đáng tin cậy và UDP thì không."
+      },
+      "faithfulness": {
+        "n_claims": 12,
+        "n_supported": 0,
+        "faithfulness": 0.0,
+        "unsupported": [
+          "TCP (Transmission Control Protocol) được coi là đáng tin cậy trong khi UDP (User Datagram Protocol) thì không.",
+          "TCP đảm bảo rằng dữ liệu được truyền đi một cách đầy đủ và chính xác.",
+          "TCP sử dụng cơ chế kiểm tra lỗi.",
+          "TCP sẽ yêu cầu gửi lại gói đó nếu gói dữ liệu bị lỗi.",
+          "TCP sử dụng cơ chế xác nhận (acknowledgment).",
+          "Nếu người gửi không nhận được xác nhận, nó sẽ gửi lại gói dữ liệu đó.",
+          "TCP có khả năng quản lý lưu lượng dữ liệu.",
+          "UDP không thực hiện kiểm tra lỗi.",
+          "Nếu dữ liệu bị mất hoặc lỗi, người nhận không thể biết và không có cơ chế nào để yêu cầu gửi lại.",
+          "UDP không có cơ chế xác nhận gói dữ liệu đã nhận.",
+          "UDP không yêu cầu gửi lại dữ liệu bị mất.",
+          "UDP phù hợp cho các ứng dụng như video streaming và trò chơi trực tuyến."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 639.2,
+        "total": 8805.7
+      },
+      "tokens": {
+        "in": 542,
+        "out": 836
+      },
+      "cost_usd": 0.000583
+    },
+    {
+      "id": "net-004",
+      "subject": "Mạng máy tính",
+      "source": "gold",
+      "answer": "Để hiểu cách mà router (thiết bị định tuyến) thực hiện việc định tuyến gói tin, chúng ta sẽ tìm hiểu từng bước một cách đơn giản.\n\n### 1. Định nghĩa Router\nRouter là thiết bị mạng có chức năng chuyển tiếp dữ liệu giữa các mạng khác nhau. Nó giúp định tuyến gói tin từ nguồn đến đích thông qua các tuyến đường khác nhau.\n\n### 2. Gói tin là gì?\nGói tin là đơn vị dữ liệu được gửi qua mạng. Khi bạn gửi một email hoặc tải một trang web, dữ liệu của bạn sẽ được chia thành nhiều gói tin để truyền tải.\n\n### 3. Quy trình định tuyến gói tin\nDưới đây là các bước cơ bản mà một router thực hiện để định tuyến gói tin:\n\n#### Bước 1: Nhận gói tin\nKhi một gói tin đến router, router sẽ kiểm tra địa chỉ đích của gói tin đó. Địa chỉ đích là thông tin cho biết gói tin này phải được gửi đến đâu.\n\n#### Bước 2: Tìm kiếm bảng định tuyến\nRouter sử dụng một bảng định tuyến (routing table) để quyết định gói tin nên đi theo tuyến đường nào. Bảng định tuyến là danh sách các mạng mà router biết và cách để đến các mạng đó.\n\n- **Ví dụ**: Nếu gói tin có địa chỉ đích là mạng A và router biết rằng để đến mạng A, nó cần gửi gói tin qua cổng số 2, router sẽ chọn cổng này.\n\n#### Bước 3: Chuyển tiếp gói tin\nSau khi quyết định cổng nào là cổng thích hợp nhất, router sẽ chuyển tiếp gói tin đến cổng đó để gói tin tiếp tục hành trình đến đích.\n\n#### Bước 4: Gói tin có thể đi theo nhiều tuyến đường\nMột điều quan trọng cần lưu ý là do bảng định tuyến có thể được cập nhật liên tục, các gói tin có thể không luôn đi theo cùng một tuyến đường. Điều này có nghĩa là gói tin từ thiết bị đầu cuối này đến thiết bị đầu cuối khác có thể đến đích không theo thứ tự.\n\n### 4. Sử dụng giao thức định tuyến\nRouter sử dụng các giao thức định tuyến để xác định cách thức và tuyến đường tốt nhất cho gói tin. Một ví dụ về giao thức định tuyến là **RIP** (Routing Information Protocol). Giao thức này giúp router quảng cáo thông tin về các tuyến đường mà nó biết đến và giúp router khác cập nhật bảng định tuyến của mình [5] (Nguồn: Mạng-máy-tính-giáo-trình.md – Mục: 7.5.1 Giao thức RIP).\n\n### Tóm tắt\n- Router nhận gói tin và kiểm tra địa chỉ đích.\n- Nó tìm kiếm bảng định tuyến để xác định cổng đi thích hợp.\n- Cuối cùng, nó chuyển tiếp gói tin đến cổng đó để tiếp tục đến đích.\n\nHy vọng rằng với những bước giải thích đơn giản này, bạn đã hiểu rõ hơn về cách mà router thực hiện việc định tuyến gói tin!\n\n📚 Nguồn tham khảo:\n- [2] Mạng-máy-tính-giáo-trình.md – Mục: 7.1 Mô hình dịch vụ tầng mạng\n- [3] Mạng-máy-tính-giáo-trình.md – Mục: 7.1.1 Nguyên lý chuyển mạch tầng mạng\n- [5] Mạng-máy-tính-giáo-trình.md – Mục: 7.5.1 Giao thức RIP",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích rõ ràng cách router thực hiện việc định tuyến gói tin, bao gồm định nghĩa router, quy trình định tuyến, và sử dụng giao thức định tuyến, đầy đủ và đúng trọng tâm."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 8,
+        "faithfulness": 0.8,
+        "unsupported": [
+          "Gói tin là đơn vị dữ liệu được gửi qua mạng. Khi bạn gửi một email hoặc tải một trang web, dữ liệu của bạn sẽ được chia thành nhiều gói tin để truyền tải."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng, không có pha tạp tiếng Anh không cần thiết, chỉ sử dụng thuật ngữ kỹ thuật tiếng Anh phổ biến."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          2,
+          3,
+          5
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 828.0,
+        "total": 7005.6
+      },
+      "tokens": {
+        "in": 529,
+        "out": 773
+      },
+      "cost_usd": 0.000543
+    },
+    {
+      "id": "net-005",
+      "subject": "Mạng máy tính",
+      "source": "gold",
+      "answer": "Trong mô hình OSI, **tầng Liên kết dữ liệu (Data Link)** và **tầng Mạng (Network)** có những trách nhiệm khác nhau rất rõ ràng. Hãy cùng xem từng tầng này hoạt động như thế nào nhé!\n\n### 1. Tầng Liên kết dữ liệu (Data Link Layer)\n\n- **Định nghĩa**: Tầng Liên kết dữ liệu là tầng thứ hai trong mô hình OSI. Nó có nhiệm vụ đảm bảo rằng dữ liệu được truyền tải một cách chính xác giữa hai thiết bị trong cùng một mạng.\n- **Chức năng chính**:\n  - **Xác định địa chỉ vật lý**: Tầng này sử dụng địa chỉ MAC (Media Access Control) để xác định thiết bị trong cùng một mạng.\n  - **Kiểm soát lỗi**: Nó phát hiện và sửa lỗi trong quá trình truyền tải dữ liệu.\n  - **Khung dữ liệu**: Tầng này đóng gói dữ liệu thành các khung (frame) để truyền đi.\n\n**Ví dụ**: Khi bạn gửi một bức ảnh từ máy tính của mình tới máy in trong cùng một mạng Wi-Fi, tầng Liên kết dữ liệu sẽ đảm bảo rằng bức ảnh được truyền tải đúng tới máy in mà không bị lỗi.\n\n### 2. Tầng Mạng (Network Layer)\n\n- **Định nghĩa**: Tầng Mạng là tầng thứ ba trong mô hình OSI. Nó có nhiệm vụ xác định cách thức dữ liệu được gửi từ nguồn đến đích qua nhiều mạng khác nhau.\n- **Chức năng chính**:\n  - **Địa chỉ logic**: Tầng này sử dụng địa chỉ IP (Internet Protocol) để xác định địa chỉ của thiết bị trên mạng toàn cầu.\n  - **Định tuyến**: Nó chọn đường đi tốt nhất để dữ liệu đến đích. Định tuyến có nghĩa là tìm ra con đường từ nguồn đến đích thông qua các router.\n  - **Fragmentation**: Nếu dữ liệu quá lớn, tầng này sẽ chia nhỏ dữ liệu thành các gói nhỏ hơn để dễ dàng truyền tải.\n\n**Ví dụ**: Khi bạn truy cập một trang web từ máy tính của mình, tầng Mạng sẽ đảm bảo rằng yêu cầu của bạn được gửi qua internet từ máy tính của bạn đến máy chủ của trang web, có thể qua nhiều router khác nhau.\n\n### Tóm lại\n\n- **Tầng Liên kết dữ liệu** chỉ làm việc trong một mạng cụ thể và đảm bảo truyền tải chính xác giữa các thiết bị trong mạng đó.\n- **Tầng Mạng** hoạt động trên nhiều mạng khác nhau và xác định cách thức dữ liệu di chuyển từ điểm A đến điểm B, có thể qua nhiều mạng và thiết bị khác nhau.\n\nHy vọng rằng với những giải thích và ví dụ này, bạn đã hiểu rõ hơn về sự khác biệt giữa hai tầng này trong mô hình OSI! Nếu có thêm câu hỏi nào, đừng ngần ngại hỏi nhé!\n\n📚 Nguồn tham khảo\n- [1] Mạng-máy-tính-giáo-trình.md – 2.2.2 Mô hình OSI\n- [2] Mạng-máy-tính-giáo-trình.md – CHƯƠNG 7: TẦNG MẠNG VÀ GIAO THỨC IP",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ các chức năng và trách nhiệm của tầng Liên kết dữ liệu và tầng Mạng trong mô hình OSI, đồng thời có ví dụ minh họa rõ ràng."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 10,
+        "faithfulness": 1.0,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng, không có pha tạp tiếng Anh không cần thiết, chỉ sử dụng thuật ngữ kỹ thuật tiếng Anh phổ biến."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 560.5,
+        "total": 6623.3
+      },
+      "tokens": {
+        "in": 616,
+        "out": 694
+      },
+      "cost_usd": 0.000509
+    },
+    {
+      "id": "net-006",
+      "subject": "Mạng máy tính",
+      "source": "gold",
+      "answer": "## Phương thức GET trong Bản tin yêu cầu HTTP\n\nPhương thức **GET** là một trong những cách mà trình duyệt (hay còn gọi là máy khách) sử dụng để yêu cầu thông tin từ máy chủ (server). Khi bạn truy cập một trang web, trình duyệt sẽ gửi một bản tin yêu cầu đến máy chủ để lấy dữ liệu. \n\n### Cấu trúc của Bản tin yêu cầu HTTP\n\nMột bản tin yêu cầu HTTP có dạng như sau:\n\n```\nGET /path/to/resource HTTP/1.1\nHost: www.example.com\nConnection: close\nUser-Agent: Mozilla/4.0\nAccept-Language: en\n```\n\nTrong đó:\n- **GET**: Phương thức yêu cầu.\n- **/path/to/resource**: Đường dẫn đến tài nguyên mà bạn muốn truy cập (ví dụ: một trang web).\n- **HTTP/1.1**: Phiên bản của giao thức HTTP.\n- Các dòng tiếp theo là tiêu đề, cung cấp thêm thông tin về yêu cầu, chẳng hạn như tên máy chủ và loại ngôn ngữ mà trình duyệt chấp nhận.\n\n### Cách sử dụng phương thức GET\n\nPhương thức GET thường được sử dụng để:\n- Yêu cầu một tài nguyên cụ thể từ máy chủ.\n- Lấy dữ liệu mà không thay đổi thông tin trên máy chủ.\n\n### Ví dụ minh họa\n\nGiả sử bạn truy cập trang web www.example.com. Khi bạn nhập địa chỉ này vào trình duyệt và nhấn Enter, trình duyệt sẽ gửi một yêu cầu GET như sau:\n\n```\nGET / HTTP/1.1\nHost: www.example.com\nConnection: close\nUser-Agent: Mozilla/5.0\nAccept-Language: en-US,en;q=0.5\n```\n\nTrong ví dụ này:\n- **GET /** có nghĩa là bạn đang yêu cầu trang chính (homepage) của www.example.com.\n- Các tiêu đề khác cung cấp thông tin bổ sung về yêu cầu của bạn.\n\n### Tóm lại\n\nPhương thức GET là cách mà trình duyệt yêu cầu thông tin từ máy chủ mà không làm thay đổi dữ liệu trên máy chủ. Nó rất phổ biến và được sử dụng rộng rãi khi bạn muốn truy cập một trang web.\n\n📚 Nguồn tham khảo\n- [1] Mạng-máy-tính-giáo trình.md – Bản tin yêu cầu HTTP\n- [5] Mạng-máy-tính-giáo trình.md – Bản tin yêu cầu HTTP",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời đầy đủ, chính xác và đúng trọng tâm về phương thức GET trong yêu cầu HTTP, bao gồm cấu trúc, cách sử dụng và ví dụ minh họa."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 8,
+        "faithfulness": 0.8,
+        "unsupported": [
+          "Phương thức GET là cách mà trình duyệt yêu cầu thông tin từ máy chủ mà không làm thay đổi dữ liệu trên máy chủ."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          5
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 812.9,
+        "total": 6006.1
+      },
+      "tokens": {
+        "in": 621,
+        "out": 526
+      },
+      "cost_usd": 0.000409
+    },
+    {
+      "id": "net-007",
+      "subject": "Mạng máy tính",
+      "source": "gold",
+      "answer": "## Các bước trong quá trình bắt tay ba bước (Three-Way Handshake) để thiết lập kết nối TCP\n\nBắt tay ba bước là một quy trình quan trọng trong giao thức TCP (Transmission Control Protocol) để thiết lập một kết nối giữa hai thiết bị, thường là máy khách và máy chủ. Quá trình này giúp đảm bảo rằng cả hai bên đều đã sẵn sàng để trao đổi dữ liệu. Sau đây là các bước chi tiết:\n\n### Bước 1: Gửi đoạn tin SYN\n- **SYN** là viết tắt của \"synchronize\" (đồng bộ hóa). Đây là một loại thông điệp mà máy khách gửi đến máy chủ để yêu cầu thiết lập kết nối.\n- Máy khách sẽ gửi một đoạn tin chứa cờ SYN (Bit SYN được đặt bằng 1) và một số tuần tự (sequence number) gọi là **client ISN** (Initial Sequence Number).\n  \n### Bước 2: Nhận đoạn tin SYN và gửi đoạn tin SYN-ACK\n- Khi máy chủ nhận được đoạn tin SYN từ máy khách, nó sẽ phản hồi bằng cách gửi lại một đoạn tin chứa cả hai cờ SYN và ACK.\n  - **ACK** là viết tắt của \"acknowledgment\" (xác nhận). Cờ này cho biết rằng máy chủ đã nhận được yêu cầu thiết lập kết nối từ máy khách.\n  - Máy chủ sẽ gửi cờ SYN (Bit SYN = 1) và cờ ACK (Bit ACK = 1). Số tuần tự của máy chủ gọi là **server ISN**, và số xác nhận (acknowledgment number) sẽ là client ISN + 1.\n\n### Bước 3: Gửi đoạn tin ACK\n- Sau khi máy khách nhận được đoạn tin SYN-ACK từ máy chủ, nó sẽ gửi một đoạn tin cuối cùng chứa cờ ACK để xác nhận.\n  - Cờ ACK sẽ được đặt bằng 1, số tuần tự sẽ là client ISN + 1 (để xác nhận việc nhận SYN-ACK của máy chủ), và số xác nhận sẽ là server ISN + 1 (để xác nhận việc nhận SYN từ máy chủ).\n\nSau khi hoàn tất ba bước trên, một kênh truyền logic đã được thiết lập, và bây giờ máy khách và máy chủ có thể bắt đầu trao đổi dữ liệu của lớp ứng dụng [1] (Nguồn: Mạng-máy-tính-giáo trình – Mục: 6.4 Quản lý kết nối).\n\n### Hình minh họa\nHình minh họa cho ba bước bắt tay có thể giúp bạn hình dung rõ hơn về quá trình này, như trong hình 6.6 trong tài liệu.\n\n### Tóm lại\n- **Bước 1**: Máy khách gửi SYN.\n- **Bước 2**: Máy chủ phản hồi bằng SYN-ACK.\n- **Bước 3**: Máy khách gửi ACK.\n\nQuá trình này giúp đảm bảo rằng cả hai bên đều đã sẵn sàng để bắt đầu trao đổi thông tin.\n\n📚 Nguồn tham khảo\n- [1] Mạng-máy-tính-giáo trình – Mục: 6.4 Quản lý kết nối",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời mô tả đầy đủ và chính xác các bước trong quá trình bắt tay ba bước để thiết lập kết nối TCP, bao gồm các chi tiết về cờ SYN, ACK và số tuần tự."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 8,
+        "faithfulness": 0.8,
+        "unsupported": [
+          "Quá trình này giúp đảm bảo rằng cả hai bên đều đã sẵn sàng để bắt đầu trao đổi thông tin."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng, và chỉ sử dụng thuật ngữ kỹ thuật tiếng Anh cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 623.0,
+        "total": 6884.9
+      },
+      "tokens": {
+        "in": 456,
+        "out": 675
+      },
+      "cost_usd": 0.000473
+    },
+    {
+      "id": "net-008",
+      "subject": "Mạng máy tính",
+      "source": "gold",
+      "answer": "Mô hình OSI (Open Systems Interconnection) là một mô hình lý thuyết được sử dụng để hiểu và thiết kế các hệ thống mạng. Mô hình này chia tiến trình xử lý trên mạng thành **7 tầng**. Dưới đây là tóm tắt các tầng của mô hình OSI:\n\n1. **Tầng vật lý (Physical Layer)**: Tầng này liên quan đến các thiết bị vật lý và cách mà dữ liệu được truyền tải qua các phương tiện truyền dẫn như cáp quang, cáp đồng, không dây, v.v. Nó xử lý các tín hiệu điện, ánh sáng hoặc sóng vô tuyến.\n\n2. **Tầng liên kết dữ liệu (Data Link Layer)**: Tầng này đảm bảo rằng dữ liệu được truyền tải chính xác giữa các thiết bị trên cùng một mạng. Nó xử lý việc phát hiện và sửa lỗi trong quá trình truyền.\n\n3. **Tầng mạng (Network Layer)**: Tầng này đảm nhận việc định tuyến dữ liệu từ nguồn đến đích thông qua nhiều mạng khác nhau. Nó sử dụng địa chỉ IP để xác định vị trí của thiết bị.\n\n4. **Tầng vận tải (Transport Layer)**: Tầng này đảm bảo rằng dữ liệu được truyền tải một cách tin cậy và hiệu quả. Nó chia dữ liệu thành các gói và có thể kiểm tra lỗi và đảm bảo thứ tự của các gói tin.\n\n5. **Tầng phiên (Session Layer)**: Tầng này quản lý các phiên làm việc giữa các ứng dụng. Nó thiết lập, quản lý và kết thúc các phiên kết nối.\n\n6. **Tầng trình diễn (Presentation Layer)**: Tầng này chịu trách nhiệm chuyển đổi dữ liệu giữa định dạng mà ứng dụng có thể hiểu và định dạng mà mạng có thể truyền tải. Nó cũng thực hiện nén và mã hóa dữ liệu.\n\n7. **Tầng ứng dụng (Application Layer)**: Tầng cao nhất, nơi mà người dùng và ứng dụng giao tiếp. Tầng này hỗ trợ các dịch vụ như email, truyền file và các giao thức khác mà người dùng sử dụng.\n\nViệc nắm vững các tầng này là rất quan trọng để thiết kế và phát triển các hệ thống thông tin trên mạng [4] (Nguồn: Mạng-máy-tính-giáo-trình.md – Mục: 2.2.2 Mô hình OSI).\n\n📚 Nguồn tham khảo:\n- [4] Mạng-máy-tính-giáo-trình.md – 2.2.2 Mô hình OSI",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời tóm tắt đầy đủ và chính xác 7 tầng của mô hình OSI, đúng trọng tâm và không lan man."
+      },
+      "faithfulness": {
+        "n_claims": 7,
+        "n_supported": 4,
+        "faithfulness": 0.5714285714285714,
+        "unsupported": [
+          "Mô hình OSI (Open Systems Interconnection) là một mô hình lý thuyết được sử dụng để hiểu và thiết kế các hệ thống mạng.",
+          "Việc nắm vững các tầng này là rất quan trọng để thiết kế và phát triển các hệ thống thông tin trên mạng."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          4
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 878.1,
+        "total": 6470.4
+      },
+      "tokens": {
+        "in": 517,
+        "out": 535
+      },
+      "cost_usd": 0.000399
+    },
+    {
+      "id": "os-001",
+      "subject": "Hệ điều hành",
+      "source": "gold",
+      "answer": "Để hiểu sự khác nhau giữa **tiến trình (process)** và **chương trình (program)**, chúng ta sẽ bắt đầu từ các định nghĩa cơ bản:\n\n### 1. Định nghĩa\n\n- **Chương trình (program)**: Đây là một tập hợp các câu lệnh được viết bằng một ngôn ngữ lập trình. Chương trình sẽ không hoạt động cho đến khi nó được thực thi. Ví dụ, một chương trình viết bằng Python để tính tổng hai số.\n\n- **Tiến trình (process)**: Khi một chương trình đang chạy (đang thực thi), nó trở thành một tiến trình. Tiến trình bao gồm mã lệnh của chương trình, dữ liệu cần thiết để thực thi, và trạng thái hiện tại của chương trình. Nói cách khác, tiến trình là một chương trình đang hoạt động tại một thời điểm nhất định.\n\n### 2. Sự khác biệt\n\n- **Tình trạng**:\n  - Chương trình là một khái niệm tĩnh, chỉ là mã lệnh.\n  - Tiến trình là một khái niệm động, nó đang được thực thi.\n\n- **Tài nguyên**:\n  - Chương trình không sử dụng tài nguyên hệ thống cho đến khi nó được chạy.\n  - Tiến trình tiêu tốn tài nguyên như CPU, bộ nhớ, và I/O trong quá trình hoạt động.\n\n### 3. Ví dụ minh họa\n\n- **Chương trình**: \n  - Hãy tưởng tượng bạn có một công thức nấu ăn. Công thức này là một chương trình, nó chỉ nằm trên giấy và không làm gì cả.\n  \n- **Tiến trình**: \n  - Khi bạn bắt đầu nấu ăn theo công thức đó, bạn thực sự làm các bước trong công thức. Lúc này, việc nấu ăn của bạn chính là một tiến trình, vì nó đang diễn ra và bạn cần các nguyên liệu (tài nguyên) để hoàn thành món ăn.\n\n### 4. Tóm tắt\n\n- Một chương trình là một tập hợp các lệnh, trong khi một tiến trình là sự thực thi của những lệnh đó. Bạn có thể có nhiều tiến trình chạy từ cùng một chương trình. \n\nHy vọng rằng với những giải thích trên, bạn sẽ hiểu rõ hơn về sự khác biệt giữa tiến trình và chương trình!\n\n📚 Nguồn tham khảo:\n- [4] Bai_giang_hdh_newformat.md – Quản lý việc thực hiện các chương trình\n- [5] Bai_giang_hdh_newformat.md – Tiến trình là gì",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ các ý chính về sự khác nhau giữa tiến trình và chương trình, đồng thời cung cấp ví dụ minh họa rõ ràng."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 6,
+        "faithfulness": 0.6,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và mạch lạc, không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          4,
+          5
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 807.2,
+        "total": 5562.4
+      },
+      "tokens": {
+        "in": 510,
+        "out": 534
+      },
+      "cost_usd": 0.000397
+    },
+    {
+      "id": "os-002",
+      "subject": "Hệ điều hành",
+      "source": "gold",
+      "answer": "Để hiểu rõ về hiện tượng bế tắc (deadlock) và cách ngăn ngừa nó, chúng ta sẽ cùng nhau phân tích từng phần một.\n\n### 1. **Bế tắc (Deadlock) là gì?**\nBế tắc xảy ra khi hai hay nhiều tiến trình (process) trong hệ thống máy tính đang chờ đợi tài nguyên mà không ai có thể tiến hành, dẫn đến tình trạng \"không ai có thể tiếp tục\". Để một bế tắc xảy ra, cần có bốn điều kiện sau đồng thời thỏa mãn, được gọi là **điều kiện Coffman**:\n\n### 2. **Bốn điều kiện Coffman**\n1. **Loại trừ tương hỗ (Mutual Exclusion)**: Có ít nhất một tài nguyên mà chỉ một tiến trình có thể sử dụng tại một thời điểm. Nếu tiến trình khác cần tài nguyên này, nó sẽ phải chờ.\n2. **Giữ và chờ (Hold and Wait)**: Một tiến trình đang giữ ít nhất một tài nguyên và đang chờ thêm tài nguyên khác mà không giải phóng tài nguyên đang giữ.\n3. **Không có sự tước đoạt (No Preemption)**: Tài nguyên không thể bị tước đoạt từ tiến trình đang giữ nó, mà chỉ có thể được giải phóng khi tiến trình đó hoàn thành.\n4. **Vòng chờ (Circular Wait)**: Có một tập hợp tiến trình đang chờ tài nguyên theo một vòng tròn, nghĩa là tiến trình A chờ tài nguyên của tiến trình B, tiến trình B chờ tài nguyên của tiến trình C, và cứ tiếp tục như vậy cho đến tiến trình A.\n\nKhi cả bốn điều kiện này đồng thời xảy ra, bế tắc sẽ xảy ra.\n\n### 3. **Nguyên tắc ngăn ngừa bế tắc**\nNgăn ngừa bế tắc (deadlock prevention) có nghĩa là đảm bảo ít nhất một trong bốn điều kiện trên không bao giờ xảy ra. Việc này có thể thực hiện bằng cách áp dụng một số quy tắc khi cấp phát tài nguyên cho tiến trình. Ví dụ:\n\n- **Loại bỏ điều kiện giữ và chờ**: Khi một tiến trình cần nhiều tài nguyên, nó phải yêu cầu tất cả tài nguyên cần thiết ngay từ đầu. Nếu không đủ tài nguyên, tiến trình sẽ không được cấp phát gì và sẽ phải chờ.\n- **Giới hạn điều kiện vòng chờ**: Thiết lập thứ tự cấp phát tài nguyên để các tiến trình không thể tạo thành vòng chờ.\n\nNhư vậy, ngăn ngừa bế tắc giúp hệ thống tránh hoàn toàn tình trạng bế tắc bằng cách thay đổi cách thức cấp phát tài nguyên.\n\n### Ví dụ minh họa\nGiả sử có hai tiến trình A và B đang cần hai tài nguyên X và Y. Nếu A giữ tài nguyên X và chờ tài nguyên Y trong khi B giữ Y và chờ X, điều này sẽ tạo ra bế tắc. Để ngăn ngừa bế tắc, chúng ta có thể yêu cầu rằng một tiến trình phải yêu cầu tất cả tài nguyên cần thiết một lần, hoặc cấp phát tài nguyên theo một thứ tự nhất định.\n\nHy vọng những giải thích này giúp bạn hiểu rõ hơn về bế tắc và cách ngăn ngừa nó! Nếu bạn có thêm câu hỏi nào, hãy cho mình biết nhé!\n\n📚 Nguồn tham khảo:\n- [1] Bai_giang_hdh_newformat.md – 2.4.8.2. Điều kiện xảy ra bế tắc\n- [2] Bai_giang_hdh_newformat.md – 2.4.8.3. Ngăn ngừa bế tắc\n- [3] Bai_giang_hdh_newformat.md – 2.4.8.4. Phòng tránh bế tắc",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích đầy đủ về bế tắc và bốn điều kiện Coffman, đồng thời nêu rõ nguyên tắc ngăn ngừa bế tắc, đúng trọng tâm và không lan man."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 8,
+        "faithfulness": 0.8,
+        "unsupported": [
+          "Bế tắc xảy ra khi hai hay nhiều tiến trình (process) trong hệ thống máy tính đang chờ đợi tài nguyên mà không ai có thể tiến hành, dẫn đến tình trạng \"không ai có thể tiếp tục\"."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và mạch lạc, không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2,
+          3
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 1116.5,
+        "total": 10439.7
+      },
+      "tokens": {
+        "in": 733,
+        "out": 819
+      },
+      "cost_usd": 0.000601
+    },
+    {
+      "id": "os-003",
+      "subject": "Hệ điều hành",
+      "source": "gold",
+      "answer": "## Luồng (Thread) là gì?\n\n**Luồng (thread)** là một khái niệm quan trọng trong lập trình và hệ điều hành. Nó có thể được hiểu là một \"dòng thực hiện\" (execution thread) trong một chương trình. Mỗi luồng có thể thực thi một phần mã riêng biệt, cho phép chương trình thực hiện nhiều công việc cùng lúc. Điều này giúp tăng hiệu suất và khả năng phản hồi của ứng dụng. \n\n### Ví dụ minh họa:\nHãy tưởng tượng bạn đang nấu ăn và đồng thời nghe nhạc. Trong ví dụ này:\n- **Bạn** là tiến trình (process) chính.\n- **Nấu ăn** và **nghe nhạc** là hai luồng (threads) khác nhau. Bạn có thể thực hiện cả hai công việc này mà không cần phải dừng lại hẳn để hoàn thành một công việc trước.\n\n### Tài nguyên chia sẻ giữa các luồng:\nKhi các luồng hoạt động trong cùng một tiến trình, chúng sẽ chia sẻ một số tài nguyên như:\n\n1. **Bộ nhớ**: Tất cả các luồng trong một tiến trình chia sẻ cùng một không gian bộ nhớ. Điều này có nghĩa là chúng có thể truy cập và sử dụng các biến, dữ liệu đã được khai báo trong tiến trình.\n\n2. **Tài nguyên hệ thống**: Các luồng có thể chia sẻ tài nguyên như file, kết nối mạng, hoặc thiết bị nhập/xuất.\n\n3. **Thời gian xử lý**: Hệ điều hành có thể phân bổ thời gian xử lý cho từng luồng, cho phép chúng thực hiện công việc một cách song song.\n\n### Tóm lại:\nLuồng (thread) là một phần của tiến trình giúp thực hiện nhiều công việc cùng lúc, và các luồng trong cùng một tiến trình sẽ chia sẻ bộ nhớ, tài nguyên hệ thống và thời gian xử lý.\n\n📚 Nguồn tham khảo:\n- [3] Bai_giang_hdh_newformat.md – 2.2. DÒNG\n- [1] Mạng-máy-tính-giáo-trình.md – 5.3 Máy chủ đa xử lý\n- [2] Mạng-máy-tính-giáo-trình.md – 5.3 Máy chủ đa xử lý",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ các khái niệm về luồng và tài nguyên chia sẻ, đúng trọng tâm và không lan man."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 6,
+        "faithfulness": 0.75,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 4,
+        "reason": "Đoạn văn sử dụng nhiều thuật ngữ tiếng Anh cần thiết cho lĩnh vực kỹ thuật, nhưng vẫn giữ được sự tự nhiên trong cách diễn đạt tiếng Việt."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2,
+          3
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 874.8,
+        "total": 6243.7
+      },
+      "tokens": {
+        "in": 550,
+        "out": 483
+      },
+      "cost_usd": 0.000372
+    },
+    {
+      "id": "os-004",
+      "subject": "Hệ điều hành",
+      "source": "gold",
+      "answer": "## Mục đích chính của bộ nhớ ảo\n\n**Bộ nhớ ảo** là một khái niệm quan trọng trong máy tính, giúp máy tính quản lý bộ nhớ hiệu quả hơn. Để hiểu rõ hơn, chúng ta sẽ cùng tìm hiểu những mục đích chính của bộ nhớ ảo:\n\n### 1. Tăng cường khả năng sử dụng bộ nhớ\n\n- **Khái niệm bộ nhớ thực**: Đây là bộ nhớ vật lý của máy tính, nơi các lệnh và dữ liệu được xử lý. Tuy nhiên, bộ nhớ thực có giới hạn, tức là nó có một kích thước nhất định.\n- **Bộ nhớ ảo**: Là bộ nhớ logic mà hệ điều hành tạo ra, cho phép lập trình viên và tiến trình sử dụng không gian bộ nhớ lớn hơn so với bộ nhớ thực. Điều này có nghĩa là bạn có thể chạy nhiều chương trình hơn, ngay cả khi bộ nhớ thực không đủ để chứa tất cả chúng.\n\n### 2. Cải thiện hiệu suất\n\n- Bộ nhớ ảo giúp máy tính xử lý các chương trình lớn mà không cần phải có đủ bộ nhớ thực. Khi một chương trình cần sử dụng thêm bộ nhớ, hệ điều hành có thể chuyển một số dữ liệu từ bộ nhớ thực sang bộ nhớ ngoài (như ổ đĩa cứng) để giải phóng không gian cho chương trình hoạt động.\n\n### 3. Cách ly và bảo vệ bộ nhớ\n\n- Bộ nhớ ảo cũng giúp cô lập các quá trình khác nhau trong máy tính. Điều này có nghĩa là một chương trình không thể truy cập vào bộ nhớ của chương trình khác, giúp bảo vệ dữ liệu và tăng tính ổn định của hệ thống.\n\n### Ví dụ minh họa\n\nGiả sử bạn đang sử dụng một máy tính với 4GB RAM (bộ nhớ thực). Nếu bạn mở nhiều ứng dụng cùng lúc (như trình duyệt web, phần mềm văn phòng, và phần mềm chỉnh sửa hình ảnh), tổng bộ nhớ yêu cầu có thể vượt quá 4GB. Nhờ vào bộ nhớ ảo, hệ điều hành sẽ sử dụng một phần không gian trên ổ đĩa cứng để lưu trữ tạm thời các dữ liệu mà không cần sử dụng ngay. Điều này cho phép bạn vẫn có thể chạy nhiều ứng dụng mà không gặp phải tình trạng thiếu bộ nhớ.\n\nTóm lại, mục đích chính của bộ nhớ ảo là giúp máy tính sử dụng bộ nhớ hiệu quả hơn, cải thiện hiệu suất và bảo vệ dữ liệu giữa các chương trình khác nhau.\n\n📚 Nguồn tham khảo\n- [2] Bai_giang_hdh_newformat.md – 3.6.1. Khái niệm bộ nhớ ảo\n- [5] Bai_giang_hdh_newformat.md – 3.6.1. Khái niệm bộ nhớ ảo",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời đầy đủ, chính xác và đúng trọng tâm về mục đích của bộ nhớ ảo, bao gồm các khía cạnh quan trọng như tăng cường khả năng sử dụng bộ nhớ, cải thiện hiệu suất và bảo vệ dữ liệu."
+      },
+      "faithfulness": {
+        "n_claims": 7,
+        "n_supported": 6,
+        "faithfulness": 0.857,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          2,
+          5
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 765.5,
+        "total": 6099.0
+      },
+      "tokens": {
+        "in": 550,
+        "out": 594
+      },
+      "cost_usd": 0.000439
+    },
+    {
+      "id": "os-005",
+      "subject": "Hệ điều hành",
+      "source": "gold",
+      "answer": "Để hiểu sự khác nhau giữa **phân trang (paging)** và **phân đoạn (segmentation)**, chúng ta sẽ cùng xem xét từng khái niệm và cách thức hoạt động của chúng.\n\n### 1. Định nghĩa\n\n- **Phân trang (paging)**:\n  - Là một kỹ thuật quản lý bộ nhớ cho phép chia bộ nhớ thành các khối nhỏ có kích thước cố định gọi là **trang (page)**. \n  - Các trang này không cần phải nằm liền nhau trong bộ nhớ vật lý. Khi một chương trình cần sử dụng bộ nhớ, hệ thống sẽ nạp các trang cần thiết vào bộ nhớ.\n\n- **Phân đoạn (segmentation)**:\n  - Là một cách tổ chức bộ nhớ theo **logich** của chương trình, trong đó chương trình được chia thành các phần có kích thước khác nhau gọi là **đoạn (segment)**.\n  - Các đoạn này có thể có ý nghĩa khác nhau như: đoạn chương trình (chứa mã), đoạn dữ liệu (chứa biến), đoạn ngăn xếp (chứa dữ liệu tạm thời trong quá trình thực hiện).\n\n### 2. Sự khác biệt\n\n- **Kích thước**:\n  - **Phân trang** sử dụng các khối có kích thước cố định. Ví dụ, nếu kích thước trang là 4KB, thì tất cả các trang sẽ đều có kích thước 4KB.\n  - **Phân đoạn** cho phép các đoạn có kích thước khác nhau tùy thuộc vào nhu cầu của chương trình. Ví dụ, một đoạn chứa mã có thể lớn hơn một đoạn chứa dữ liệu.\n\n- **Cách tổ chức**:\n  - **Phân trang** tổ chức bộ nhớ theo cách không liên quan đến ý nghĩa của dữ liệu. Điều này có thể dẫn đến việc lãng phí bộ nhớ (gọi là **fragmentation**) khi các trang không được sử dụng hết.\n  - **Phân đoạn** lại tổ chức bộ nhớ dựa trên ý nghĩa của chương trình, do đó giúp dễ dàng quản lý và sử dụng bộ nhớ hơn.\n\n- **Cách thức nạp vào bộ nhớ**:\n  - Trong **phân trang**, chỉ những trang cần thiết cho chương trình sẽ được nạp vào bộ nhớ. Điều này gọi là **nạp trang theo nhu cầu (demand paging)** [2] (Nguồn: Bai_giang_hdh_newformat.md – Mục: 3.6.2. Nạp trang theo nhu cầu).\n  - Trong **phân đoạn**, khi một đoạn được yêu cầu, toàn bộ đoạn sẽ được nạp vào bộ nhớ, điều này có thể dẫn đến việc lãng phí tài nguyên nếu chỉ một phần của đoạn được sử dụng.\n\n### 3. Ví dụ minh họa\n\n- **Ví dụ về phân trang**: \n  - Giả sử bạn có một tài liệu lớn chia thành 10 trang, mỗi trang 4KB. Khi bạn mở tài liệu, chỉ cần nạp những trang mà bạn đang xem (ví dụ: trang 1, 2 và 3).\n  \n- **Ví dụ về phân đoạn**:\n  - Một chương trình có thể có đoạn mã dài 10KB, đoạn dữ liệu 5KB và đoạn ngăn xếp 2KB. Khi chương trình chạy, toàn bộ những đoạn này sẽ được nạp vào bộ nhớ, mặc dù có thể chỉ một phần của đoạn mã được sử dụng.\n\n### Kết luận\n\nNhư vậy, phân trang và phân đoạn là hai phương pháp quản lý bộ nhớ khác nhau với những ưu điểm và nhược điểm riêng. Phân trang giúp giảm thiểu lãng phí bộ nhớ nhưng có thể gây khó khăn trong việc quản lý, trong khi phân đoạn tổ chức bộ nhớ theo cách dễ hiểu hơn nhưng có thể dẫn đến lãng phí nếu không được quản lý tốt.\n\n📚 Nguồn tham khảo:\n- [1] Bai_giang_hdh_newformat.md – Mục: 3.4. PHÂN TRANG BỘ NHỚ\n- [2] Bai_giang_hdh_newformat.md – Mục: 3.6.2. Nạp trang theo nhu cầu\n- [4] Bai_giang_hdh_newformat.md – Mục: 3.5.1 Khái niệm",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời chính xác, đầy đủ các ý chính về sự khác nhau giữa phân trang và phân đoạn, bao gồm định nghĩa, sự khác biệt, ví dụ minh họa và kết luận."
+      },
+      "faithfulness": {
+        "n_claims": 12,
+        "n_supported": 10,
+        "faithfulness": 0.8333,
+        "unsupported": [
+          "Phân đoạn nạp toàn bộ đoạn vào bộ nhớ có thể dẫn đến lãng phí tài nguyên nếu chỉ một phần của đoạn được sử dụng."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và mạch lạc, không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2,
+          4
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 658.6,
+        "total": 9703.1
+      },
+      "tokens": {
+        "in": 586,
+        "out": 901
+      },
+      "cost_usd": 0.000629
+    },
+    {
+      "id": "os-006",
+      "subject": "Hệ điều hành",
+      "source": "gold",
+      "answer": "## Chuyển ngữ cảnh (Context Switch)\n\nChuyển ngữ cảnh, hay còn gọi là chuyển đổi giữa các tiến trình, là quá trình mà hệ thống máy tính chuyển từ thực hiện một tiến trình này sang một tiến trình khác. Để thực hiện điều này, hệ thống cần thực hiện một số bước nhất định. Dưới đây là các bước cơ bản trong quá trình chuyển ngữ cảnh:\n\n### Các Bước Chuyển Ngữ Cảnh\n\n1. **Lưu Ngữ Cảnh của Tiến Trình Hiện Tại**:\n   - Ngữ cảnh của một tiến trình bao gồm thông tin như trạng thái của các thanh ghi (registers), thông tin về bộ nhớ, và các tài nguyên mà tiến trình đang sử dụng.\n   - Hệ thống sẽ lưu trữ thông tin này vào một cấu trúc dữ liệu gọi là **PCB (Process Control Block)**.\n\n2. **Chọn Tiến Trình Mới**:\n   - Hệ thống sẽ chọn một tiến trình khác để thực hiện. Tiến trình này có thể được chọn dựa trên nhiều tiêu chí như độ ưu tiên, trạng thái của tiến trình, v.v.\n\n3. **Khôi Phục Ngữ Cảnh của Tiến Trình Mới**:\n   - Sau khi chọn tiến trình mới, hệ thống sẽ khôi phục ngữ cảnh của tiến trình này từ PCB của nó. Điều này bao gồm việc tải lại các thanh ghi và thông tin bộ nhớ cần thiết để tiếp tục thực hiện tiến trình.\n\n4. **Chuyển Đến Tiến Trình Mới**:\n   - Cuối cùng, hệ thống sẽ chuyển quyền kiểm soát CPU cho tiến trình mới và tiếp tục thực hiện nó.\n\n### Ví Dụ Tình Huống\n\nGiả sử bạn đang chạy một ứng dụng xử lý văn bản trên máy tính, và trong khi đó, bạn nhận được một email. Hệ thống sẽ cần chuyển từ ứng dụng xử lý văn bản sang ứng dụng email. Quá trình này có thể diễn ra như sau:\n\n1. **Lưu Ngữ Cảnh**: Hệ thống lưu trạng thái của ứng dụng xử lý văn bản (ví dụ: vị trí con trỏ, nội dung văn bản chưa lưu).\n2. **Chọn Tiến Trình Email**: Hệ thống chọn ứng dụng email để thực hiện.\n3. **Khôi Phục Ngữ Cảnh**: Hệ thống khôi phục trạng thái của ứng dụng email (ví dụ: nội dung email chưa đọc, vị trí con trỏ trong email).\n4. **Chuyển Đến Tiến Trình Email**: Hệ thống cho phép người dùng tương tác với ứng dụng email.\n\n### Kết Luận\n\nChuyển ngữ cảnh là một phần rất quan trọng trong quản lý tiến trình, giúp hệ thống máy tính có thể chạy nhiều ứng dụng cùng một lúc một cách hiệu quả. Tuy nhiên, quá trình này đòi hỏi thời gian và tài nguyên hệ thống, do đó nếu xảy ra quá thường xuyên có thể ảnh hưởng đến hiệu suất.\n\n📚 Nguồn tham khảo:\n- [1] Bai_giang_hdh_newformat.md – Chuyển ñổi giữa các tiến trình\n- [3] Bai_giang_hdh_newformat.md – Chuyển ñổi giữa các tiến trình\n- [4] Bai_giang_hdh_newformat.md – Chuyển ñổi giữa các tiến trình",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời đầy đủ, chính xác và đúng trọng tâm về quy trình chuyển ngữ cảnh, bao gồm các bước cụ thể và ví dụ minh họa rõ ràng."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 6,
+        "faithfulness": 0.75,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          3,
+          4
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 769.3,
+        "total": 7501.5
+      },
+      "tokens": {
+        "in": 425,
+        "out": 713
+      },
+      "cost_usd": 0.000492
+    },
+    {
+      "id": "os-007",
+      "subject": "Hệ điều hành",
+      "source": "gold",
+      "answer": "## Thuật toán lập lịch FCFS\n\n**FCFS** (First-Come, First-Served) là một thuật toán lập lịch đơn giản trong hệ điều hành, nơi các tiến trình được phục vụ theo thứ tự mà chúng đến. Điều này có nghĩa là tiến trình nào đến trước sẽ được xử lý trước. \n\n### Cách hoạt động của FCFS\n\n1. **Thứ tự đến**: Các tiến trình sẽ được sắp xếp theo thứ tự mà chúng xuất hiện. Ví dụ:\n   - Nếu tiến trình P1 đến trước P2 và P3, thì P1 sẽ được xử lý đầu tiên.\n\n2. **Thời gian xử lý**: Mỗi tiến trình sẽ chiếm giữ CPU cho đến khi hoàn thành công việc của mình. Điều này có thể dẫn đến thời gian chờ đợi dài cho các tiến trình khác nếu một tiến trình có thời gian xử lý dài nằm ở đầu hàng.\n\n3. **Thời gian chờ**: Thời gian chờ của một tiến trình là thời gian mà nó phải đợi trước khi được xử lý. Ví dụ:\n   - Nếu P1 có thời gian xử lý là 10 đơn vị thời gian, và P2 có thời gian xử lý là 4 đơn vị, thì P2 sẽ phải chờ cho đến khi P1 hoàn thành, nghĩa là P2 sẽ phải chờ 10 đơn vị thời gian trước khi được xử lý.\n\n### Ví dụ minh họa\n\nXét ví dụ về 3 tiến trình có thời gian xử lý như sau:\n\n| Tiến trình | Thời gian xử lý |\n|------------|-----------------|\n| P1         | 10              |\n| P2         | 4               |\n| P3         | 42              |\n\n- **Thứ tự xử lý**:\n  - **P1** sẽ được xử lý trước và chiếm CPU trong 10 đơn vị thời gian.\n  - Sau khi P1 hoàn thành, **P2** sẽ được xử lý trong 4 đơn vị thời gian.\n  - Cuối cùng, **P3** sẽ được xử lý trong 42 đơn vị thời gian.\n\n- **Bảng tổng hợp thời gian**:\n  - Tổng thời gian chờ của P1 là 0 (vì nó được xử lý ngay).\n  - Tổng thời gian chờ của P2 là 10 (thời gian P1 xử lý).\n  - Tổng thời gian chờ của P3 là 10 + 4 = 14 (thời gian P1 và P2 xử lý).\n\n### Nhược điểm\n\n- FCFS có thể dẫn đến **thời gian chờ trung bình cao** vì nếu một tiến trình có thời gian xử lý dài nằm ở đầu hàng đợi, các tiến trình khác phải chờ rất lâu.\n\n### Kết luận\n\nThuật toán FCFS rất đơn giản và dễ hiểu, nhưng không phải lúc nào cũng hiệu quả trong việc tối ưu hóa thời gian chờ cho các tiến trình khác nhau.\n\n📚 Nguồn tham khảo:\n- [2] Bai_giang_hdh_newformat.md – a. Thuật toán ñến trước phục vụ trước",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời mô tả chính xác và đầy đủ cách hoạt động của thuật toán FCFS, bao gồm thứ tự phục vụ, thời gian xử lý, thời gian chờ, ví dụ minh họa và nhược điểm, đúng trọng tâm với câu hỏi."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 5,
+        "faithfulness": 0.625,
+        "unsupported": [
+          "FCFS là một thuật toán lập lịch phức tạp và khó hiểu."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          2
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 674.9,
+        "total": 6536.2
+      },
+      "tokens": {
+        "in": 670,
+        "out": 650
+      },
+      "cost_usd": 0.000491
+    },
+    {
+      "id": "os-008",
+      "subject": "Hệ điều hành",
+      "source": "gold",
+      "answer": "### Round Robin và cách chia sẻ CPU\n\n**Round Robin** là một thuật toán quản lý CPU được sử dụng trong các hệ thống chia sẻ thời gian. Mục tiêu của nó là phân phối công bằng thời gian sử dụng CPU cho các tiến trình (hay còn gọi là chương trình đang chạy) khác nhau. \n\n#### Các khái niệm chính:\n\n1. **CPU (Central Processing Unit)**: Đây là bộ xử lý trung tâm của máy tính, nơi thực hiện các phép toán và xử lý dữ liệu.\n2. **Tiến trình (Process)**: Là một chương trình đang được thực thi. Một hệ thống có thể có nhiều tiến trình cùng hoạt động.\n3. **Lượng tử thời gian (Time Quantum)**: Là khoảng thời gian mà một tiến trình được phép sử dụng CPU trước khi bị ngắt và chuyển sang tiến trình khác. Thời gian này thường rất ngắn, từ vài mili giây đến vài trăm mili giây, tùy thuộc vào cấu hình của hệ thống [1] (Nguồn: Bai_giang_hdh_newformat.md - Mục: b. điều độ quay vòng).\n\n### Cách thức hoạt động của Round Robin\n\n1. **Khởi tạo**: Tất cả các tiến trình sẽ được xếp hàng chờ để sử dụng CPU.\n2. **Cấp phát CPU**: Mỗi tiến trình sẽ được cấp CPU trong khoảng thời gian bằng lượng tử thời gian đã định. Ví dụ, nếu lượng tử thời gian là 100 mili giây, mỗi tiến trình sẽ có 100 mili giây để thực hiện tác vụ của mình.\n3. **Ngắt và chuyển đổi**: Khi hết lượng tử thời gian, nếu tiến trình chưa hoàn thành, nó sẽ bị ngắt (tạm dừng) và CPU sẽ chuyển sang tiến trình tiếp theo trong hàng đợi.\n\n### Điều gì xảy ra khi tiến trình chưa xong?\n\nKhi một tiến trình chưa hoàn thành trong khoảng thời gian lượng tử:\n\n- **Ngắt**: Tiến trình đó sẽ bị ngắt, và CPU sẽ chuyển sang tiến trình khác trong hàng đợi.\n- **Quay lại hàng đợi**: Tiến trình chưa hoàn thành sẽ quay lại hàng đợi để chờ đến lượt sử dụng CPU lần tiếp theo.\n- **Tiếp tục sau đó**: Khi đến lượt của nó một lần nữa, tiến trình sẽ tiếp tục từ nơi nó đã dừng lại.\n\n### Ví dụ minh họa\n\n- Giả sử bạn có 3 tiến trình A, B, và C, với mỗi tiến trình được cấp 100 mili giây.\n- Thứ tự chạy sẽ là: \n  - Tiến trình A chạy từ 0 đến 100 mili giây (xong 100% nếu nó hoàn thành).\n  - Tiến trình B chạy từ 100 đến 200 mili giây (xong 50% nếu nó chưa hoàn thành).\n  - Tiến trình C chạy từ 200 đến 300 mili giây (xong 100% nếu nó hoàn thành).\n- Sau 300 mili giây, nếu tiến trình B chưa hoàn thành, nó sẽ quay lại hàng đợi và chờ lượt tiếp theo.\n\nNhờ vào cơ chế này, Round Robin giúp đảm bảo rằng không có tiến trình nào bị bỏ rơi và mọi tiến trình đều có cơ hội sử dụng CPU một cách công bằng.\n\n📚 Nguồn tham khảo:\n- [1] Bai_giang_hdh_newformat.md – b. điều độ quay vòng\n- [2] Bai_giang_hdh_newformat.md – Chia sẻ thời gian",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời đầy đủ, chính xác và đúng trọng tâm, giải thích rõ ràng về cách thức hoạt động của Round Robin và điều gì xảy ra khi tiến trình chưa hoàn thành."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 7,
+        "faithfulness": 0.7,
+        "unsupported": [
+          "Round Robin là một thuật toán quản lý CPU được sử dụng trong các hệ thống chia sẻ thời gian."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 1179.9,
+        "total": 7910.5
+      },
+      "tokens": {
+        "in": 578,
+        "out": 741
+      },
+      "cost_usd": 0.000531
+    },
+    {
+      "id": "oop-001",
+      "subject": "Lập trình hướng đối tượng",
+      "source": "gold",
+      "answer": "## Đóng gói (Encapsulation) trong lập trình hướng đối tượng\n\n**Đóng gói** là một trong những khái niệm cơ bản trong lập trình hướng đối tượng. Để hiểu rõ hơn về đóng gói, chúng ta sẽ đi qua từng bước một.\n\n### 1. Định nghĩa đóng gói\n**Đóng gói** (encapsulation) là một kỹ thuật trong lập trình hướng đối tượng, cho phép chúng ta ẩn đi các chi tiết bên trong (các thuộc tính và phương thức) của một đối tượng, chỉ cho phép truy cập thông qua các phương thức công khai (public methods). Điều này giúp bảo vệ dữ liệu và ngăn chặn việc truy cập trái phép.\n\n### 2. Tại sao cần đóng gói?\n- **Bảo mật**: Đóng gói giúp bảo vệ dữ liệu của đối tượng khỏi việc bị thay đổi không mong muốn từ bên ngoài.\n- **Quản lý dễ dàng hơn**: Khi các chi tiết bên trong được ẩn đi, bạn có thể thay đổi cách thức hoạt động mà không ảnh hưởng đến mã nguồn khác sử dụng đối tượng đó.\n- **Tính tái sử dụng**: Bạn có thể tạo ra các đối tượng có thể sử dụng lại mà không cần phải hiểu rõ cách mà chúng hoạt động bên trong.\n\n### 3. Ví dụ minh họa\nGiả sử, bạn đang lập trình một lớp `Người` (Person) trong Java. Bạn có thể định nghĩa thuộc tính như tên (name) và tuổi (age) của người đó, nhưng bạn không muốn cho phép truy cập trực tiếp vào các thuộc tính này từ bên ngoài.\n\n```java\npublic class Nguoi {\n    // Các thuộc tính được đóng gói\n    private String ten;\n    private int tuoi;\n\n    // Phương thức khởi tạo\n    public Nguoi(String ten, int tuoi) {\n        this.ten = ten;\n        this.tuoi = tuoi;\n    }\n\n    // Phương thức để lấy tên\n    public String getTen() {\n        return ten;\n    }\n\n    // Phương thức để lấy tuổi\n    public int getTuoi() {\n        return tuoi;\n    }\n\n    // Phương thức để đặt tuổi\n    public void setTuoi(int tuoi) {\n        if (tuoi > 0) {  // Kiểm tra tuổi hợp lệ\n            this.tuoi = tuoi;\n        }\n    }\n}\n```\n\nTrong ví dụ trên:\n- Các thuộc tính `ten` và `tuoi` được khai báo là **private**, nghĩa là chúng chỉ có thể được truy cập trong lớp `Nguoi`.\n- Chúng ta tạo ra các phương thức công khai `getTen()`, `getTuoi()`, và `setTuoi(int tuoi)` để cho phép người dùng truy cập hoặc thay đổi giá trị của các thuộc tính này một cách an toàn.\n\n### 4. Kết luận\nĐóng gói là một khái niệm rất quan trọng trong lập trình hướng đối tượng, giúp bảo vệ và quản lý dữ liệu của các đối tượng một cách hiệu quả. Qua ví dụ trên, bạn có thể thấy cách thức hoạt động của đóng gói và lợi ích của nó trong việc lập trình.\n\n📚 Nguồn tham khảo:\n- [1] Bai giang - LTHDT - 2020.md – 2.1.6 Khái niệm đóng gói\n- [2] Bai giang - LTHDT - 2020.md – LẬP TRÌNH HƯỚNG ĐỐI TƯỢNG\n- [3] Bai giang - LTHDT - 2020.md – GIỚI THIỆU",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích rõ ràng về khái niệm đóng gói, nêu rõ lợi ích và cung cấp ví dụ minh họa cụ thể, đầy đủ và đúng trọng tâm."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 6,
+        "faithfulness": 0.75,
+        "unsupported": [
+          "Đóng gói là một trong những khái niệm cơ bản trong lập trình hướng đối tượng.",
+          "Đóng gói giúp bảo vệ dữ liệu của đối tượng khỏi việc bị thay đổi không mong muốn từ bên ngoài.",
+          "Khi các chi tiết bên trong được ẩn đi, bạn có thể thay đổi cách thức hoạt động mà không ảnh hưởng đến mã nguồn khác sử dụng đối tượng đó.",
+          "Bạn có thể tạo ra các đối tượng có thể sử dụng lại mà không cần phải hiểu rõ cách mà chúng hoạt động bên trong."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và mạch lạc, không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2,
+          3
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 652.1,
+        "total": 12187.9
+      },
+      "tokens": {
+        "in": 539,
+        "out": 769
+      },
+      "cost_usd": 0.000542
+    },
+    {
+      "id": "oop-002",
+      "subject": "Lập trình hướng đối tượng",
+      "source": "gold",
+      "answer": "Để hiểu sự khác nhau giữa lớp (class) và đối tượng (object), chúng ta sẽ xem xét từng khái niệm một cách đơn giản và dễ hiểu.\n\n### 1. Khái niệm lớp (Class)\n- **Lớp** là một khái niệm trừu tượng dùng để mô tả các thuộc tính (properties) và phương thức (methods) của một nhóm đối tượng. \n- Hãy tưởng tượng lớp giống như một cái khuôn (mold) để tạo ra nhiều cái bánh giống nhau. Ví dụ, lớp \"Xe\" có thể có các thuộc tính như màu sắc, tốc độ, và phương thức như \"chạy\" hoặc \"dừng\".\n\n### 2. Khái niệm đối tượng (Object)\n- **Đối tượng** là một thực thể cụ thể, tồn tại thực tế trong các ứng dụng, được tạo ra từ lớp. Nó là một thể hiện (instance) của lớp.\n- Tiếp tục với ví dụ về lớp \"Xe\", một đối tượng có thể là một chiếc xe màu đỏ, tốc độ 120 km/h. Chiếc xe này là một thực thể cụ thể mà bạn có thể nhìn thấy và tương tác với nó.\n\n### 3. Sự khác nhau giữa lớp và đối tượng\n- **Lớp**:\n  - Là một khái niệm trừu tượng.\n  - Chứa định nghĩa về thuộc tính và phương thức.\n  - Ví dụ: \"Xe\" là lớp.\n  \n- **Đối tượng**:\n  - Là một thể hiện cụ thể của lớp.\n  - Có giá trị cụ thể cho các thuộc tính và có thể thực hiện các phương thức.\n  - Ví dụ: \"Chiếc xe đỏ\" là một đối tượng của lớp \"Xe\".\n\n### Tóm tắt\n- Lớp là kế hoạch, còn đối tượng là sản phẩm được tạo ra từ kế hoạch đó.\n- Lớp định nghĩa, còn đối tượng cụ thể hóa.\n\nHy vọng rằng với những giải thích trên, bạn đã hiểu rõ hơn về sự khác nhau giữa lớp và đối tượng trong lập trình! Nếu có câu hỏi nào khác, đừng ngần ngại hỏi nhé!\n\n📚 Nguồn tham khảo\n- [3] Bai giang - LTHDT - 2020.md – CÂU HỎI VÀ BÀI TẬP CHƯƠNG 2",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích rõ ràng sự khác nhau giữa lớp và đối tượng, cung cấp đầy đủ thông tin và ví dụ cụ thể, đúng trọng tâm."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 6,
+        "faithfulness": 0.75,
+        "unsupported": [
+          "Lớp giống như một cái khuôn (mold) để tạo ra nhiều cái bánh giống nhau."
+        ]
+      },
+      "fluency": {
+        "fluency": 4,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, nhưng có một số thuật ngữ tiếng Anh không cần thiết như 'instance' và 'mold' có thể được thay thế bằng từ tiếng Việt tương đương."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          3
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 1415.9,
+        "total": 4909.4
+      },
+      "tokens": {
+        "in": 581,
+        "out": 498
+      },
+      "cost_usd": 0.000386
+    },
+    {
+      "id": "oop-003",
+      "subject": "Lập trình hướng đối tượng",
+      "source": "gold",
+      "answer": "## Nạp chồng phương thức là gì?\n\n**Nạp chồng phương thức (method overloading)** là một khái niệm trong lập trình, đặc biệt là trong ngôn ngữ Java. Nó cho phép bạn định nghĩa nhiều phương thức (methods) trong cùng một lớp với cùng một tên nhưng có các tham số khác nhau. Điều này giúp cho mã nguồn trở nên linh hoạt và dễ đọc hơn.\n\n### Các điểm chính về nạp chồng phương thức:\n\n1. **Cùng tên nhưng khác tham số**: Khi bạn định nghĩa nhiều phương thức với cùng một tên, chúng phải có ít nhất một tham số khác nhau về loại (type), số lượng (number) hoặc cả hai. Nếu không, Java sẽ không biết nên gọi phương thức nào.\n\n   **Ví dụ**:\n   ```java\n   class MathUtils {\n       // Phương thức cộng hai số nguyên\n       int add(int a, int b) {\n           return a + b;\n       }\n\n       // Phương thức cộng ba số nguyên\n       int add(int a, int b, int c) {\n           return a + b + c;\n       }\n\n       // Phương thức cộng hai số thực\n       double add(double a, double b) {\n           return a + b;\n       }\n   }\n   ```\n   Trong ví dụ trên, chúng ta có ba phương thức `add` với các tham số khác nhau.\n\n2. **Cùng kiểu trả về**: Kiểu trả về của các phương thức không phải là yếu tố để phân biệt chúng. Điều này có nghĩa là bạn có thể có hai phương thức cùng tên và cùng kiểu trả về, nhưng nếu tham số khác nhau thì vẫn được coi là nạp chồng.\n\n3. **Sự tiện lợi**: Nạp chồng phương thức giúp giảm thiểu số lượng tên phương thức cần phải nhớ và làm cho mã nguồn trở nên dễ hiểu hơn.\n\n### Lưu ý về nạp chồng phương thức:\n\n- Nếu bạn định nghĩa hai phương thức với cùng tên và cùng danh sách tham số, Java sẽ báo lỗi vì không thể phân biệt giữa các phương thức.\n- Nạp chồng phương thức chỉ xảy ra trong cùng một lớp. Nếu bạn có một phương thức trong lớp cha và bạn muốn định nghĩa lại nó trong lớp con, thì đó là **nạp chồng** (overriding), không phải nạp chồng phương thức.\n\n### Kết luận\n\nNạp chồng phương thức là một công cụ mạnh mẽ trong lập trình, giúp bạn viết mã dễ dàng hơn và dễ bảo trì hơn. Hãy nhớ rằng mục đích chính của nó là để có thể sử dụng cùng một tên phương thức cho các hành động tương tự nhưng với các tham số khác nhau.\n\n📚 Nguồn tham khảo:\n- [2] Bai giang - LTHDT - 2020.md – 4.4.1 Nạp chồng\n- [1] Bai giang - LTHDT - 2020.md – Khai báo phương thức nạp chồng",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích rõ ràng về nạp chồng phương thức, cung cấp ví dụ cụ thể và các điểm chính liên quan, hoàn toàn đúng và đầy đủ."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 5,
+        "faithfulness": 0.625,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và dễ hiểu, không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          2
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 908.9,
+        "total": 5272.5
+      },
+      "tokens": {
+        "in": 555,
+        "out": 624
+      },
+      "cost_usd": 0.000458
+    },
+    {
+      "id": "oop-004",
+      "subject": "Lập trình hướng đối tượng",
+      "source": "gold",
+      "answer": "## Kế thừa trong Lập trình Hướng Đối Tượng (OOP)\n\n### Định nghĩa Kế thừa\nKế thừa (inheritance) là một trong những đặc trưng quan trọng của lập trình hướng đối tượng (OOP). Khi một lớp (class) mới được tạo ra từ một lớp đã có, lớp mới đó sẽ \"thừa hưởng\" các thuộc tính (attributes) và phương thức (methods) của lớp cũ. \n\n### Điều gì được phép với Kế thừa?\n- **Sử dụng lại mã nguồn**: Kế thừa cho phép lớp mới sử dụng lại mã nguồn (code) của lớp cũ mà không cần phải viết lại.\n- **Mở rộng chức năng**: Lớp mới có thể bổ sung thêm thuộc tính và phương thức riêng, mở rộng chức năng của lớp cũ.\n- **Tổ chức mã nguồn tốt hơn**: Giúp tổ chức mã nguồn theo kiểu phân cấp, dễ quản lý và bảo trì hơn.\n\n### Lợi ích của Kế thừa\n1. **Tiết kiệm thời gian và công sức**: Bạn không cần phải viết lại các đoạn mã giống nhau trong nhiều lớp khác nhau.\n2. **Giảm thiểu lỗi**: Khi có sự thay đổi trong mã nguồn của lớp cha (lớp cũ), các lớp con (lớp mới) cũng tự động nhận được sự thay đổi này mà không cần sửa lại nhiều chỗ.\n3. **Tăng khả năng mở rộng**: Bạn có thể dễ dàng tạo ra các lớp mới dựa trên lớp đã có mà không làm ảnh hưởng đến các lớp khác.\n4. **Dễ dàng bảo trì**: Khi cần sửa đổi hay cập nhật, bạn chỉ cần làm việc với lớp cha là có thể ảnh hưởng đến tất cả lớp con.\n\n### Ví dụ minh họa\nGiả sử bạn có một lớp `ĐộngVật` (Animal) với các thuộc tính và phương thức cơ bản:\n\n```java\nclass DongVat {\n    String ten;\n    \n    void keu() {\n        System.out.println(\"Động vật kêu\");\n    }\n}\n```\n\nBây giờ, bạn muốn tạo ra một lớp mới là `Cho` (Dog) kế thừa từ lớp `ĐộngVật`:\n\n```java\nclass Cho extends DongVat {\n    void keu() {\n        System.out.println(\"Gâu gâu\");\n    }\n}\n```\n\nTrong ví dụ trên:\n- Lớp `Cho` kế thừa thuộc tính `ten` và phương thức `keu()` từ lớp `ĐộngVật`.\n- Lớp `Cho` có thể thay đổi cách thức hoạt động của phương thức `keu()` để phù hợp với động vật cụ thể đó.\n\n### Kết luận\nKế thừa là một công cụ mạnh mẽ giúp lập trình viên tiết kiệm thời gian, giảm thiểu lỗi và tổ chức mã nguồn một cách hiệu quả hơn. Điều này cực kỳ hữu ích khi bạn làm việc với các dự án lớn và phức tạp.\n\n📚 Nguồn tham khảo\n- [3] Bai giang - LTHDT - 2020.md – Đặc trưng\n- [4] Bai giang - LTHDT - 2020.md – So sánh về ưu nhược điểm",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời đầy đủ, chính xác và đúng trọng tâm về kế thừa trong OOP, nêu rõ định nghĩa, điều gì được phép và lợi ích của kế thừa, kèm theo ví dụ minh họa cụ thể."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 8,
+        "faithfulness": 0.8,
+        "unsupported": [
+          "Kế thừa là một trong những đặc trưng quan trọng của lập trình hướng đối tượng (OOP).",
+          "Lớp mới có thể bổ sung thêm thuộc tính và phương thức riêng, mở rộng chức năng của lớp cũ.",
+          "Giúp tổ chức mã nguồn theo kiểu phân cấp, dễ quản lý và bảo trì hơn."
+        ]
+      },
+      "fluency": {
+        "fluency": 4,
+        "reason": "Đoạn văn chủ yếu sử dụng tiếng Việt tự nhiên, nhưng có một số thuật ngữ tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          3,
+          4
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 792.0,
+        "total": 5613.2
+      },
+      "tokens": {
+        "in": 545,
+        "out": 691
+      },
+      "cost_usd": 0.000496
+    },
+    {
+      "id": "oop-005",
+      "subject": "Lập trình hướng đối tượng",
+      "source": "gold",
+      "answer": "## Mức truy cập `private` trong lập trình hướng đối tượng\n\nTrong lập trình hướng đối tượng, **thuộc tính** hay **phương thức** của một lớp (class) có thể được quy định mức truy cập khác nhau. Một trong những mức truy cập đó là `private`. Dưới đây là giải thích chi tiết về mức truy cập này và ý nghĩa của nó, đặc biệt trong quan hệ kế thừa.\n\n### Định nghĩa `private`\n\n- **`private`**: Là mức truy cập cho phép thuộc tính hoặc phương thức chỉ có thể được truy cập từ bên trong chính lớp đó. Điều này có nghĩa là bạn không thể truy cập trực tiếp từ các lớp khác, ngay cả từ các lớp kế thừa (subclass) của lớp đó.\n\n### Ý nghĩa của `private` trong kế thừa\n\nKhi một lớp (gọi là lớp cha hay superclass) có các thuộc tính hoặc phương thức được định nghĩa là `private`, thì các lớp kế thừa (gọi là lớp con hay subclass) không thể truy cập trực tiếp những thuộc tính hoặc phương thức này. Điều này giúp bảo vệ dữ liệu bên trong lớp cha, đảm bảo rằng chỉ lớp cha mới có thể quản lý và thay đổi dữ liệu đó. \n\n#### Ví dụ minh họa\n\nGiả sử bạn có một lớp `Person` với các thuộc tính `name` và `age` được định nghĩa là `private`:\n\n```cpp\nclass Person {\nprivate:\n    std::string name; // tên\n    int age;         // tuổi\n\npublic:\n    Person(std::string n, int a) : name(n), age(a) {} // Constructor\n\n    // Phương thức để truy cập tên\n    std::string getName() {\n        return name;\n    }\n\n    // Phương thức để truy cập tuổi\n    int getAge() {\n        return age;\n    }\n};\n```\n\nVà bạn có một lớp kế thừa `Employee`:\n\n```cpp\nclass Employee : public Person {\npublic:\n    Employee(std::string n, int a) : Person(n, a) {}\n\n    void show() {\n        // Không thể truy cập trực tiếp name và age ở đây\n        std::cout << \"Name: \" << getName() << \", Age: \" << getAge() << std::endl; // Sử dụng phương thức get\n    }\n};\n```\n\nTrong ví dụ này:\n- Lớp `Person` có các thuộc tính `name` và `age` là `private`, nên lớp `Employee` không thể truy cập trực tiếp các thuộc tính này.\n- Thay vào đó, `Employee` phải sử dụng các phương thức công khai (`public`) như `getName()` và `getAge()` để truy cập thông tin.\n\n### Kết luận\n\nMức truy cập `private` rất quan trọng trong lập trình hướng đối tượng vì nó giúp bảo vệ dữ liệu và đảm bảo rằng các lớp con không làm thay đổi hoặc truy cập trực tiếp vào dữ liệu mà không qua sự kiểm soát của lớp cha. Điều này giúp tăng cường tính bảo mật và tính chính xác của chương trình.\n\n📚 Nguồn tham khảo\n- [1] Bai giang - LTHDT - 2020.md – Khai báo thuộc tính của lớp\n- [3] Bai giang - LTHDT - 2020.md – Những đặc trưng hướng đối tượng của C++",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích rõ ràng về mức truy cập `private`, ý nghĩa của nó trong quan hệ kế thừa và cung cấp ví dụ minh họa cụ thể, đầy đủ và đúng trọng tâm."
+      },
+      "faithfulness": {
+        "n_claims": 7,
+        "n_supported": 6,
+        "faithfulness": 0.857,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          3
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 873.0,
+        "total": 6529.8
+      },
+      "tokens": {
+        "in": 645,
+        "out": 707
+      },
+      "cost_usd": 0.000521
+    },
+    {
+      "id": "oop-006",
+      "subject": "Lập trình hướng đối tượng",
+      "source": "gold",
+      "answer": "Để hiểu rõ sự khác nhau giữa **trừu tượng hóa** (abstraction) và **đóng gói** (encapsulation) trong lập trình hướng đối tượng, chúng ta sẽ cùng phân tích từng khái niệm một cách dễ hiểu nhé!\n\n### 1. Trừu tượng hóa (Abstraction)\n**Trừu tượng hóa** là quá trình tập trung vào các đặc điểm thiết yếu của một đối tượng mà bỏ qua những chi tiết không cần thiết. Mục đích của trừu tượng hóa là giúp lập trình viên chỉ cần quan tâm đến những gì quan trọng nhất, mà không bị phân tâm bởi những thông tin phụ. \n\n**Ví dụ**: \n- Hãy tưởng tượng bạn đang sử dụng một chiếc ô tô. Bạn không cần biết chính xác cách hoạt động của động cơ, bạn chỉ cần biết cách sử dụng vô lăng để lái xe và chân ga để tăng tốc. Bạn chỉ quan tâm đến việc điều khiển xe mà không cần biết các chi tiết kỹ thuật bên trong.\n\n### 2. Đóng gói (Encapsulation)\n**Đóng gói** là một kỹ thuật trong lập trình hướng đối tượng, giúp bảo vệ dữ liệu của một đối tượng bằng cách giới hạn quyền truy cập vào các thuộc tính và phương thức của nó. Điều này có nghĩa là dữ liệu bên trong đối tượng không thể bị truy cập trực tiếp từ bên ngoài, mà phải thông qua các phương thức (hàm) được cung cấp.\n\n**Ví dụ**:\n- Tiếp tục với chiếc ô tô, thông tin về động cơ và các bộ phận bên trong được \"đóng gói\" lại bên trong xe. Bạn không thể tự ý thay đổi hay truy cập chúng mà không có sự can thiệp từ các kỹ thuật viên. Bạn chỉ có thể sử dụng các nút bấm, vô lăng và các công cụ điều khiển được cung cấp.\n\n### Sự khác nhau\n- **Mục đích**: \n  - Trừu tượng hóa giúp tập trung vào những đặc điểm nổi bật và loại bỏ chi tiết không cần thiết.\n  - Đóng gói giúp bảo vệ dữ liệu và hạn chế truy cập từ bên ngoài.\n\n- **Cách thức hoạt động**:\n  - Trừu tượng hóa thường sử dụng các lớp (class) và giao diện (interface) để mô tả các hành vi và thuộc tính chung.\n  - Đóng gói sử dụng các phương thức để kiểm soát cách mà dữ liệu bên trong đối tượng được truy cập và thay đổi.\n\n### Tóm lại\nTrừu tượng hóa và đóng gói đều là những khái niệm quan trọng trong lập trình hướng đối tượng, nhưng chúng phục vụ các mục đích khác nhau. Trừu tượng hóa giúp đơn giản hóa và làm rõ vấn đề, trong khi đóng gói giúp bảo vệ dữ liệu và quản lý quyền truy cập.\n\n📚 Nguồn tham khảo:\n- [1] Bai giang - LTHDT - 2020.md – CÂU HỎI VÀ BÀI TẬP CHƯƠNG 2\n- [5] Bai giang - LTHDT - 2020.md – TỔNG KẾT CHƯƠNG 2",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời giải thích rõ ràng sự khác nhau giữa trừu tượng hóa và đóng gói, cung cấp ví dụ minh họa cụ thể và đầy đủ ý chính."
+      },
+      "faithfulness": {
+        "n_claims": 10,
+        "n_supported": 8,
+        "faithfulness": 0.8,
+        "unsupported": [
+          "Trừu tượng hóa giúp lập trình viên chỉ cần quan tâm đến những gì quan trọng nhất, mà không bị phân tâm bởi những thông tin phụ."
+        ]
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          5
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 697.7,
+        "total": 6237.1
+      },
+      "tokens": {
+        "in": 583,
+        "out": 674
+      },
+      "cost_usd": 0.000492
+    },
+    {
+      "id": "oop-007",
+      "subject": "Lập trình hướng đối tượng",
+      "source": "gold",
+      "answer": "## Ví dụ Minh Họa Tính Đa Hình (Polymorphism)\n\nTính đa hình (polymorphism) là một khái niệm trong lập trình hướng đối tượng, cho phép một hàm hoặc một phương thức hoạt động với nhiều loại dữ liệu khác nhau. Điều này có nghĩa là bạn có thể gọi cùng một phương thức trên các đối tượng khác nhau, và mỗi đối tượng sẽ xử lý phương thức đó theo cách riêng của nó.\n\n### Ví dụ Cụ Thể\n\nHãy tưởng tượng bạn có một lớp (class) cơ bản gọi là `Động Vật` (Animal). Trong lớp này, bạn có một phương thức `kêu` (sound) mà mỗi loại động vật sẽ có cách kêu khác nhau. Sau đó, bạn có thể tạo ra các lớp con như `Chó` (Dog) và `Mèo` (Cat) kế thừa từ lớp `Động Vật`.\n\nDưới đây là một ví dụ đơn giản bằng ngôn ngữ Java:\n\n```java\n// Lớp cơ bản\nclass DongVat {\n    void keu() { \n        System.out.println(\"Động vật kêu\"); \n    }\n}\n\n// Lớp con Chó\nclass Cho extends DongVat {\n    void keu() { \n        System.out.println(\"Chó sủa: Gâu gâu!\"); \n    }\n}\n\n// Lớp con Mèo\nclass Meo extends DongVat {\n    void keu() { \n        System.out.println(\"Mèo kêu: Meo meo!\"); \n    }\n}\n\n// Lớp chính để kiểm tra\npublic class Main {\n    public static void main(String[] args) {\n        DongVat dv1 = new Cho(); // Tạo một đối tượng Chó\n        DongVat dv2 = new Meo(); // Tạo một đối tượng Mèo\n\n        dv1.keu(); // Gọi phương thức keu trên đối tượng Chó\n        dv2.keu(); // Gọi phương thức keu trên đối tượng Mèo\n    }\n}\n```\n\n### Giải Thích\n\n1. **Lớp cơ bản `DongVat`**: Đây là lớp cha, trong đó có phương thức `keu()` mặc định.\n2. **Lớp con `Cho` và `Meo`**: Cả hai lớp này kế thừa từ lớp `DongVat` và ghi đè (override) phương thức `keu()` để định nghĩa cách kêu riêng của chúng.\n3. **Khởi tạo đối tượng**: Trong phương thức `main()`, chúng ta tạo hai đối tượng `dv1` và `dv2` nhưng kiểu dữ liệu của chúng là `DongVat`. Đây là điểm mạnh của tính đa hình, khi bạn có thể gọi phương thức `keu()` mà không cần biết chính xác loại động vật nào đang được gọi.\n\nKết quả khi chạy chương trình sẽ là:\n```\nChó sủa: Gâu gâu!\nMèo kêu: Meo meo!\n```\n\n### Kết luận\n\nTính đa hình giúp cho mã nguồn trở nên linh hoạt và dễ bảo trì hơn. Bạn có thể thêm nhiều loại động vật khác nhau mà không cần thay đổi mã nguồn đã có.\n\n📚 Nguồn tham khảo:\n- [1] Bai giang - LTHDT - 2020.md – 8.3.2 Sử dụng Iterator\n- [3] Cấu trúc dữ liệu và giải thuật.md – 1.3. Biểu diễn thuật toán\n- [4] Baigiang CTDL GT - 2020.md – 1.3. Biểu diễn thuật toán",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời cung cấp một ví dụ rõ ràng về tính đa hình trong lập trình hướng đối tượng, giải thích chi tiết và có mã nguồn minh họa phù hợp."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 5,
+        "faithfulness": 0.625,
+        "unsupported": [
+          "Tính đa hình (polymorphism) là một khái niệm trong lập trình hướng đối tượng, cho phép một hàm hoặc một phương thức hoạt động với nhiều loại dữ liệu khác nhau.",
+          "Điều này có nghĩa là bạn có thể gọi cùng một phương thức trên các đối tượng khác nhau, và mỗi đối tượng sẽ xử lý phương thức đó theo cách riêng của nó.",
+          "Tính đa hình giúp cho mã nguồn trở nên linh hoạt và dễ bảo trì hơn."
+        ]
+      },
+      "fluency": {
+        "fluency": 4,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, chỉ có một số thuật ngữ kỹ thuật tiếng Anh cần thiết, không gây khó hiểu."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          3,
+          4
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 649.1,
+        "total": 7197.2
+      },
+      "tokens": {
+        "in": 224,
+        "out": 765
+      },
+      "cost_usd": 0.000493
+    },
+    {
+      "id": "oop-008",
+      "subject": "Lập trình hướng đối tượng",
+      "source": "gold",
+      "answer": "## Khái niệm lớp trừu tượng (abstract class)\n\n### Định nghĩa lớp trừu tượng\n**Lớp trừu tượng** là một loại lớp trong lập trình mà không thể tạo ra các đối tượng (instance) từ nó. Nói cách khác, bạn không thể sử dụng từ khóa `new` để tạo một thể hiện của lớp trừu tượng. Thay vào đó, lớp trừu tượng thường được sử dụng như một khuôn mẫu cho các lớp khác để kế thừa.\n\n### Các đặc điểm của lớp trừu tượng\n1. **Khai báo**: Lớp trừu tượng được khai báo với từ khóa `abstract`. Cú pháp khai báo như sau:\n   ```java\n   public abstract class TênLớp { }\n   ```\n   - Trong đó, `public` là tính chất truy cập, và `abstract` xác định rằng đây là lớp trừu tượng.\n\n2. **Phương thức trừu tượng**: Lớp trừu tượng có thể chứa các phương thức trừu tượng. Một phương thức trừu tượng không có phần thân (body), chỉ có khai báo. Ví dụ:\n   ```java\n   abstract void show();\n   ```\n   Điều này có nghĩa là các lớp kế thừa từ lớp trừu tượng này cần phải định nghĩa cách thực hiện phương thức `show()`.\n\n3. **Kế thừa**: Lớp trừu tượng có thể kế thừa từ một lớp khác, nhưng lớp cha cũng phải là lớp trừu tượng. Việc kế thừa được thực hiện bằng từ khóa `extends`.\n\n### Ví dụ minh họa\nGiả sử bạn có một lớp trừu tượng về động vật như sau:\n```java\nabstract class Animal {\n    abstract void makeSound();\n}\n```\nTrong ví dụ này, lớp `Animal` không thể tạo đối tượng trực tiếp. Tuy nhiên, bạn có thể tạo các lớp con như `Dog` hoặc `Cat` kế thừa từ lớp `Animal` và định nghĩa phương thức `makeSound()`:\n```java\nclass Dog extends Animal {\n    void makeSound() {\n        System.out.println(\"Woof\");\n    }\n}\n\nclass Cat extends Animal {\n    void makeSound() {\n        System.out.println(\"Meow\");\n    }\n}\n```\nKhi này, bạn có thể tạo đối tượng từ lớp `Dog` hay `Cat` và gọi phương thức `makeSound()`.\n\n### Tóm tắt\n- **Lớp trừu tượng** không thể tạo đối tượng trực tiếp.\n- Chứa các phương thức trừu tượng mà các lớp kế thừa cần phải thực hiện.\n- Có thể kế thừa từ các lớp khác cũng là lớp trừu tượng.\n\nHy vọng rằng phần tóm tắt này giúp bạn hiểu rõ hơn về khái niệm lớp trừu tượng trong lập trình! Nếu bạn có thêm câu hỏi nào, đừng ngần ngại hỏi nhé!\n\n📚 Nguồn tham khảo\n- [1] Bai giang - LTHDT - 2020.md – Khai báo lớp trừu tượng\n- [4] Bai giang - LTHDT - 2020.md – Lưu ý :)",
+      "n_context_chunks": 5,
+      "correctness": {
+        "correctness": 5,
+        "accuracy": 5,
+        "completeness": 5,
+        "relevancy": 5,
+        "reason": "Câu trả lời đầy đủ, chính xác và đúng trọng tâm về khái niệm lớp trừu tượng, bao gồm định nghĩa, đặc điểm và ví dụ minh họa."
+      },
+      "faithfulness": {
+        "n_claims": 8,
+        "n_supported": 7,
+        "faithfulness": 0.875,
+        "unsupported": []
+      },
+      "fluency": {
+        "fluency": 5,
+        "reason": "Đoạn văn sử dụng tiếng Việt tự nhiên, rõ ràng và không có pha tạp tiếng Anh không cần thiết."
+      },
+      "citation": {
+        "valid": true,
+        "cited": [
+          1,
+          4
+        ],
+        "invalid": []
+      },
+      "latency_ms": {
+        "ttft": 1130.1,
+        "total": 6978.9
+      },
+      "tokens": {
+        "in": 542,
+        "out": 677
+      },
+      "cost_usd": 0.000487
+    }
+  ]
+}
